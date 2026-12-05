@@ -11,98 +11,83 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261029_kov_v11" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
 </head>
 <body>
-
-  <div class="dd-layout-root kov-app-shell">
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
     <%- include('partials/sidebar', { active: 'users', user: typeof user !== 'undefined' ? user : null }) %>
 
-    <main class="dd-main-canvas kov-main-content dd-theme">
-      <!-- Top Search & View Action Bar (Dribbble Signature - Symmetrical 46px Row) -->
-      <div class="dd-topbar kov-topbar">
-        <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
           <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
-            <i class="fas fa-bars"></i>
+            <i class="fas fa-bars" aria-hidden="true"></i>
           </button>
-          <div class="dd-search-container">
-            <i class="fas fa-magnifying-glass dd-search-icon"></i>
-            <input type="text" class="dd-search-input" id="userSearchInput" placeholder="Cari username, nama lengkap, atau role pengguna..." aria-label="Cari Pengguna" onkeyup="filterUserTable()">
-          </div>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;">Master Sistem</span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Kelola Akun RBAC</span>
         </div>
 
-        <div class="dd-topbar-actions">
-          <a href="#createForm" class="btn-drive-upload" title="Tambah Pengguna Baru">
-            <i class="fas fa-user-plus"></i>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <div class="atelier-search-box">
+            <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
+            <input type="text" class="atelier-search-input" id="userSearchInput" placeholder="Cari username, nama, atau role..." aria-label="Cari Pengguna" onkeyup="filterUserTable()">
+          </div>
+          <a href="#createForm" class="btn-kov-primary" title="Tambah Pengguna Baru">
+            <i class="fas fa-user-plus" aria-hidden="true"></i>
             <span>Tambah Pengguna</span>
           </a>
         </div>
-      </div>
+      </header>
 
-      <!-- Alert Messages -->
-      <% if (success) { %>
-        <div class="alert alert-success alert-dismissible fade show mb-3 rounded-3 shadow-xs" role="alert">
-          <i class="fas fa-circle-check me-2"></i> <%= success %>
-          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-      <% } %>
-      <% if (error) { %>
-        <div class="alert alert-danger alert-dismissible fade show mb-3 rounded-3 shadow-xs" role="alert">
-          <i class="fas fa-circle-exclamation me-2"></i> <%= error %>
-          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-      <% } %>
-
-      <!-- Executive Header (Anti-Slop Framed Sheet) -->
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pt-1">
-        <div>
-          <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="badge py-1 px-2" style="background: rgba(22, 101, 52, 0.08); color: #166534; border: 1px solid rgba(22, 101, 52, 0.2); border-radius: 4px; font-weight: 700; font-size: 10.5px; letter-spacing: 0.04em;">
-              OTORISASI &amp; SISTEM
-            </span>
-            <span class="text-muted" style="font-size: 12px;">&bull;</span>
-            <span class="text-muted" style="font-size: 12px;"><%= (users || []).length %> Pengguna Aktif</span>
+      <div class="kov-portal-body">
+        <!-- Alert Messages -->
+        <% if (success) { %>
+          <div class="alert alert-success alert-dismissible fade show mb-3 rounded-3" role="alert">
+            <i class="fas fa-circle-check me-2" aria-hidden="true"></i> <%= success %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
           </div>
-          <h1 class="h4 mb-0 fw-bold" style="color: var(--dd-text-primary, #384d42); letter-spacing: -0.015em;">
-            Manajemen Akun &amp; Matriks Hak Akses
-          </h1>
+        <% } %>
+        <% if (error) { %>
+          <div class="alert alert-danger alert-dismissible fade show mb-3 rounded-3" role="alert">
+            <i class="fas fa-circle-exclamation me-2" aria-hidden="true"></i> <%= error %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        <% } %>
+
+        <div class="mb-3">
+          <h1 class="kov-page-title">Manajemen Akun &amp; Matriks Hak Akses</h1>
+          <p class="kov-page-sub mb-0">Otorisasi &amp; sistem &bull; <%= (users || []).length %> pengguna aktif</p>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
-          <a href="#createForm" class="btn-dd-hero" title="Tambah Pengguna Baru">
-            <i class="fas fa-user-plus"></i>
-            <span>Tambah Pengguna</span>
-          </a>
+        <div class="kov-kpi-strip mb-4">
+          <div class="kov-kpi-cell" title="Total Seluruh Akun Pengguna">
+            <div class="kov-kpi-cell-label">Total pengguna</div>
+            <div class="kov-kpi-cell-val"><%= (users || []).length %></div>
+            <div class="kov-kpi-cell-sub">Semua akun terdaftar</div>
+          </div>
+          <div class="kov-kpi-cell" title="Akun Super Admin">
+            <div class="kov-kpi-cell-label">Super admin</div>
+            <div class="kov-kpi-cell-val"><%= (users || []).filter(u => (u.role || '').toLowerCase().includes('superadmin')).length %></div>
+            <div class="kov-kpi-cell-sub">Otoritas sistem penuh</div>
+          </div>
+          <div class="kov-kpi-cell" title="Akun Reviewer Divisi">
+            <div class="kov-kpi-cell-label">Reviewer divisi</div>
+            <div class="kov-kpi-cell-val" style="color: #b45309 !important;"><%= (users || []).filter(u => (u.role || '').toLowerCase().includes('user')).length %></div>
+            <div class="kov-kpi-cell-sub">Penilai seleksi pelamar</div>
+          </div>
+          <div class="kov-kpi-cell" title="Akun Operasional & IT">
+            <div class="kov-kpi-cell-label">Operasional &amp; IT</div>
+            <div class="kov-kpi-cell-val" style="color: #166534 !important;"><%= (users || []).filter(u => (u.role || '').toLowerCase().includes('operasional') || (u.role || '').toLowerCase().includes('it') || (u.role || '').toLowerCase() === 'admin').length %></div>
+            <div class="kov-kpi-cell-sub">Staf logistik &amp; sistem</div>
+          </div>
         </div>
-      </div>
-
-      <!-- Executive KPI Metric Strip as Primary Interactive Filters -->
-      <div class="kov-kpi-strip mb-4">
-        <div class="kov-kpi-cell" role="button" title="Total Seluruh Akun Pengguna">
-          <div class="kov-kpi-cell-label">Total Pengguna <i class="fas fa-users opacity-50"></i></div>
-          <div class="kov-kpi-cell-val text-primary"><%= (users || []).length %></div>
-          <div class="kov-kpi-cell-sub">Semua akun terdaftar</div>
-        </div>
-        <div class="kov-kpi-cell" role="button" title="Akun Super Admin">
-          <div class="kov-kpi-cell-label">Super Admin <i class="fas fa-shield-halved opacity-50"></i></div>
-          <div class="kov-kpi-cell-val text-danger"><%= (users || []).filter(u => (u.role || '').toLowerCase().includes('superadmin')).length %></div>
-          <div class="kov-kpi-cell-sub">Otoritas sistem penuh</div>
-        </div>
-        <div class="kov-kpi-cell" role="button" title="Akun Reviewer Divisi">
-          <div class="kov-kpi-cell-label">Reviewer Divisi <i class="fas fa-user-check opacity-50"></i></div>
-          <div class="kov-kpi-cell-val text-warning"><%= (users || []).filter(u => (u.role || '').toLowerCase().includes('user')).length %></div>
-          <div class="kov-kpi-cell-sub">Penilai seleksi pelamar</div>
-        </div>
-        <div class="kov-kpi-cell" role="button" title="Akun Operasional & IT">
-          <div class="kov-kpi-cell-label">Operasional &amp; IT <i class="fas fa-boxes-packing opacity-50"></i></div>
-          <div class="kov-kpi-cell-val" style="color: var(--dd-primary, #166534);"><%= (users || []).filter(u => (u.role || '').toLowerCase().includes('operasional') || (u.role || '').toLowerCase().includes('it') || (u.role || '').toLowerCase() === 'admin').length %></div>
-          <div class="kov-kpi-cell-sub">Staf logistik &amp; sistem</div>
-        </div>
-      </div>
-      <div class="row g-4">
-      <!-- Create User Card -->
-      <div class="col-xl-4 col-lg-5">
-        <div class="kov-card h-100" style="border-top: 3px solid var(--kov-primary-500);">
+        <div class="row g-4">
+        <!-- Create User Card -->
+        <div class="col-xl-4 col-lg-5">
+          <div class="kov-card h-100">
           <div class="kov-card-header">
             <div>
               <h5 class="kov-card-title">
@@ -304,7 +289,7 @@
                             <h5 class="modal-title fw-bold" id="editModalLabel<%= u.id %>">
                               <i class="fas fa-user-pen text-warning me-2"></i>Edit: @<%= u.username %>
                             </h5>
-                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                           </div>
                           <div class="modal-body p-4">
                             <div class="mb-3">
@@ -373,6 +358,7 @@
                   </div>
   <% }); %>
 
+      </div>
     </main>
   </div>
 

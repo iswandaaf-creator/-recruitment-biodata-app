@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { safeExcelCell } = require('./securityHelpers');
 
 async function generateExcel(candidates = []) {
   const workbook = new ExcelJS.Workbook();
@@ -166,7 +167,7 @@ async function generateExcel(candidates = []) {
 
     rowData.forEach((val, i) => {
       const cell = row.getCell(i + 1);
-      cell.value = val;
+      cell.value = safeExcelCell(val);
       cell.font = { name: 'Segoe UI', size: 9.5, color: { argb: COLORS.TEXT_DARK } };
       cell.alignment = { vertical: 'middle', horizontal: summaryColumns[i].align || 'left' };
       cell.border = thinBorder;
@@ -312,7 +313,7 @@ async function generateExcel(candidates = []) {
 
     rowData.forEach((val, i) => {
       const cell = row.getCell(i + 1);
-      cell.value = val;
+      cell.value = safeExcelCell(val);
       cell.font = { name: 'Segoe UI', size: 9.5, color: { argb: COLORS.TEXT_DARK } };
       cell.alignment = { vertical: 'middle', horizontal: detailColumns[i].align || 'left', wrapText: true };
       cell.border = thinBorder;

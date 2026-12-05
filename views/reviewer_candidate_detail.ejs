@@ -11,7 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261029_kov_v11" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
   <style>
     .review-timeline-item {
       position: relative;
@@ -107,7 +108,7 @@
           <div class="d-flex align-items-center gap-3.5 flex-wrap">
             <% if (candidate.foto_kandidat) { %>
               <div class="position-relative">
-                <img src="<%= candidate.foto_kandidat %>" class="rounded-3 border shadow-xs" style="width: 85px; height: 110px; object-fit: cover;">
+                <img src="<%= candidate.foto_kandidat %>" alt="Foto <%= candidate.nama_lengkap || 'kandidat' %>" class="rounded-3 border shadow-xs" style="width: 85px; height: 110px; object-fit: cover;">
                 <span class="badge bg-secondary position-absolute bottom-0 start-50 translate-middle-x mb-1 opacity-75" style="font-size: 9px;">Pasfoto</span>
               </div>
             <% } else { %>

@@ -142,6 +142,48 @@
   </style>
 </head>
 <body>
+  <% function renderSignTable() { %>
+    <table class="sign-table">
+      <thead>
+        <tr>
+          <th style="width: 33.3%;">Dibuat Oleh</th>
+          <th style="width: 33.3%;">Diperiksa Oleh</th>
+          <th style="width: 33.3%;">Disetujui Oleh</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="sign-box">
+            <% if (st.signature_pembuat && (typeof isSafeImg !== 'function' || isSafeImg(st.signature_pembuat))) { %>
+              <img src="<%= st.signature_pembuat %>" class="sign-img" alt="TTD"><br>
+            <% } else { %>
+              <div style="height: 38px;"></div>
+            <% } %>
+            <strong><%= st.user_pembuat_nama || '-' %></strong><br>
+            <span style="font-size: 9.5px; color: #555;"><%= st.user_pembuat_jabatan || 'Pembuat / Penerima Tugas' %></span>
+          </td>
+          <td class="sign-box">
+            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
+              <% if (st.status_ka_divisi === 'Disetujui') { %>
+                <span class="badge-status badge-approved">✓ DISETUJUI</span>
+              <% } %>
+            </div>
+            <strong><%= st.ka_divisi_nama || ('KA Divisi ' + (st.divisi_terkait || '')) %></strong><br>
+            <span style="font-size: 9.5px; color: #555;"><%= st.ka_divisi_jabatan || ('Pemeriksa / KA Divisi ' + (st.divisi_terkait || '')) %></span>
+          </td>
+          <td class="sign-box">
+            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
+              <% if (st.status_gm === 'Disetujui') { %>
+                <span class="badge-status badge-approved">✓ DISETUJUI</span>
+              <% } %>
+            </div>
+            <strong><%= st.gm_nama || 'Aldo Widarta' %></strong><br>
+            <span style="font-size: 9.5px; color: #555; text-transform: uppercase;"><%= st.gm_jabatan || 'GENERAL MANAGER' %></span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  <% } %>
 
   <!-- ========================================== -->
   <!-- HALAMAN 1: SURAT TUGAS -->
@@ -260,50 +302,7 @@
       <%= st.kota_surat || 'Semarang' %>, <%= formatDate(st.tanggal_surat || new Date()) %>
     </div>
 
-    <table class="sign-table">
-      <thead>
-        <tr>
-          <th style="width: 33.3%;">Dibuat Oleh</th>
-          <th style="width: 33.3%;">Diperiksa Oleh</th>
-          <th style="width: 33.3%;">Disetujui Oleh</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td class="sign-box">
-            <% if (st.signature_pembuat) { %>
-              <img src="<%= st.signature_pembuat %>" class="sign-img" alt="TTD"><br>
-            <% } else { %>
-              <div style="height: 38px;"></div>
-            <% } %>
-            <strong><%= st.user_pembuat_nama || 'User' %></strong><br>
-            <span style="font-size: 9.5px; color: #555;"><%= st.user_pembuat_jabatan || 'KA Outlet' %></span>
-          </td>
-          <td class="sign-box">
-            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
-              <% if (st.status_gm === 'Disetujui') { %>
-                <span class="badge-status badge-approved">✓ DISETUJUI</span>
-              <% } else { %>
-                <span class="badge-status badge-pending">PENDING</span>
-              <% } %>
-            </div>
-            <strong><%= st.gm_nama || 'Aldo Widarta - GM' %></strong><br>
-            <span style="font-size: 9.5px; color: #555;">General Manager</span>
-          </td>
-          <td class="sign-box">
-            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
-              <% if (st.status_ka_divisi === 'Disetujui') { %>
-                <span class="badge-status badge-approved">✓ DISETUJUI</span>
-              <% } else { %>
-                <span class="badge-status badge-pending">PENDING</span>
-              <% } %>
-            </div>
-            <strong><%= st.ka_divisi_nama || 'KA Divisi' %></strong><br>
-            <span style="font-size: 9.5px; color: #555;"><%= st.ka_divisi_jabatan || ('Penyetuju / KA Divisi ' + (st.divisi_terkait || '')) %></span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <% renderSignTable(); %>
 
     <div class="tembusan-box">
       <strong>Tembusan :</strong>
@@ -478,50 +477,7 @@
       <%= st.kota_surat || 'Semarang' %>, <%= formatDate(st.tanggal_surat || new Date()) %>
     </div>
 
-    <table class="sign-table">
-      <thead>
-        <tr>
-          <th style="width: 33.3%;">Dibuat Oleh</th>
-          <th style="width: 33.3%;">Diperiksa Oleh</th>
-          <th style="width: 33.3%;">Disetujui Oleh</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td class="sign-box">
-            <% if (st.signature_pembuat) { %>
-              <img src="<%= st.signature_pembuat %>" class="sign-img" alt="TTD"><br>
-            <% } else { %>
-              <div style="height: 38px;"></div>
-            <% } %>
-            <strong><%= st.user_pembuat_nama || 'User' %></strong><br>
-            <span style="font-size: 9.5px; color: #555;"><%= st.user_pembuat_jabatan || 'KA Outlet' %></span>
-          </td>
-          <td class="sign-box">
-            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
-              <% if (st.status_gm === 'Disetujui') { %>
-                <span class="badge-status badge-approved">✓ DISETUJUI</span>
-              <% } else { %>
-                <span class="badge-status badge-pending">PENDING</span>
-              <% } %>
-            </div>
-            <strong><%= st.gm_nama || 'Aldo Widarta - GM' %></strong><br>
-            <span style="font-size: 9.5px; color: #555;">General Manager</span>
-          </td>
-          <td class="sign-box">
-            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
-              <% if (st.status_ka_divisi === 'Disetujui') { %>
-                <span class="badge-status badge-approved">✓ DISETUJUI</span>
-              <% } else { %>
-                <span class="badge-status badge-pending">PENDING</span>
-              <% } %>
-            </div>
-            <strong><%= st.ka_divisi_nama || 'KA Divisi' %></strong><br>
-            <span style="font-size: 9.5px; color: #555;"><%= st.ka_divisi_jabatan || ('Penyetuju / KA Divisi ' + (st.divisi_terkait || '')) %></span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <% renderSignTable(); %>
 
     <div class="tembusan-box">
       <strong>Tembusan :</strong>

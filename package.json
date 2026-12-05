@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build:css": "tailwindcss -i ./src/tailwind.css -o ./public/assets/css/kov-tailwind.css --minify",
     "test": "node --test",
     "test:ui": "node tests/test_dribbble_ui.js",
     "test:e2e": "node tests/runner.js",
@@ -30,5 +31,8 @@
     "pdf-parse": "^2.4.5",
     "puppeteer": "^25.10.0",
     "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
   }
 }

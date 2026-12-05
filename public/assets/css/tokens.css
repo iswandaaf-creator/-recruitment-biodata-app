@@ -1,151 +1,222 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
- * paper: #f8fafc · accent: #166534 · display: Plus Jakarta Sans · body: Plus Jakarta Sans
- * nav: kept · signature: candidate form · states: default, hover, focus, active, disabled
- * axes: paper/display/accent · posture: restrained · contrast: pass · v2.0.0 */
+/**
+ * KOV Management Portal — Design System Tokens & Bento Grid Architecture
+ * Three-Layer Token Hierarchy: Primitive -> Semantic -> Component
+ * Standards: WCAG 2.1 AA (4.5:1 min contrast), 4px/8px Spatial Rhythm, Pure Plus Jakarta Sans & JetBrains Mono
+ * Strict Mandate: Zero Slop, Single Source of Truth, Framed-Sheet Architecture
+ */
+
 :root {
-  /* Hallmark Spacing Scale (4px modular scale) */
+  /* =========================================================================
+     LAYER 1: PRIMITIVE TOKENS (Raw Constants & Palette)
+     ========================================================================= */
+  /* Primitive KOV Botanical Pine Palette */
+  --primitive-pine-50:  #f0fdf4;
+  --primitive-pine-100: #dcfce7;
+  --primitive-pine-200: #bbf7d0;
+  --primitive-pine-300: #86efac;
+  --primitive-pine-400: #4ade80;
+  --primitive-pine-500: #10b981;
+  --primitive-pine-600: #059669;
+  --primitive-pine-700: #047857;
+  --primitive-pine-800: #166534; /* KOV Botanical Pine Hero */
+  --primitive-pine-900: #064e3b;
+  --primitive-pine-950: #022c22;
+
+  /* Primitive Warm Linen & Paper Neutrals (Anti-Slop Framed Sheet) */
+  --primitive-paper:    #fcfbf9;
+  --primitive-linen:    #f6f5f1;
+  --primitive-canvas:   #f7f6f2;
+  --primitive-white:    #ffffff;
+  --primitive-hairline: #e2e8f0;
+  --primitive-hairline-subtle: #edf2f7;
+
+  /* Primitive Slate & Inks */
+  --primitive-slate-900: #0f172a;
+  --primitive-slate-800: #1e293b;
+  --primitive-slate-700: #334155;
+  --primitive-slate-600: #475569;
+  --primitive-slate-500: #64748b;
+  --primitive-slate-400: #94a3b8;
+  --primitive-slate-300: #cbd5e1;
+  --primitive-slate-200: #e2e8f0;
+  --primitive-slate-100: #f1f5f9;
+
+  /* Primitive Semantic Accents (WCAG 2.1 AA Compliant) */
+  --primitive-amber-50:  #fffbeb;
+  --primitive-amber-500: #f59e0b;
+  --primitive-amber-700: #b45309; /* 4.84:1 contrast on #fffbeb */
+  
+  --primitive-rose-50:   #fff1f2;
+  --primitive-rose-600:  #e11d48;
+  --primitive-rose-700:  #be123c; /* 5.72:1 contrast on #fff1f2 */
+
+  --primitive-sky-50:    #f0f9ff;
+  --primitive-sky-600:   #0284c7;
+  --primitive-sky-700:   #0369a1; /* 5.57:1 contrast on #f0f9ff */
+
+  --primitive-violet-50: #f5f3ff;
+  --primitive-violet-700:#6d28d9; /* 6.48:1 contrast on #f5f3ff */
+
+  /* Primitive Spatial Spacing Scale (4px / 8px modular) */
   --space-3xs: 2px;
   --space-2xs: 4px;
-  --space-xs: 8px;
-  --space-sm: 12px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 32px;
-  --space-2xl: 48px;
-  --space-3xl: 64px;
-  --space-4xl: 96px;
+  --space-xs:  8px;
+  --space-sm:  12px;
+  --space-md:  16px;
+  --space-lg:  20px;
+  --space-xl:  24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+  --space-4xl: 64px;
 
-  /* Hallmark Type Scale (Ratio: 1.2 Fixed for App Screens) */
+  /* Primitive Geometry & Radius */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  /* Primitive Typography Scales */
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Geist Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-outlier: var(--font-body);
+  --font-body:    'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:    'JetBrains Mono', 'IBM Plex Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --text-xs: 0.75rem;    /* 12px */
-  --text-sm: 0.8125rem;  /* 13px */
-  --text-base: 0.875rem; /* 14px */
-  --text-md: 0.9375rem;  /* 15px */
-  --text-lg: 1.125rem;   /* 18px */
-  --text-xl: 1.25rem;    /* 20px */
+  --text-2xs: 0.6875rem; /* 11px */
+  --text-xs:  0.75rem;   /* 12px */
+  --text-sm:  0.8125rem; /* 13px */
+  --text-base:0.875rem;  /* 14px */
+  --text-md:  0.9375rem; /* 15px */
+  --text-lg:  1.125rem;  /* 18px */
+  --text-xl:  1.25rem;   /* 20px */
   --text-2xl: 1.5rem;    /* 24px */
   --text-3xl: 1.75rem;   /* 28px */
 
-  --text-display-s: 1.25rem;
-  --text-display: 1.5rem;
-  --text-section: 1.125rem;
-  --text-title: 1rem;
-  --text-lead: 0.9375rem;
-
   --tracking-tight: -0.015em;
   --tracking-normal: 0em;
-  --tracking-display: -0.02em;
+  --tracking-display: -0.025em;
 
-  /* Hallmark Motion Scale */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-micro: 120ms;
-  --dur-short: 180ms;
-  --dur-long: 300ms;
+  /* Primitive Shadows */
+  --shadow-none: none;
+  --shadow-subtle: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 4px 12px 0 rgba(15, 23, 42, 0.06), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+  --shadow-raised: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
 
-  /* Hallmark KOV Palette Tokens: Botanical Pine & Framed Sheet */
-  --color-paper: oklch(98.5% 0.004 155);        /* Clean Neutral Canvas */
-  --color-paper-2: oklch(100% 0 0);             /* Pure White Surface */
-  --color-paper-3: oklch(96.2% 0.005 155);      /* Muted Inset Well */
-  --color-paper-muted: oklch(90.5% 0.008 155);  /* Subtle Border */
+  /* =========================================================================
+     LAYER 2: SEMANTIC TOKENS (Intent & Role Aliases)
+     ========================================================================= */
+  --bg-canvas:          var(--primitive-linen);
+  --bg-surface:         var(--primitive-white);
+  --bg-surface-subtle:  var(--primitive-paper);
+  --bg-surface-inset:   var(--primitive-canvas);
 
-  --color-ink: oklch(18% 0.018 250);            /* Deep Ink 900 */
-  --color-ink-2: oklch(31% 0.018 250);          /* Body Slate 700 */
-  --color-muted: oklch(50% 0.02 245);           /* Muted Label Slate 500 */
-  --color-subtle: oklch(68% 0.018 245);         /* Secondary Micro Text */
+  --kov-brand-pine:     var(--primitive-pine-800);
+  --kov-brand-hover:    var(--primitive-pine-900);
+  --kov-brand-subtle:   var(--primitive-pine-50);
+  --kov-brand-border:   var(--primitive-pine-200);
 
-  --color-rule: oklch(90.5% 0.008 155);         /* Hairlines 1px */
-  --color-rule-subtle: oklch(95% 0.005 155);    /* Table Hairlines */
+  --border-hairline:    var(--primitive-hairline);
+  --border-subtle:      var(--primitive-hairline-subtle);
 
-  /* KOV Botanical Pine Accent */
-  --color-accent: oklch(43% 0.11 150);          /* KOV Botanical Pine (#166534) */
-  --color-accent-hover: oklch(36% 0.11 150);    /* Deep Pine (#14532d) */
-  --color-accent-subtle: oklch(97% 0.025 150);  /* Soft Pine Tint */
-  --color-accent-border: oklch(88% 0.07 150);   /* Pine Border Edge */
-  --color-accent-ink: oklch(100% 0 0);          /* White Text on Accent (7.2:1 contrast) */
-  --color-focus: oklch(43% 0.11 150);           /* Focus ring */
+  --text-primary:       var(--primitive-slate-900);
+  --text-secondary:     var(--primitive-slate-700);
+  --text-muted:         var(--primitive-slate-500);
+  --text-subtle:        var(--primitive-slate-400);
 
-  /* Semantic Signal Tokens */
-  --color-success: oklch(43% 0.11 150);
-  --color-success-bg: oklch(97% 0.025 150);
-  --color-success-border: oklch(88% 0.07 150);
+  /* Semantic Signal Roles (Passes WCAG 2.1 AA) */
+  --signal-success-text:   var(--primitive-pine-700);
+  --signal-success-bg:     var(--primitive-pine-50);
+  --signal-success-border: var(--primitive-pine-200);
 
-  --color-warning: oklch(56% 0.14 75);
-  --color-warning-bg: oklch(97% 0.035 85);
-  --color-warning-border: oklch(90% 0.08 85);
+  --signal-warning-text:   var(--primitive-amber-700);
+  --signal-warning-bg:     var(--primitive-amber-50);
+  --signal-warning-border: #fde68a;
 
-  --color-error: oklch(50% 0.18 27);
-  --color-error-bg: oklch(97% 0.03 25);
-  --color-error-border: oklch(88% 0.08 25);
+  --signal-danger-text:    var(--primitive-rose-700);
+  --signal-danger-bg:      var(--primitive-rose-50);
+  --signal-danger-border:  #fecdd3;
 
-  --color-info: oklch(48% 0.15 255);
-  --color-info-bg: oklch(96% 0.03 250);
-  --color-info-border: oklch(87% 0.07 250);
+  --signal-info-text:      var(--primitive-sky-700);
+  --signal-info-bg:        var(--primitive-sky-50);
+  --signal-info-border:    #bae6fd;
 
-  /* App Shell Coordinates */
-  --container: 1440px;
-  --gutter: 24px;
-  --gap-columns: 20px;
-  --radius-card: 8px;
-  --radius-control: 6px;
-  --radius-pill: 999px;
-  --rule-hair: 1px;
-  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
-  --shadow-raised: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+  --signal-violet-text:    var(--primitive-violet-700);
+  --signal-violet-bg:      var(--primitive-violet-50);
+  --signal-violet-border:  #ddd6fe;
 
-  /* Z-Index Hierarchy */
-  --z-base: 1;
-  --z-raised: 10;
-  --z-dropdown: 100;
-  --z-sticky: 200;
-  --z-sticky-nav: 300;
-  --z-modal: 400;
-  --z-toast: 500;
-  --z-tooltip: 600;
+  /* =========================================================================
+     LAYER 3: COMPONENT TOKENS (Bento Grid Architecture)
+     ========================================================================= */
+  --bento-columns: 12;
+  --bento-gap: 16px;
+  --bento-gap-sm: 12px;
+  --bento-radius: var(--radius-lg);
+  --bento-card-bg: var(--bg-surface);
+  --bento-card-border: 1px solid var(--border-hairline);
+  --bento-card-padding: 20px;
+  --bento-card-padding-sm: 14px;
+  --bento-card-shadow: var(--shadow-subtle);
+  --bento-card-hover-shadow: var(--shadow-elevated);
+
+  /* Legacy & Hallmark Bridge Tokens */
+  --color-paper: var(--primitive-paper);
+  --color-paper-2: var(--primitive-white);
+  --color-paper-3: var(--primitive-canvas);
+  --color-paper-muted: var(--border-hairline);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-subtle: var(--text-subtle);
+  --color-rule: var(--border-hairline);
+  --color-rule-subtle: var(--border-subtle);
+  --color-accent: var(--primitive-pine-800);
+  --color-accent-hover: var(--primitive-pine-900);
+  --color-accent-subtle: var(--primitive-pine-50);
+  --color-accent-border: var(--primitive-pine-200);
+  --color-accent-ink: var(--primitive-white);
+  --color-focus: var(--primitive-pine-800);
 }
 
+/* =========================================================================
+   DARK MODE ADAPTATION (Obsidian Slate & Botanical Mint)
+   ========================================================================= */
 [data-theme="dark"] {
-  --color-paper: oklch(14% 0.015 255);
-  --color-paper-2: oklch(18% 0.018 255);
-  --color-paper-3: oklch(24% 0.02 255);
-  --color-paper-muted: oklch(32% 0.02 255);
+  --bg-canvas:          #0b0f19;
+  --bg-surface:         #131c2e;
+  --bg-surface-subtle:  #19243b;
+  --bg-surface-inset:   #0f172a;
 
-  --color-ink: oklch(98% 0.005 255);
-  --color-ink-2: oklch(84% 0.01 255);
-  --color-muted: oklch(68% 0.015 255);
-  --color-subtle: oklch(50% 0.015 255);
+  --kov-brand-pine:     #22c55e;
+  --kov-brand-hover:    #4ade80;
+  --kov-brand-subtle:   rgba(34, 197, 94, 0.12);
+  --kov-brand-border:   rgba(34, 197, 94, 0.28);
 
-  --color-rule: oklch(24% 0.018 255);
-  --color-rule-subtle: oklch(28% 0.02 255);
+  --border-hairline:    #1e293b;
+  --border-subtle:      #182234;
 
-  --color-accent: oklch(72% 0.17 150);
-  --color-accent-hover: oklch(78% 0.17 150);
-  --color-accent-subtle: rgba(34, 197, 94, 0.14);
-  --color-accent-border: oklch(55% 0.14 150);
-  --color-accent-ink: oklch(14% 0.04 150); /* Dark text on bright green: > 7:1 contrast */
-  --color-focus: oklch(72% 0.17 150);
+  --text-primary:       #f8fafc;
+  --text-secondary:     #cbd5e1;
+  --text-muted:         #94a3b8;
+  --text-subtle:        #64748b;
 
-  --color-success: oklch(72% 0.17 150);
-  --color-success-bg: rgba(34, 197, 94, 0.14);
-  --color-success-border: oklch(55% 0.14 150);
+  --signal-success-text:   #4ade80;
+  --signal-success-bg:     rgba(34, 197, 94, 0.12);
+  --signal-success-border: rgba(34, 197, 94, 0.3);
 
-  --color-warning: oklch(78% 0.16 80);
-  --color-warning-bg: rgba(245, 158, 11, 0.14);
-  --color-warning-border: oklch(60% 0.14 80);
+  --signal-warning-text:   #fbbf24;
+  --signal-warning-bg:     rgba(245, 158, 11, 0.12);
+  --signal-warning-border: rgba(245, 158, 11, 0.3);
 
-  --color-error: oklch(70% 0.20 27);
-  --color-error-bg: rgba(239, 68, 68, 0.14);
-  --color-error-border: oklch(55% 0.18 27);
+  --signal-danger-text:    #f87171;
+  --signal-danger-bg:      rgba(239, 68, 68, 0.12);
+  --signal-danger-border:  rgba(239, 68, 68, 0.3);
 
-  --color-info: oklch(75% 0.15 250);
-  --color-info-bg: rgba(56, 189, 248, 0.14);
-  --color-info-border: oklch(58% 0.14 250);
+  --signal-info-text:      #38bdf8;
+  --signal-info-bg:        rgba(56, 189, 248, 0.12);
+  --signal-info-border:    rgba(56, 189, 248, 0.3);
 
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
-  --shadow-raised: 0 4px 6px -1px rgba(0, 0, 0, 0.45);
+  --bento-card-bg: var(--bg-surface);
+  --bento-card-border: 1px solid var(--border-hairline);
+  --bento-card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+  --bento-card-hover-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.45);
 }

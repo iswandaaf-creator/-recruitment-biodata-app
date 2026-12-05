@@ -118,9 +118,9 @@
                 <span style="font-weight: 600; color: #064e3b;">IG : KOV KOFFIE</span>
               </div>
             </div>
-            <% if (candidate.foto_kandidat) { %>
+            <% if (candidate.foto_kandidat && (typeof isSafeImg !== 'function' || isSafeImg(candidate.foto_kandidat))) { %>
               <div style="width: 90px; height: 115px; border: 1px solid #000; padding: 2px; background: #fff;">
-                <img src="<%= candidate.foto_kandidat %>" style="width: 100%; height: 100%; object-fit: cover;">
+                <img src="<%= candidate.foto_kandidat %>" alt="Foto Kandidat" style="width: 100%; height: 100%; object-fit: cover;">
               </div>
             <% } else { %>
               <div style="width: 90px; height: 115px; border: 1px dashed #777; text-align: center; line-height: 115px; font-size: 8.5px; color: #777; background: #fafafa;">
@@ -560,8 +560,8 @@
       <div style="margin-top: 10px; width: 220px; float: right; text-align: center;">
         <div><%= candidate.kota_ttd || 'Semarang' %>, <%= formatDate(candidate.tanggal_ttd) %></div>
         <div style="height: 50px; margin: 4px 0;">
-          <% if (candidate.signature_data) { %>
-            <img src="<%= candidate.signature_data %>" style="max-height: 48px; max-width: 180px;">
+          <% if (candidate.signature_data && (typeof isSafeImg !== 'function' || isSafeImg(candidate.signature_data))) { %>
+            <img src="<%= candidate.signature_data %>" alt="Tanda Tangan" style="max-height: 48px; max-width: 180px;">
           <% } %>
         </div>
         <div>_________________________</div>

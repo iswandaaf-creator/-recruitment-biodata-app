@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alat &amp; Data Absensi Outlet (Hikvision &amp; ZKTeco) — KOV Portal</title>
+  <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
+  <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+</head>
+<body>
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
+    <%- include('partials/sidebar', { active: 'absensi', user: typeof user !== 'undefined' ? user : null }) %>
+
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+          </button>
+          <% const uRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : ''; %>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;"><%= uRole === 'superadmin' ? 'Super Admin' : (uRole === 'admin' ? 'Admin' : 'HR & Operasional') %></span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Alat &amp; Data Absen</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <div class="atelier-search-box">
+            <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
+            <input type="text" class="atelier-search-input" id="absenSearchInput" placeholder="Cari outlet, PIN, karyawan..." aria-label="Cari Log Absensi" oninput="syncSearchBox(this.value)">
+          </div>
+          <button type="button" class="btn-kov-outline d-none d-sm-inline-flex" onclick="syncAllDevices(this)" title="Sinkronkan semua mesin absen sekarang">
+            <i class="fas fa-rotate" style="color: #166534;" aria-hidden="true"></i>
+            <span>Sinkron Semua</span>
+          </button>
+          <button type="button" class="btn-kov-outline d-none d-md-inline-flex" data-bs-toggle="modal" data-bs-target="#modalPanduanAbsen" title="Cara Koneksi Mesin Outlet">
+            <i class="fas fa-book-open" aria-hidden="true"></i>
+            <span class="d-none d-xl-inline">Panduan</span>
+          </button>
+          <a href="/api/absensi/export/excel" class="btn-kov-outline d-none d-sm-inline-flex" title="Export Log Absensi ke Excel">
+            <i class="fas fa-file-excel" style="color: #166534;" aria-hidden="true"></i>
+            <span>Excel</span>
+          </a>
+          <button type="button" class="btn-kov-primary" data-bs-toggle="modal" data-bs-target="#modalAddDevice" title="Tambah Mesin Hikvision atau ZKTeco">
+            <i class="fas fa-plus" aria-hidden="true"></i>
+            <span>Tambah Alat</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="kov-portal-body">
+        <% if (success) { %>
+          <div class="alert alert-success alert-dismissible fade show mb-3 rounded-3" role="alert">
+            <i class="fas fa-circle-check me-2" aria-hidden="true"></i> <%= success %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        <% } %>
+        <% if (error) { %>
+          <div class="alert alert-danger alert-dismissible fade show mb-3 rounded-3" role="alert">
+            <i class="fas fa-circle-exclamation me-2" aria-hidden="true"></i> <%= error %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        <% } %>
+
+        <div class="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <h1 class="kov-page-title">Alat &amp; Rekap Absensi Outlet</h1>
+            <p class="kov-page-sub mb-0">Sumber Data: <strong>Hikvision ISAPI</strong>, <strong>ZKTeco TCP / ADMS</strong> &amp; <strong>Direct Outlet Connector</strong> &bull; Auto-Sync setiap <strong>2 menit</strong></p>
+          </div>
+          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+            Auto-Sync 2 Menit Aktif
+          </span>
+        </div>
+
+        <!-- KPI Strip -->
+        <% const sumList = (typeof outletSummary !== 'undefined' && Array.isArray(outletSummary)) ? outletSummary : []; %>
+        <% const recapList = (typeof dailyRecap !== 'undefined' && Array.isArray(dailyRecap)) ? dailyRecap : []; %>
+        <div class="kov-kpi-strip mb-3">
+          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabDevices')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Mesin outlet</div>
+            <div class="kov-kpi-cell-val"><%= devices.length %></div>
+            <div class="kov-kpi-cell-sub"><%= devices.filter(d => d.status_koneksi === 'Online').length %> online</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabOutlet')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Outlet aktif</div>
+            <div class="kov-kpi-cell-val" style="color: #166534 !important;"><%= sumList.length %></div>
+            <div class="kov-kpi-cell-sub">Rekap per lokasi</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabDaily')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Rekap harian</div>
+            <div class="kov-kpi-cell-val"><%= recapList.length %></div>
+            <div class="kov-kpi-cell-sub">Jam masuk &amp; pulang</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabLogs')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Log tap</div>
+            <div class="kov-kpi-cell-val"><%= logs.length %></div>
+            <div class="kov-kpi-cell-sub">Event mentah terbaru</div>
+          </div>
+        </div>
+
+        <!-- Compact Multi-Filter Bar -->
+        <div class="kov-card mb-3">
+          <div class="p-3 d-flex flex-wrap align-items-end gap-2">
+            <div style="min-width: 210px; flex: 1.2;">
+              <label for="filterNamaKaryawan" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Cari Karyawan / PIN</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white text-muted"><i class="fas fa-magnifying-glass" aria-hidden="true"></i></span>
+                <input type="text" id="filterNamaKaryawan" class="form-control form-control-sm" placeholder="Ketik nama karyawan atau PIN..." aria-label="Cari Nama Karyawan" oninput="syncSearchBox(this.value)">
+              </div>
+            </div>
+            <div style="min-width: 175px; flex: 1;">
+              <label for="filterOutletLog" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Outlet</label>
+              <select id="filterOutletLog" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+                <option value="">Semua Outlet</option>
+                <% const outletOpts = [...new Set([...(outlets || []), ...sumList.map(s => s.nama_outlet)])].filter(Boolean); %>
+                <% outletOpts.forEach(o => { %>
+                  <option value="<%= o %>"><%= o %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div style="min-width: 145px;">
+              <label for="filterDivisiAbsen" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Divisi</label>
+              <select id="filterDivisiAbsen" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+                <option value="">Semua Divisi</option>
+                <option value="__unlinked__">Belum Terrelasi</option>
+                <option value="kitchen">Kitchen</option>
+                <option value="barista">Barista</option>
+                <option value="operasional">Operasional</option>
+                <option value="hr">HR</option>
+                <option value="teknisi">Teknisi</option>
+                <option value="fat">FAT</option>
+                <option value="it">IT</option>
+              </select>
+            </div>
+            <div style="min-width: 130px;">
+              <label for="filterMerk" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Merk Mesin</label>
+              <select id="filterMerk" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+                <option value="">Semua Merk</option>
+                <option value="hikvision">Hikvision</option>
+                <option value="zkteco">ZKTeco</option>
+              </select>
+            </div>
+            <div style="min-width: 135px;">
+              <label for="filterStatusAbsen" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Status Tap</label>
+              <select id="filterStatusAbsen" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+                <option value="">Semua Status</option>
+                <option value="check-in">Check-In</option>
+                <option value="check-out">Check-Out</option>
+              </select>
+            </div>
+            <div>
+              <label for="filterStartDate" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Dari Tanggal</label>
+              <input type="date" id="filterStartDate" class="form-control form-control-sm" onchange="applyAttendanceFilters()">
+            </div>
+            <div>
+              <label for="filterEndDate" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Sampai Tanggal</label>
+              <input type="date" id="filterEndDate" class="form-control form-control-sm" onchange="applyAttendanceFilters()">
+            </div>
+            <div>
+              <button type="button" class="btn-kov-outline btn-sm" onclick="resetAttendanceFilters()">
+                <i class="fas fa-rotate-left" aria-hidden="true"></i> Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <% const candList = typeof candidatesList !== 'undefined' ? candidatesList : []; %>
+        <!-- Clean Tabbed Workspace (No Long Page Scroll) -->
+        <nav class="kov-subnav-tabs" aria-label="Tab Data Absensi">
+          <button type="button" class="nav-link-modern active" data-tab="tabOutlet" onclick="switchAbsenTab('tabOutlet')">
+            Rekap Per Outlet (<%= sumList.length %>)
+          </button>
+          <button type="button" class="nav-link-modern" data-tab="tabDaily" onclick="switchAbsenTab('tabDaily')">
+            Rekap Harian Karyawan (<%= recapList.length %>)
+          </button>
+          <button type="button" class="nav-link-modern" data-tab="tabLogs" onclick="switchAbsenTab('tabLogs')">
+            Log Tap Mentah (<%= logs.length %>)
+          </button>
+          <button type="button" class="nav-link-modern" data-tab="tabDevices" onclick="switchAbsenTab('tabDevices')">
+            Daftar Mesin (<%= devices.length %>)
+          </button>
+        </nav>
+
+        <!-- TAB 1: Rekap Absen Per Outlet -->
+        <section id="tabOutlet" class="absen-tab-pane">
+          <div class="kov-card">
+            <div class="kov-card-header d-flex align-items-center justify-content-between">
+              <span class="fw-bold small text-dark">Ringkasan Kehadiran Per Outlet (klik baris untuk lihat detail karyawan)</span>
+              <span class="text-muted small" id="outletCountLabel"><%= sumList.length %> outlet</span>
+            </div>
+            <div class="table-responsive">
+              <table class="table mb-0">
+                <thead>
+                  <tr>
+                    <th>Outlet</th>
+                    <th>Merk</th>
+                    <th>Karyawan Unik</th>
+                    <th>Check-In</th>
+                    <th>Check-Out</th>
+                    <th>Total Tap</th>
+                    <th>Tap Terakhir</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (sumList.length === 0) { %>
+                    <tr><td colspan="7" class="text-center py-4 text-muted">Belum ada data rekap outlet.</td></tr>
+                  <% } %>
+                  <% sumList.forEach(o => { %>
+                    <tr class="outlet-sum-row" style="cursor: pointer;" data-outlet="<%= (o.nama_outlet || '').toLowerCase() %>" data-merk="<%= (o.merk || '').toLowerCase() %>" onclick="selectOutletAndShowDaily('<%= o.nama_outlet %>')" title="Klik untuk melihat rekap karyawan <%= o.nama_outlet %>">
+                      <td class="fw-semibold" style="color: #166534;"><%= o.nama_outlet %></td>
+                      <td><%= o.merk || '-' %></td>
+                      <td class="font-monospace fw-bold"><%= o.total_karyawan %> orang</td>
+                      <td class="font-monospace"><%= o.total_checkin %></td>
+                      <td class="font-monospace"><%= o.total_checkout %></td>
+                      <td class="font-monospace fw-semibold"><%= o.total_tap %></td>
+                      <td class="font-monospace small text-muted"><%= o.tap_terakhir || '-' %></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Rekap Harian Karyawan (Paginated 20 rows/page) -->
+        <section id="tabDaily" class="absen-tab-pane d-none">
+          <div class="kov-card">
+            <div class="kov-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <span class="fw-bold small text-dark">Rekap Jam Masuk &amp; Pulang Karyawan</span>
+              <span class="text-muted small" id="dailyPageInfo"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table mb-0">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Outlet</th>
+                    <th>PIN</th>
+                    <th>Nama Karyawan</th>
+                    <th>Divisi</th>
+                    <th>Jam Masuk</th>
+                    <th>Jam Pulang</th>
+                    <th>Tap</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (recapList.length === 0) { %>
+                    <tr><td colspan="9" class="text-center py-4 text-muted">Belum ada rekap harian karyawan.</td></tr>
+                  <% } %>
+                  <% recapList.forEach(r => { %>
+                    <% const displayRaw = r.raw_name || r.nama_karyawan || ''; %>
+                    <% const displayName = r.nama_resmi || displayRaw || ('PIN #' + r.employee_no); %>
+                    <tr class="daily-recap-row"
+                        data-outlet="<%= (r.nama_outlet || '').toLowerCase() %>"
+                        data-divisi="<%= (r.divisi || '__unlinked__').toLowerCase() %>"
+                        data-date="<%= r.tanggal %>"
+                        data-search="<%= `${r.nama_outlet} ${r.employee_no} ${displayRaw} ${r.nama_resmi || ''} ${r.divisi || ''} ${r.tanggal}`.toLowerCase() %>">
+                      <td class="font-monospace small"><%= r.tanggal %></td>
+                      <td class="fw-semibold"><%= r.nama_outlet %></td>
+                      <td class="font-monospace"><%= r.employee_no %></td>
+                      <td>
+                        <% if (r.nama_resmi) { %>
+                          <span class="fw-semibold" style="color: #166534;"><%= r.nama_resmi %></span>
+                        <% } else { %>
+                          <span class="fw-medium" style="color: #64748b;"><%= displayRaw || ('PIN #' + r.employee_no) %></span>
+                        <% } %>
+                      </td>
+                      <td>
+                        <% if (r.divisi) { %>
+                          <span class="badge" style="background-color: #ecfdf5; color: #166534; border: 1px solid #bbf7d0;"><%= r.divisi %></span>
+                        <% } else { %>
+                          <span class="text-muted small">-</span>
+                        <% } %>
+                      </td>
+                      <td class="font-monospace" style="color: #166534; font-weight: 600;"><%= r.jam_masuk || r.tap_awal || '-' %></td>
+                      <td class="font-monospace" style="color: #b45309; font-weight: 600;"><%= r.jam_pulang || (r.jumlah_tap > 1 ? r.tap_akhir : '-') %></td>
+                      <td class="font-monospace small"><%= r.jumlah_tap %></td>
+                      <td class="text-end">
+                        <% if (!r.nama_resmi) { %>
+                          <button type="button" class="btn-kov-outline btn-sm py-1 px-2"
+                                  data-outlet="<%= r.nama_outlet %>"
+                                  data-pin="<%= r.employee_no %>"
+                                  data-raw="<%= displayRaw %>"
+                                  data-resmi=""
+                                  data-divisi="<%= r.divisi || '' %>"
+                                  data-jabatan="<%= r.jabatan || '' %>"
+                                  data-candidate=""
+                                  onclick="openLinkEmployeeModal(this)">
+                            Relasikan
+                          </button>
+                        <% } %>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+            <div class="p-2 px-3 border-top d-flex align-items-center justify-content-between bg-light-subtle">
+              <button type="button" class="btn-kov-outline btn-sm" id="dailyPrevBtn" onclick="changePage('daily', -1)">&lsaquo; Sebelumnya</button>
+              <span class="small text-muted font-monospace" id="dailyPageNum">Hal 1</span>
+              <button type="button" class="btn-kov-outline btn-sm" id="dailyNextBtn" onclick="changePage('daily', 1)">Berikutnya &rsaquo;</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Log Tap Mentah (Paginated 20 rows/page) -->
+        <section id="tabLogs" class="absen-tab-pane d-none">
+          <div class="kov-card">
+            <div class="kov-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <span class="fw-bold small text-dark">Log Tap Mentah Mesin</span>
+              <span class="text-muted small" id="logsPageInfo"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="table mb-0" id="attendanceLogsTable">
+                <thead>
+                  <tr>
+                    <th>Outlet</th>
+                    <th>Merk</th>
+                    <th>PIN / ID</th>
+                    <th>Nama Karyawan</th>
+                    <th>Divisi</th>
+                    <th>Waktu Absen</th>
+                    <th>Status</th>
+                    <th>Verifikasi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (logs.length === 0) { %>
+                    <tr><td colspan="8" class="text-center py-4 text-muted">Belum ada log absensi tersinkron.</td></tr>
+                  <% } %>
+                  <% logs.forEach(l => { %>
+                    <% const rawLogName = l.nama_karyawan || ''; %>
+                    <% const logDisplayName = l.nama_resmi || rawLogName || ('PIN #' + l.employee_no); %>
+                    <tr class="raw-log-row"
+                        data-outlet="<%= (l.nama_outlet || '').toLowerCase() %>"
+                        data-divisi="<%= (l.divisi || '__unlinked__').toLowerCase() %>"
+                        data-merk="<%= (l.merk || '').toLowerCase() %>"
+                        data-status="<%= (l.status_absen || '').toLowerCase() %>"
+                        data-date="<%= String(l.waktu_absen || '').slice(0, 10) %>"
+                        data-search="<%= `${l.nama_outlet} ${l.employee_no} ${rawLogName} ${l.nama_resmi || ''} ${l.divisi || ''} ${l.merk}`.toLowerCase() %>">
+                      <td class="fw-semibold"><%= l.nama_outlet %></td>
+                      <td><%= l.merk %></td>
+                      <td class="font-monospace"><%= l.employee_no %></td>
+                      <td>
+                        <% if (l.nama_resmi) { %>
+                          <span class="fw-semibold" style="color: #166534;"><%= l.nama_resmi %></span>
+                        <% } else { %>
+                          <span class="fw-medium" style="color: #64748b;"><%= rawLogName || ('PIN #' + l.employee_no) %></span>
+                        <% } %>
+                      </td>
+                      <td>
+                        <% if (l.divisi) { %>
+                          <span class="badge" style="background-color: #ecfdf5; color: #166534; border: 1px solid #bbf7d0;"><%= l.divisi %></span>
+                        <% } else { %>
+                          <span class="text-muted small">-</span>
+                        <% } %>
+                      </td>
+                      <td class="font-monospace small"><%= l.waktu_absen %></td>
+                      <td><span class="badge bg-light text-dark border"><%= l.status_absen %></span></td>
+                      <td class="small text-muted"><%= l.verify_mode %></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+            <div class="p-2 px-3 border-top d-flex align-items-center justify-content-between bg-light-subtle">
+              <button type="button" class="btn-kov-outline btn-sm" id="logsPrevBtn" onclick="changePage('logs', -1)">&lsaquo; Sebelumnya</button>
+              <span class="small text-muted font-monospace" id="logsPageNum">Hal 1</span>
+              <button type="button" class="btn-kov-outline btn-sm" id="logsNextBtn" onclick="changePage('logs', 1)">Berikutnya &rsaquo;</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Daftar Mesin Outlet -->
+        <section id="tabDevices" class="absen-tab-pane d-none">
+          <div class="kov-card">
+            <div class="kov-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <span class="fw-bold small text-dark">Daftar Mesin Absen Outlet (Hikvision &amp; ZKTeco)</span>
+              <button type="button" class="btn-kov-outline btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddDevice">
+                <i class="fas fa-plus" aria-hidden="true"></i> Tambah Mesin
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table mb-0">
+                <thead>
+                  <tr>
+                    <th>Outlet</th>
+                    <th>Nama Alat</th>
+                    <th>Merk &amp; Tipe</th>
+                    <th>Sumber Data &amp; Konektor</th>
+                    <th>Status</th>
+                    <th>Sinkron Terakhir</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (devices.length === 0) { %>
+                    <tr><td colspan="7" class="text-center py-4 text-muted">Belum ada mesin absen terdaftar.</td></tr>
+                  <% } %>
+                  <% devices.forEach(d => { %>
+                    <tr class="device-row" data-outlet="<%= (d.nama_outlet || '').toLowerCase() %>" data-merk="<%= (d.merk || '').toLowerCase() %>">
+                      <td class="fw-semibold"><%= d.nama_outlet %></td>
+                      <td><%= d.nama_alat %></td>
+                      <td>
+                        <span class="badge <%= d.merk === 'Hikvision' ? 'bg-light text-dark border' : 'bg-success-subtle text-success border border-success-subtle' %>"><%= d.merk %></span>
+                        <% if (d.tipe) { %><span class="small text-muted font-monospace ms-1"><%= d.tipe %></span><% } %>
+                      </td>
+                      <td class="font-monospace small">
+                        <% if (!d.ip_address || d.ip_address === 'connector') { %>
+                          <div class="fw-semibold text-dark" style="font-family: inherit; font-size: 12px;">Direct Push / Connector</div>
+                          <div class="text-muted" style="font-size: 11px;">Kode: <span class="badge bg-light text-dark border" title="Kode Unik Connector"><%= d.connector_code || '-' %></span></div>
+                        <% } else { %>
+                          <div class="fw-semibold text-dark" style="font-family: inherit; font-size: 12px;"><%= d.merk === 'Hikvision' ? 'Direct Hikvision ISAPI' : 'Direct ZKTeco TCP' %></div>
+                          <div class="text-muted" style="font-size: 11px;"><%= d.ip_address %>:<%= d.port %></div>
+                        <% } %>
+                      </td>
+                      <td>
+                        <span id="status-dev-<%= d.id %>" class="badge <%= d.status_koneksi === 'Online' ? 'bg-success' : (d.status_koneksi === 'Offline' ? 'bg-danger' : 'bg-secondary') %>"><%= d.status_koneksi %></span>
+                      </td>
+                      <td class="small text-muted"><%= d.last_sync_at || '-' %></td>
+                      <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                          <button type="button" class="btn-kov-outline btn-sm"
+                                  data-id="<%= d.id %>"
+                                  data-outlet="<%= d.nama_outlet %>"
+                                  data-alat="<%= d.nama_alat %>"
+                                  data-merk="<%= d.merk %>"
+                                  data-ip="<%= d.ip_address || '' %>"
+                                  data-port="<%= d.port || '' %>"
+                                  data-user="<%= d.username || 'admin' %>"
+                                  data-comm="<%= d.comm_key || 0 %>"
+                                  onclick="openEditDeviceModal(this)">
+                            <i class="fas fa-sliders" aria-hidden="true"></i> Atur IP
+                          </button>
+                          <% if (!d.ip_address || d.ip_address === 'connector') { %>
+                            <button type="button" class="btn-kov-primary btn-sm"
+                                    data-outlet="<%= d.nama_outlet %>"
+                                    data-alat="<%= d.nama_alat %>"
+                                    data-merk="<%= d.merk %>"
+                                    data-code="<%= d.connector_code || '' %>"
+                                    onclick="openPushInfoModal(this)">
+                              <i class="fas fa-tower-broadcast" aria-hidden="true"></i> Info Push
+                            </button>
+                          <% } else { %>
+                            <button type="button" class="btn-kov-outline btn-sm" onclick="testDevice(<%= d.id %>, this)"><i class="fas fa-plug" aria-hidden="true"></i> Tes</button>
+                            <button type="button" class="btn-kov-primary btn-sm" onclick="syncDevice(<%= d.id %>, this)"><i class="fas fa-rotate" aria-hidden="true"></i> Tarik Data</button>
+                          <% } %>
+                          <% if (uRole === 'superadmin' || uRole === 'admin') { %>
+                            <form action="/admin/absensi/device/delete/<%= d.id %>" method="POST" class="d-inline" onsubmit="return confirm('Hapus mesin absen ini?');">
+                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                              <button type="submit" class="btn-kov-outline btn-sm text-danger" aria-label="Hapus mesin <%= d.nama_alat %>">&times;</button>
+                            </form>
+                          <% } %>
+                        </div>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Tambah Alat -->
+  <div class="modal fade" id="modalAddDevice" tabindex="-1" aria-labelledby="modalAddDeviceTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form action="/admin/absensi/device/create" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold" id="modalAddDeviceTitle">Tambah Mesin Absen Outlet</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Outlet / Lokasi</label>
+              <select name="nama_outlet" class="form-select" required>
+                <option value="">-- Pilih Outlet --</option>
+                <% outletOpts.forEach(o => { %>
+                  <option value="<%= o %>"><%= o %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Nama Alat</label>
+              <input type="text" name="nama_alat" class="form-control" placeholder="Contoh: Mesin Absen Pintu Utama" required>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small fw-bold">Merk Mesin</label>
+                <select name="merk" id="merkSelect" class="form-select" onchange="onMerkChange(this.value)" required>
+                  <option value="ZKTeco">ZKTeco (TCP 4370)</option>
+                  <option value="Hikvision">Hikvision (ISAPI HTTP/HTTPS)</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-bold">Port</label>
+                <input type="number" name="port" id="portInput" class="form-control" value="4370" min="1" max="65535" required>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">IP Address / Host VPN / "connector"</label>
+              <input type="text" name="ip_address" class="form-control" placeholder="Contoh: 192.168.1.201 atau connector" required>
+            </div>
+            <div id="hikvisionFields" class="row g-2 mb-2 d-none">
+              <div class="col-6">
+                <label class="form-label small fw-bold">Username (Hikvision)</label>
+                <input type="text" name="username" class="form-control" value="admin">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-bold">Password</label>
+                <input type="password" name="password_enc" class="form-control" placeholder="Password ISAPI">
+              </div>
+            </div>
+            <div id="zkFields" class="mb-2">
+              <label class="form-label small fw-bold">CommKey (ZKTeco, default 0)</label>
+              <input type="number" name="comm_key" class="form-control" value="0">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-kov-outline" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-kov-primary">Simpan Mesin</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Panduan Koneksi -->
+  <div class="modal fade" id="modalPanduanAbsen" tabindex="-1" aria-labelledby="modalPanduanTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="modalPanduanTitle">Panduan &amp; Arsitektur Tarik Data Absen Outlet</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <h6 class="fw-bold">1. Auto-Sync Setiap 2 Menit</h6>
+          <p>Server otomatis menarik data terbaru dari seluruh mesin terdaftar setiap 2 menit.</p>
+          <h6 class="fw-bold">2. Direct Push Self-Hosted (Langsung Dari Mesin / PC Outlet)</h6>
+          <ul class="mb-2 ps-3">
+            <li><strong>Outlet Connector Script</strong>: jalankan <code>node scripts/outlet-connector.js</code> di PC outlet (set <code>PORTAL_URL</code>, <code>CONNECTOR_CODE</code>, <code>DEVICE_IP</code>) untuk push langsung ke <code>POST /api/absensi/connector/push</code>.</li>
+            <li><strong>ZKTeco ADMS / Cloud Server</strong>: arahkan server ADMS di mesin ZKTeco ke domain portal ini (endpoint <code>/iclock/cdata</code>) dan samakan <code>SN</code> / <code>connector_code</code>.</li>
+            <li><strong>Hikvision HTTP Listening</strong>: arahkan HTTP Listening di mesin Hikvision ke <code>/api/absensi/hikvision/push/&lt;connector_code&gt;</code>.</li>
+          </ul>
+          <h6 class="fw-bold">3. Agen Lokal (Key)</h6>
+          <p class="mb-0">Atau jalankan <code>node scripts/outlet-attendance-agent.js</code> dengan header <code>X-Attendance-Key</code> ke <code>/api/absensi/push</code>.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-kov-primary" data-bs-dismiss="modal">Mengerti</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Info Direct Push per Mesin -->
+  <div class="modal fade" id="modalPushInfo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Cara Koneksi Langsung — <span id="pushInfoTitle"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body small">
+          <div class="alert alert-light border mb-3">
+            Mesin ini belum memiliki IP lokal/VPN di server, sehingga server tidak bisa menarik keluar ke mesin. Pilih salah satu dari 2 cara di bawah ini:
+          </div>
+          <h6 class="fw-bold">Cara A — Tarik Langsung dari Server (Jika 1 LAN / VPN)</h6>
+          <p class="mb-3">Klik tombol <strong>Atur IP</strong> pada baris mesin, masukkan IP lokal mesin (mis. <code>192.168.1.201</code>), lalu tombol <strong>Tarik Data</strong> akan aktif otomatis.</p>
+          <h6 class="fw-bold">Cara B — Push Langsung dari Outlet (Tanpa IP Publik / Tanpa VPN)</h6>
+          <p class="mb-1" id="pushInfoEndpointLabel"></p>
+          <pre class="p-2 bg-light border rounded font-monospace mb-3" style="font-size: 11.5px; white-space: pre-wrap;" id="pushInfoEndpoint"></pre>
+          <p class="mb-1">Atau jalankan di PC kasir/admin outlet (yang satu WiFi/LAN dengan mesin):</p>
+          <pre class="p-2 bg-light border rounded font-monospace mb-0" style="font-size: 11.5px; white-space: pre-wrap;" id="pushInfoCmd"></pre>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-kov-primary btn-sm" data-bs-dismiss="modal">Mengerti</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Atur IP / Konfigurasi Mesin -->
+  <div class="modal fade" id="modalEditDevice" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="editDeviceForm" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">Atur IP &amp; Koneksi Mesin</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-2 small text-muted" id="editDeviceSubtitle"></div>
+            <div class="row g-2 mb-3">
+              <div class="col-8">
+                <label class="form-label small fw-semibold">IP Address Mesin (LAN / VPN) <span class="text-danger">*</span></label>
+                <input type="text" name="ip_address" id="editDevIp" class="form-control form-control-sm font-monospace" required placeholder="Contoh: 192.168.1.201">
+                <div class="form-text" style="font-size: 11px;">Isi <code>connector</code> jika memakai mode Direct Push dari outlet.</div>
+              </div>
+              <div class="col-4">
+                <label class="form-label small fw-semibold">Port</label>
+                <input type="number" name="port" id="editDevPort" class="form-control form-control-sm font-monospace" required>
+              </div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Username (Hikvision)</label>
+                <input type="text" name="username" id="editDevUser" class="form-control form-control-sm" value="admin">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Password Baru (Opsional)</label>
+                <input type="password" name="password_enc" id="editDevPass" class="form-control form-control-sm" placeholder="Kosongkan jika tetap">
+              </div>
+            </div>
+            <div>
+              <label class="form-label small fw-semibold">CommKey (ZKTeco, default 0)</label>
+              <input type="number" name="comm_key" id="editDevComm" class="form-control form-control-sm font-monospace" value="0">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-kov-outline btn-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-kov-primary btn-sm">Simpan IP Mesin</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Relasi Karyawan & Divisi -->
+  <div class="modal fade" id="modalLinkEmployee" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form action="/admin/absensi/employee/link" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">Relasikan Karyawan &amp; Divisi</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-2 mb-3">
+              <div class="col-7">
+                <label class="form-label small fw-semibold">Outlet</label>
+                <input type="text" name="nama_outlet" id="linkOutletInput" class="form-control form-control-sm bg-light" readonly required>
+              </div>
+              <div class="col-5">
+                <label class="form-label small fw-semibold">PIN / ID Mesin</label>
+                <input type="text" name="employee_no" id="linkPinInput" class="form-control form-control-sm bg-light font-monospace" readonly required>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Nama Raw di Mesin Absen</label>
+              <input type="text" name="raw_name" id="linkRawInput" class="form-control form-control-sm bg-light" readonly>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Tautkan ke Data Karyawan / Kandidat (Opsional)</label>
+              <select name="candidate_id" id="linkCandidateSelect" class="form-select form-select-sm" onchange="onSelectCandidateLink(this)">
+                <option value="">-- Input Manual / Tidak Ditautkan --</option>
+                <% candList.forEach(c => { %>
+                  <option value="<%= c.id %>" data-nama="<%= c.nama_lengkap %>" data-divisi="<%= c.divisi || '' %>" data-jabatan="<%= c.posisi_dilamar || '' %>">
+                    <%= c.nama_lengkap %><%= c.divisi ? ' — ' + c.divisi : '' %><%= c.posisi_dilamar ? ' (' + c.posisi_dilamar + ')' : '' %>
+                  </option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Nama Resmi Karyawan <span class="text-danger">*</span></label>
+              <input type="text" name="nama_resmi" id="linkResmiInput" class="form-control form-control-sm" required placeholder="Contoh: Budi Santoso">
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Divisi <span class="text-danger">*</span></label>
+                <select name="divisi" id="linkDivisiSelect" class="form-select form-select-sm" required>
+                  <option value="">-- Pilih Divisi --</option>
+                  <option value="Kitchen">Kitchen</option>
+                  <option value="Barista">Barista</option>
+                  <option value="Operasional">Operasional</option>
+                  <option value="HR">HR</option>
+                  <option value="Teknisi">Teknisi</option>
+                  <option value="FAT">FAT</option>
+                  <option value="IT">IT</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Jabatan (Opsional)</label>
+                <input type="text" name="jabatan" id="linkJabatanInput" class="form-control form-control-sm" placeholder="Contoh: Head Barista">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-kov-outline btn-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-kov-primary btn-sm">Simpan Relasi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const CSRF_TOKEN = '<%= csrfToken %>';
+    const PAGE_SIZE = 20;
+    const pageState = { daily: 1, logs: 1 };
+
+    function switchAbsenTab(tabId) {
+      document.querySelectorAll('.absen-tab-pane').forEach(p => p.classList.add('d-none'));
+      const target = document.getElementById(tabId);
+      if (target) target.classList.remove('d-none');
+
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+    }
+
+    function selectOutletAndShowDaily(outletName) {
+      const sel = document.getElementById('filterOutletLog');
+      if (sel) sel.value = outletName;
+      pageState.daily = 1;
+      pageState.logs = 1;
+      pageState.mapping = 1;
+      applyAttendanceFilters();
+      switchAbsenTab('tabDaily');
+    }
+
+    function syncSearchBox(val) {
+      const topEl = document.getElementById('absenSearchInput');
+      const barEl = document.getElementById('filterNamaKaryawan');
+      if (topEl && topEl.value !== val) topEl.value = val;
+      if (barEl && barEl.value !== val) barEl.value = val;
+      applyAttendanceFilters();
+    }
+
+    function resetAttendanceFilters() {
+      const topEl = document.getElementById('absenSearchInput');
+      const barEl = document.getElementById('filterNamaKaryawan');
+      if (topEl) topEl.value = '';
+      if (barEl) barEl.value = '';
+      document.getElementById('filterOutletLog').value = '';
+      const divSel = document.getElementById('filterDivisiAbsen');
+      if (divSel) divSel.value = '';
+      document.getElementById('filterMerk').value = '';
+      document.getElementById('filterStatusAbsen').value = '';
+      document.getElementById('filterStartDate').value = '';
+      document.getElementById('filterEndDate').value = '';
+      pageState.daily = 1;
+      pageState.logs = 1;
+      pageState.mapping = 1;
+      applyAttendanceFilters();
+    }
+
+    function changePage(kind, delta) {
+      pageState[kind] = Math.max(1, pageState[kind] + delta);
+      renderPaginatedTable(kind);
+    }
+
+    function renderPaginatedTable(kind) {
+      const cfg = {
+        daily: { selector: '.daily-recap-row', info: 'dailyPageInfo', num: 'dailyPageNum', prev: 'dailyPrevBtn', next: 'dailyNextBtn' },
+        logs: { selector: '.raw-log-row', info: 'logsPageInfo', num: 'logsPageNum', prev: 'logsPrevBtn', next: 'logsNextBtn' }
+      }[kind];
+      if (!cfg) return;
+
+      const allRows = Array.from(document.querySelectorAll(cfg.selector));
+      const matched = allRows.filter(r => r.dataset.matched !== '0');
+      const totalPages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+      if (pageState[kind] > totalPages) pageState[kind] = totalPages;
+
+      const start = (pageState[kind] - 1) * PAGE_SIZE;
+      const end = start + PAGE_SIZE;
+
+      allRows.forEach(r => { r.style.display = 'none'; });
+      matched.slice(start, end).forEach(r => { r.style.display = ''; });
+
+      const infoEl = document.getElementById(cfg.info);
+      const numEl = document.getElementById(cfg.num);
+      const prevBtn = document.getElementById(cfg.prev);
+      const nextBtn = document.getElementById(cfg.next);
+
+      if (infoEl) infoEl.textContent = matched.length ? `Menampilkan ${start + 1}–${Math.min(end, matched.length)} dari ${matched.length} data` : '0 data cocok';
+      if (numEl) numEl.textContent = `Hal ${pageState[kind]} / ${totalPages}`;
+      if (prevBtn) prevBtn.disabled = pageState[kind] <= 1;
+      if (nextBtn) nextBtn.disabled = pageState[kind] >= totalPages;
+    }
+
+    function applyAttendanceFilters() {
+      const q = (document.getElementById('absenSearchInput')?.value || '').toLowerCase().trim();
+      const outlet = (document.getElementById('filterOutletLog')?.value || '').toLowerCase().trim();
+      const divisi = (document.getElementById('filterDivisiAbsen')?.value || '').toLowerCase().trim();
+      const merk = (document.getElementById('filterMerk')?.value || '').toLowerCase().trim();
+      const status = (document.getElementById('filterStatusAbsen')?.value || '').toLowerCase().trim();
+      const startDate = document.getElementById('filterStartDate')?.value || '';
+      const endDate = document.getElementById('filterEndDate')?.value || '';
+
+      // 1. Filter Outlet Summary & Devices
+      let visibleOutlets = 0;
+      document.querySelectorAll('.outlet-sum-row').forEach(tr => {
+        const okOutlet = !outlet || tr.dataset.outlet === outlet;
+        const okMerk = !merk || tr.dataset.merk === merk;
+        const okQ = !q || tr.dataset.outlet.includes(q);
+        const show = okOutlet && okMerk && okQ;
+        tr.style.display = show ? '' : 'none';
+        if (show) visibleOutlets++;
+      });
+      const oLabel = document.getElementById('outletCountLabel');
+      if (oLabel) oLabel.textContent = `${visibleOutlets} outlet`;
+
+      document.querySelectorAll('.device-row').forEach(tr => {
+        const okOutlet = !outlet || tr.dataset.outlet === outlet;
+        const okMerk = !merk || tr.dataset.merk === merk;
+        tr.style.display = (okOutlet && okMerk) ? '' : 'none';
+      });
+
+      // 2. Mark matched Daily Recap rows
+      document.querySelectorAll('.daily-recap-row').forEach(tr => {
+        const d = tr.dataset.date || '';
+        const okOutlet = !outlet || tr.dataset.outlet === outlet;
+        const okDivisi = !divisi || (tr.dataset.divisi || '__unlinked__') === divisi;
+        const okQ = !q || (tr.dataset.search || '').includes(q);
+        const okStart = !startDate || d >= startDate;
+        const okEnd = !endDate || d <= endDate;
+        tr.dataset.matched = (okOutlet && okDivisi && okQ && okStart && okEnd) ? '1' : '0';
+      });
+
+      // 3. Mark matched Raw Log rows
+      document.querySelectorAll('.raw-log-row').forEach(tr => {
+        const d = tr.dataset.date || '';
+        const okOutlet = !outlet || tr.dataset.outlet === outlet;
+        const okDivisi = !divisi || (tr.dataset.divisi || '__unlinked__') === divisi;
+        const okMerk = !merk || tr.dataset.merk === merk;
+        const okStatus = !status || tr.dataset.status === status;
+        const okQ = !q || (tr.dataset.search || '').includes(q);
+        const okStart = !startDate || d >= startDate;
+        const okEnd = !endDate || d <= endDate;
+        tr.dataset.matched = (okOutlet && okDivisi && okMerk && okStatus && okQ && okStart && okEnd) ? '1' : '0';
+      });
+
+      pageState.daily = 1;
+      pageState.logs = 1;
+      renderPaginatedTable('daily');
+      renderPaginatedTable('logs');
+    }
+
+    function openPushInfoModal(btn) {
+      const outlet = btn.dataset.outlet || '';
+      const alat = btn.dataset.alat || '';
+      const merk = btn.dataset.merk || 'Hikvision';
+      const code = btn.dataset.code || '';
+      const origin = window.location.origin;
+      const presetMap = {
+        R3wnrS1eZv48J2n1: { key: 'office', ip: '192.168.110.2', port: 80 },
+        P7dnwXjSWpXZWIEf: { key: 'lab', ip: '192.168.10.9', port: 80 },
+        SAtGF9eiOaO0HzoL: { key: 'factory', ip: '192.168.10.9', port: 80 },
+        lLXVM5n82uGNdVp0: { key: 'whims-solo', ip: '192.168.9.9', port: 4370 },
+        DrN3prhA3naZfwEB: { key: 'whims-sula', ip: '192.168.9.9', port: 4370 },
+        qUVuk4TIaW0Z80HE: { key: 'motion', ip: '192.168.12.10', port: 4370 },
+        SGJUg1AYJgwDJj7u: { key: 'montre', ip: '192.168.11.10', port: 4370 },
+        GkzYtMAWIvnewvzy: { key: 'heritage', ip: '192.168.10.53', port: 80 },
+        JrSfIxY8JqoBOLrm: { key: 'sula', ip: '192.168.10.39', port: 80 }
+      };
+      const preset = presetMap[code] || { key: '', ip: '192.168.1.201', port: merk === 'Hikvision' ? 80 : 4370 };
+
+      document.getElementById('pushInfoTitle').textContent = `${outlet} (${alat})`;
+      if (merk === 'Hikvision') {
+        document.getElementById('pushInfoEndpointLabel').textContent = '1) Setting HTTP Listening langsung di mesin Hikvision ke URL:';
+        document.getElementById('pushInfoEndpoint').textContent = `${origin}/api/absensi/hikvision/push/${code}`;
+      } else {
+        document.getElementById('pushInfoEndpointLabel').textContent = '1) Setting ADMS / Cloud Server di mesin ZKTeco ke:';
+        document.getElementById('pushInfoEndpoint').textContent = `Server: ${origin}/iclock/cdata\nSN / Kode Mesin: ${code}`;
+      }
+      document.getElementById('pushInfoCmd').textContent = preset.key
+        ? `node scripts/outlet-connector.js --outlet=${preset.key} --portal=${origin}${merk === 'Hikvision' ? ' --pass=PasswordMesin' : ''}\n# (IP Lokal Mesin: ${preset.ip}:${preset.port} | atau jalankan scripts\\run-outlet-connector.bat)`
+        : `set PORTAL_URL=${origin}\nset CONNECTOR_CODE=${code}\nset DEVICE_BRAND=${merk}\nset DEVICE_IP=${preset.ip}\nset DEVICE_PORT=${preset.port}\nnode scripts/outlet-connector.js`;
+
+      const modalEl = document.getElementById('modalPushInfo');
+      if (modalEl && window.bootstrap) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    function openEditDeviceModal(btn) {
+      const id = btn.dataset.id;
+      document.getElementById('editDeviceForm').action = `/admin/absensi/device/update/${id}`;
+      document.getElementById('editDeviceSubtitle').textContent = `${btn.dataset.outlet} — ${btn.dataset.alat} (${btn.dataset.merk})`;
+      document.getElementById('editDevIp').value = btn.dataset.ip === 'connector' ? '' : (btn.dataset.ip || '');
+      document.getElementById('editDevPort').value = btn.dataset.port || (btn.dataset.merk === 'Hikvision' ? 80 : 4370);
+      document.getElementById('editDevUser').value = btn.dataset.user || 'admin';
+      document.getElementById('editDevPass').value = '';
+      document.getElementById('editDevComm').value = btn.dataset.comm || '0';
+      const modalEl = document.getElementById('modalEditDevice');
+      if (modalEl && window.bootstrap) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    function openLinkEmployeeModal(btn) {
+      document.getElementById('linkOutletInput').value = btn.dataset.outlet || '';
+      document.getElementById('linkPinInput').value = btn.dataset.pin || '';
+      document.getElementById('linkRawInput').value = btn.dataset.raw || '';
+      document.getElementById('linkResmiInput').value = btn.dataset.resmi || btn.dataset.raw || '';
+      document.getElementById('linkDivisiSelect').value = btn.dataset.divisi || '';
+      document.getElementById('linkJabatanInput').value = btn.dataset.jabatan || '';
+      document.getElementById('linkCandidateSelect').value = btn.dataset.candidate || '';
+      const modalEl = document.getElementById('modalLinkEmployee');
+      if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    }
+
+    function onSelectCandidateLink(sel) {
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+      if (opt.dataset.nama) document.getElementById('linkResmiInput').value = opt.dataset.nama;
+      if (opt.dataset.divisi) document.getElementById('linkDivisiSelect').value = opt.dataset.divisi;
+      if (opt.dataset.jabatan) document.getElementById('linkJabatanInput').value = opt.dataset.jabatan;
+    }
+
+    function onMerkChange(val) {
+      const portInput = document.getElementById('portInput');
+      const hikFields = document.getElementById('hikvisionFields');
+      const zkFields = document.getElementById('zkFields');
+      if (val === 'Hikvision') {
+        portInput.value = 80;
+        hikFields.classList.remove('d-none');
+        zkFields.classList.add('d-none');
+      } else {
+        portInput.value = 4370;
+        hikFields.classList.add('d-none');
+        zkFields.classList.remove('d-none');
+      }
+    }
+
+    async function testDevice(id, btn) {
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = 'Menguji...';
+      try {
+        const res = await fetch(`/api/absensi/device/${id}/test`, { method: 'POST', headers: { 'X-CSRF-Token': CSRF_TOKEN } });
+        const data = await res.json();
+        const badge = document.getElementById(`status-dev-${id}`);
+        if (data.ok) {
+          if (badge) { badge.className = 'badge bg-success'; badge.textContent = 'Online'; }
+          if (window.KovToast) KovToast.success(`${data.detail} (${data.latencyMs}ms)`, 'Koneksi Berhasil');
+        } else {
+          if (badge) { badge.className = 'badge bg-danger'; badge.textContent = 'Offline'; }
+          if (window.KovToast) KovToast.error(data.error || 'Mesin tidak merespons', 'Koneksi Gagal');
+        }
+      } catch (e) {
+        if (window.KovToast) KovToast.error(e.message, 'Error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+
+    async function syncDevice(id, btn) {
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = 'Menarik...';
+      try {
+        const res = await fetch(`/api/absensi/device/${id}/sync`, { method: 'POST', headers: { 'X-CSRF-Token': CSRF_TOKEN } });
+        const data = await res.json();
+        if (data.ok) {
+          if (window.KovToast) KovToast.success(`Ditarik ${data.pulled} log (${data.inserted} log baru).`, 'Sinkronisasi Selesai');
+          setTimeout(() => window.location.reload(), 900);
+        } else {
+          if (window.KovToast) KovToast.error(data.error || 'Gagal menarik data mesin', 'Sync Gagal');
+        }
+      } catch (e) {
+        if (window.KovToast) KovToast.error(e.message, 'Error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+
+    async function syncAllDevices(btn) {
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = 'Menyinkronkan...';
+      try {
+        const res = await fetch('/api/absensi/sync-all', { method: 'POST', headers: { 'X-CSRF-Token': CSRF_TOKEN } });
+        const data = await res.json();
+        if (data.ok) {
+          if (window.KovToast) KovToast.success(`${data.syncedCount || 0} mesin disinkronkan (${data.totalInserted || 0} log baru).`, 'Sinkronisasi Massal Selesai');
+          setTimeout(() => window.location.reload(), 900);
+        } else {
+          if (window.KovToast) KovToast.error(data.error || 'Gagal sinkronisasi massal', 'Gagal');
+        }
+      } catch (e) {
+        if (window.KovToast) KovToast.error(e.message, 'Error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyAttendanceFilters();
+      switchAbsenTab('<%= typeof activeTab !== "undefined" ? activeTab : "tabOutlet" %>');
+    });
+  </script>
+</body>
+</html>

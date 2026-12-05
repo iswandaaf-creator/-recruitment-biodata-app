@@ -192,15 +192,19 @@
       targetEl.classList.remove('kov-error-shake');
       void targetEl.offsetWidth; // force reflow to replay shake animation
       targetEl.classList.add('kov-error-shake', 'kov-input-invalid');
+      targetEl.setAttribute('aria-invalid', 'true');
 
       let msgEl = targetEl.parentElement ? targetEl.parentElement.querySelector('.kov-inline-error-msg') : null;
       if (!msgEl && targetEl.parentElement) {
         msgEl = document.createElement('div');
         msgEl.className = 'kov-inline-error-msg';
+        msgEl.setAttribute('role', 'alert');
+        msgEl.id = 'err-' + (targetEl.id || Math.random().toString(36).slice(2, 8));
         targetEl.parentElement.appendChild(msgEl);
       }
       if (msgEl) {
-        msgEl.innerHTML = `<i class="fas fa-circle-exclamation me-1"></i><span>${escapeHtml(errorMessage)}</span>`;
+        if (msgEl.id) targetEl.setAttribute('aria-describedby', msgEl.id);
+        msgEl.innerHTML = `<i class="fas fa-circle-exclamation me-1" aria-hidden="true"></i><span>${escapeHtml(errorMessage)}</span>`;
         msgEl.classList.add('is-visible');
       }
 
@@ -210,6 +214,7 @@
 
       const clearHandler = () => {
         targetEl.classList.remove('kov-input-invalid', 'kov-error-shake');
+        targetEl.removeAttribute('aria-invalid');
         if (msgEl) msgEl.classList.remove('is-visible');
         targetEl.removeEventListener('input', clearHandler);
       };
@@ -237,6 +242,9 @@
 
     const overlay = document.createElement('div');
     overlay.className = 'kov-approval-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', title);
     overlay.innerHTML = `
       <div class="kov-approval-modal">
         <div class="kov-approval-icon-box">
@@ -323,22 +331,29 @@
   };
 
   document.addEventListener("DOMContentLoaded", function() {
-    // Embed telemetry chip into topbar if present
-    const topActions = document.querySelector(".dd-topbar-actions, .kov-topbar-right");
-    if (topActions && !document.getElementById("kovSysTelemetryChip")) {
-      const chip = document.createElement("span");
-      chip.id = "kovSysTelemetryChip";
-      chip.className = "d-none d-md-inline-flex align-items-center gap-1 px-2.5 py-1 rounded border font-monospace";
-      chip.style.cssText = "background:#dfece3;color:#2e5943;border-color:#bdd6c5;font-size:10.5px;font-weight:700;";
-      chip.innerHTML = "<span style=\"width:6px;height:6px;border-radius:99px;background:#3f6f56;display:inline-block;\"></span> Sistem Normal";
-      topActions.prepend(chip);
-    }
-
-    // Intercept invalid required inputs with visual error code ERR-400-VAL
+    let lastInvalidNotice = 0;
+    // Intercept invalid required inputs with one clean toast + inline highlight
     document.addEventListener("invalid", function(e) {
       const el = e.target;
+      const now = Date.now();
       if (el && el.tagName) {
-        window.raiseKovVisualError("ERR-400-VAL", "Kolom \"" + (el.name || el.id || "Wajib") + "\" harus dilengkapi.", el);
+        el.classList.add("kov-input-invalid");
+        const clearInvalid = function () {
+          el.classList.remove("kov-input-invalid");
+          el.removeEventListener("input", clearInvalid);
+          el.removeEventListener("change", clearInvalid);
+        };
+        el.addEventListener("input", clearInvalid);
+        el.addEventListener("change", clearInvalid);
+
+        if (now - lastInvalidNotice > 400) {
+          lastInvalidNotice = now;
+          try { el.focus(); } catch(err) {}
+          if (window.KovToast && typeof window.KovToast.error === "function") {
+            const label = el.closest('.col-md-6, .col-md-4, .col-md-3, .col-md-12, .col-12, .mb-3, .form-group-kov')?.querySelector('label')?.textContent?.replace('*', '').trim() || el.name || el.id || "Wajib";
+            window.KovToast.error("Mohon lengkapi kolom \"" + label + "\".", "Data Belum Lengkap");
+          }
+        }
       }
     }, true);
   });

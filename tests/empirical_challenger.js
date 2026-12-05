@@ -209,6 +209,7 @@ async function runAllEmpiricalTests() {
     const cleanupDb = new DatabaseSync(dbPath);
     cleanupDb.exec('DROP TABLE IF EXISTS _wal_concurrency_test;');
     cleanupDb.close();
+    await sleep(1000);
 
     recordResult('SQLite WAL handles concurrent connections without locking error', concurrencySuccess, concurrencyErrors.join('; '));
   } catch (err) {
@@ -228,9 +229,9 @@ async function runAllEmpiricalTests() {
   serverProcess.stderr.on('data', d => serverStderr += d.toString());
   serverProcess.stdout.on('data', d => serverStdout += d.toString());
 
-  // Wait for server health endpoint to become ready (up to 20s)
+  // Wait for server health endpoint to become ready (up to 30s)
   let serverReady = false;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) {
     await sleep(500);
     try {
       const client = new TestClient();

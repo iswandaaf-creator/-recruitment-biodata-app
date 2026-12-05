@@ -52,7 +52,45 @@ function formatDateTime(dateVal) {
   return formatDate(dateVal, true);
 }
 
+/**
+ * Normalize DD/MM/YYYY or YYYY-MM-DD input into canonical YYYY-MM-DD for storage.
+ * @param {string} dateVal
+ * @returns {string}
+ */
+function normalizeDateToIso(dateVal) {
+  if (!dateVal) return '';
+  const str = String(dateVal).trim();
+  if (!str || str === '-' || str === 'null' || str === 'undefined') return '';
+
+  const dmyMatch = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (dmyMatch) {
+    const day = parseInt(dmyMatch[1], 10);
+    const month = parseInt(dmyMatch[2], 10);
+    const year = parseInt(dmyMatch[3], 10);
+    const dt = new Date(year, month - 1, day);
+    if (dt.getFullYear() === year && dt.getMonth() === month - 1 && dt.getDate() === day) {
+      return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+    }
+    return '';
+  }
+
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const year = parseInt(isoMatch[1], 10);
+    const month = parseInt(isoMatch[2], 10);
+    const day = parseInt(isoMatch[3], 10);
+    const dt = new Date(year, month - 1, day);
+    if (dt.getFullYear() === year && dt.getMonth() === month - 1 && dt.getDate() === day) {
+      return str;
+    }
+    return '';
+  }
+
+  return str;
+}
+
 module.exports = {
   formatDate,
-  formatDateTime
+  formatDateTime,
+  normalizeDateToIso
 };

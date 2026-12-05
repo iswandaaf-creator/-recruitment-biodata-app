@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { safeJsonParse, isSafeImg, safeHttpUrl } = require('./securityHelpers');
 
 async function generatePDF(candidateData) {
   const templatePath = path.join(__dirname, '..', 'views', 'pdf_template.ejs');
@@ -11,16 +12,16 @@ async function generatePDF(candidateData) {
   // Parse JSON fields safely
   const candidate = {
     ...candidateData,
-    keluarga_kandung: typeof candidateData.keluarga_kandung === 'string' ? JSON.parse(candidateData.keluarga_kandung || '{}') : candidateData.keluarga_kandung,
-    keluarga_menikah: typeof candidateData.keluarga_menikah === 'string' ? JSON.parse(candidateData.keluarga_menikah || '{}') : candidateData.keluarga_menikah,
-    pendidikan_formal: typeof candidateData.pendidikan_formal === 'string' ? JSON.parse(candidateData.pendidikan_formal || '{}') : candidateData.pendidikan_formal,
-    pendidikan_non_formal: typeof candidateData.pendidikan_non_formal === 'string' ? JSON.parse(candidateData.pendidikan_non_formal || '[]') : candidateData.pendidikan_non_formal,
-    referensi: typeof candidateData.referensi === 'string' ? JSON.parse(candidateData.referensi || '[]') : candidateData.referensi,
-    riwayat_pekerjaan: typeof candidateData.riwayat_pekerjaan === 'string' ? JSON.parse(candidateData.riwayat_pekerjaan || '[]') : candidateData.riwayat_pekerjaan,
-    social_media: typeof candidateData.social_media === 'string' ? JSON.parse(candidateData.social_media || '{}') : candidateData.social_media,
-    catatan_wawancara_1: typeof candidateData.catatan_wawancara_1 === 'string' ? JSON.parse(candidateData.catatan_wawancara_1 || '{}') : candidateData.catatan_wawancara_1,
-    catatan_wawancara_2: typeof candidateData.catatan_wawancara_2 === 'string' ? JSON.parse(candidateData.catatan_wawancara_2 || '{}') : candidateData.catatan_wawancara_2,
-    catatan_wawancara_3: typeof candidateData.catatan_wawancara_3 === 'string' ? JSON.parse(candidateData.catatan_wawancara_3 || '{}') : candidateData.catatan_wawancara_3
+    keluarga_kandung: safeJsonParse(candidateData.keluarga_kandung, {}),
+    keluarga_menikah: safeJsonParse(candidateData.keluarga_menikah, {}),
+    pendidikan_formal: safeJsonParse(candidateData.pendidikan_formal, {}),
+    pendidikan_non_formal: safeJsonParse(candidateData.pendidikan_non_formal, []),
+    referensi: safeJsonParse(candidateData.referensi, []),
+    riwayat_pekerjaan: safeJsonParse(candidateData.riwayat_pekerjaan, []),
+    social_media: safeJsonParse(candidateData.social_media, {}),
+    catatan_wawancara_1: safeJsonParse(candidateData.catatan_wawancara_1, {}),
+    catatan_wawancara_2: safeJsonParse(candidateData.catatan_wawancara_2, {}),
+    catatan_wawancara_3: safeJsonParse(candidateData.catatan_wawancara_3, {})
   };
 
   // Read KOV Logo as Base64
@@ -33,7 +34,7 @@ async function generatePDF(candidateData) {
     logoBase64 = `data:${mime};base64,` + fs.readFileSync(targetLogo).toString('base64');
   }
 
-  const html = await ejs.renderFile(templatePath, { candidate, logoBase64, formatDate, formatDateTime });
+  const html = await ejs.renderFile(templatePath, { candidate, logoBase64, formatDate, formatDateTime, isSafeImg, safeHttpUrl });
 
   let launchOptions = {
     headless: true,
@@ -74,22 +75,25 @@ async function generatePDF(candidateData) {
     browser = await puppeteer.launch(launchOptions);
   }
 
-  const page = await browser.newPage();
-  await page.setContent(html, { waitUntil: 'networkidle0' });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0' });
 
-  const pdfBuffer = await page.pdf({
-    format: 'A4',
-    printBackground: true,
-    margin: {
-      top: '10mm',
-      bottom: '10mm',
-      left: '12mm',
-      right: '12mm'
-    }
-  });
+    const pdfBuffer = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: {
+        top: '10mm',
+        bottom: '10mm',
+        left: '12mm',
+        right: '12mm'
+      }
+    });
 
-  await browser.close();
-  return pdfBuffer;
+    return pdfBuffer;
+  } finally {
+    if (browser) await browser.close();
+  }
 }
 
 module.exports = { generatePDF };

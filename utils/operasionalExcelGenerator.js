@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { safeExcelRow } = require('./securityHelpers');
 
 async function generateOperasionalExcel(records) {
   const workbook = new ExcelJS.Workbook();
@@ -90,7 +91,7 @@ async function generateOperasionalExcel(records) {
 
   // Add Data Rows starting at Row 5
   records.forEach(item => {
-    const row = worksheet.addRow({
+    const row = worksheet.addRow(safeExcelRow({
       no_ba: item.no_ba || `BA/OPS/${item.id}`,
       tanggal_pengajuan: formatDate(item.tanggal_pengajuan),
       outlet_divisi: item.outlet_divisi || '',
@@ -113,7 +114,7 @@ async function generateOperasionalExcel(records) {
       treatment: item.treatment || '',
       status_approval: item.status_approval || 'Menunggu Approval',
       created_at: formatDateTime(item.created_at)
-    });
+    }));
 
     row.getCell(13).numFmt = '#,##0'; // harga_satuan_estimasi
     row.getCell(14).numFmt = '#,##0'; // total_estimasi

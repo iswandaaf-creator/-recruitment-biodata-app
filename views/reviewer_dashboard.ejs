@@ -10,7 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261103_atelier" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
 </head>
@@ -52,7 +53,11 @@
           <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7H20M4 12H20M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <span class="status-pill pill-emerald font-mono-num">Reviewer Divisi</span>
+          <span class="status-pill pill-emerald font-mono-num">
+            <% const rRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : ''; %>
+            <% const divList = (typeof allowedDivisions !== 'undefined' && Array.isArray(allowedDivisions)) ? allowedDivisions : []; %>
+            <%= (rRole === 'superadmin' || rRole === 'admin') ? 'Super Admin (Semua Divisi)' : ('Reviewer: ' + (divList.length ? divList.join(', ') : 'Divisi')) %>
+          </span>
           <span class="d-none d-sm-inline" style="color: var(--ink-muted); font-size: 12px;">/</span>
           <span class="d-none d-sm-inline text-truncate fw-semibold" style="color: var(--ink-body); font-size: 12px;">KOV Semarang Roastery &amp; People</span>
         </div>
@@ -74,9 +79,11 @@
             <span class="d-none d-sm-inline">Kalender</span>
           </button>
 
-          <a href="/api/export/excel" class="btn-kov-primary text-decoration-none" title="Export Rekap Pelamar ke Excel">
-            <span>Export Excel</span>
-          </a>
+          <% if (rRole === 'superadmin' || rRole === 'admin' || rRole === 'hr') { %>
+            <a href="/api/export/excel" class="btn-kov-primary text-decoration-none" title="Export Rekap Pelamar ke Excel">
+              <span>Export Excel</span>
+            </a>
+          <% } %>
         </div>
       </header>
 
@@ -179,15 +186,25 @@
                   </button>
                 </div>
 
-                <select id="divisiSelectReviewer" class="kov-pastel-input" style="height: 32px; padding: 0 11px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;" onchange="filterByDivisiQuick(this.value)">
-                  <option value="all" selected>Semua Divisi (<%= totalKandidat %>)</option>
-                  <option value="barista">Barista (<%= baristaCount %>)</option>
-                  <option value="kitchen">Kitchen (<%= kitchenCount %>)</option>
-                  <option value="operasional">Operasional (<%= opsCount %>)</option>
-                  <option value="fat">Finance (<%= fatCount %>)</option>
-                  <option value="it">IT Systems (<%= itCount %>)</option>
-                  <option value="teknisi">Teknisi (<%= teknisiCount %>)</option>
-                  <option value="hr">HR &amp; GA (<%= hrCount %>)</option>
+                <select id="divisiSelectReviewer" class="kov-pastel-input" style="height: 32px; padding: 0 11px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;" aria-label="Filter Divisi Reviewer" onchange="filterByDivisiQuick(this.value)">
+                  <option value="all" selected>Semua Divisi Saya (<%= totalKandidat %>)</option>
+                  <%
+                    const divMeta = {
+                      barista: { label: 'Barista', count: baristaCount },
+                      kitchen: { label: 'Kitchen', count: kitchenCount },
+                      operasional: { label: 'Operasional', count: opsCount },
+                      fat: { label: 'Finance', count: fatCount },
+                      it: { label: 'IT Systems', count: itCount },
+                      teknisi: { label: 'Teknisi', count: teknisiCount },
+                      hr: { label: 'HR & GA', count: hrCount }
+                    };
+                    const visibleDivs = (divList.length > 0)
+                      ? divList.map(d => d.toLowerCase().trim()).filter(k => divMeta[k])
+                      : Object.keys(divMeta);
+                  %>
+                  <% visibleDivs.forEach(k => { %>
+                    <option value="<%= k %>"><%= divMeta[k].label %> (<%= divMeta[k].count %>)</option>
+                  <% }); %>
                 </select>
               </div>
             </div>

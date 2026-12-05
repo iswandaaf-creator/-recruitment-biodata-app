@@ -33,7 +33,7 @@ const db = {
     }
     try {
       const stmt = sqlite.prepare(sql);
-      const cleanParams = (Array.isArray(params) ? params : [params]).map(p => (p === undefined || p === null) ? '' : p);
+      const cleanParams = (Array.isArray(params) ? params : [params]).map(p => (p === undefined ? null : p));
       const info = stmt.run(...cleanParams);
       if (callback) {
         callback.call({ lastID: Number(info.lastInsertRowid), changes: info.changes }, null);
@@ -50,7 +50,7 @@ const db = {
     }
     try {
       const stmt = sqlite.prepare(sql);
-      const cleanParams = (Array.isArray(params) ? params : [params]).map(p => (p === undefined || p === null) ? '' : p);
+      const cleanParams = (Array.isArray(params) ? params : [params]).map(p => (p === undefined ? null : p));
       const row = stmt.get(...cleanParams);
       if (callback) callback(null, row);
     } catch (err) {
@@ -65,7 +65,7 @@ const db = {
     }
     try {
       const stmt = sqlite.prepare(sql);
-      const cleanParams = (Array.isArray(params) ? params : [params]).map(p => (p === undefined || p === null) ? '' : p);
+      const cleanParams = (Array.isArray(params) ? params : [params]).map(p => (p === undefined ? null : p));
       const rows = stmt.all(...cleanParams);
       if (callback) callback(null, rows);
     } catch (err) {
@@ -389,7 +389,8 @@ db.serialize(() => {
       catatan_ka_divisi TEXT,
 
       -- Otorisasi Penyetuju (GM)
-      gm_nama TEXT DEFAULT 'Aldo Widarta - GM',
+      gm_nama TEXT DEFAULT 'Aldo Widarta',
+      gm_jabatan TEXT DEFAULT 'GENERAL MANAGER',
       status_gm TEXT DEFAULT 'Pending',
       tgl_gm TEXT,
       catatan_gm TEXT,
@@ -428,7 +429,9 @@ db.serialize(() => {
 
       share_token TEXT
     )
-  `);
+  `, () => {
+    try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN gm_jabatan TEXT DEFAULT 'GENERAL MANAGER';"); } catch (e) {}
+  });
 
   // Admin Users Table
   db.run(`
@@ -641,24 +644,27 @@ db.serialize(() => {
   });
 
   // Performance Indexes for SQLite Speed & Multi-User Concurrency
-  try {
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_candidates_created_at ON candidates(created_at);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_candidates_status ON candidates(kesimpulan_status);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_candidates_divisi ON candidates(divisi);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_candidates_duplicate ON candidates(is_duplicate);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_candidates_share_token ON candidates(share_token);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_candidates_ktp ON candidates(nomor_ktp);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_candidates_hp ON candidates(no_hp);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_reviews_candidate_id ON candidate_reviews(candidate_id);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_po_no_po ON purchase_orders(no_po);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_po_status ON purchase_orders(status_approval);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_it_no_transaksi ON it_expenses(no_transaksi);');
-    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_surat_tugas_no ON surat_tugas(no_surat);');
-  } catch (idxErr) {
-    // Indexes ready
+  const indexStatements = [
+    'CREATE INDEX IF NOT EXISTS idx_candidates_created_at ON candidates(created_at);',
+    'CREATE INDEX IF NOT EXISTS idx_candidates_status ON candidates(kesimpulan_status);',
+    'CREATE INDEX IF NOT EXISTS idx_candidates_divisi ON candidates(divisi);',
+    'CREATE INDEX IF NOT EXISTS idx_candidates_share_token ON candidates(share_token);',
+    'CREATE INDEX IF NOT EXISTS idx_candidates_ktp ON candidates(nomor_ktp);',
+    'CREATE INDEX IF NOT EXISTS idx_candidates_hp ON candidates(no_hp);',
+    'CREATE INDEX IF NOT EXISTS idx_reviews_candidate_id ON candidate_reviews(candidate_id);',
+    'CREATE INDEX IF NOT EXISTS idx_po_no_po ON purchase_orders(no_po);',
+    'CREATE INDEX IF NOT EXISTS idx_po_status ON purchase_orders(status_po);',
+    'CREATE INDEX IF NOT EXISTS idx_it_no_transaksi ON it_expenses(no_transaksi);',
+    'CREATE INDEX IF NOT EXISTS idx_it_tanggal ON it_expenses(tanggal);',
+    'CREATE INDEX IF NOT EXISTS idx_surat_tugas_no ON surat_tugas(no_surat);'
+  ];
+  for (const idxSql of indexStatements) {
+    try {
+      sqlite.exec(idxSql);
+    } catch (idxErr) {
+      console.warn('[DATABASE] Index creation warning:', idxErr.message);
+    }
   }
-});
-
 
   // Tabel Memo & Agenda Kalender HRD
   db.run(`
@@ -675,6 +681,9 @@ db.serialize(() => {
     )
   `, (err) => {
     if (!err) {
+      try {
+        sqlite.exec('CREATE INDEX IF NOT EXISTS idx_hr_memos_tanggal ON hr_memos(tanggal);');
+      } catch (e) {}
       db.get('SELECT COUNT(*) as count FROM hr_memos', [], (cntErr, row) => {
         if (!cntErr && row && row.count === 0) {
           const initialMemos = [
@@ -691,5 +700,71 @@ db.serialize(() => {
       });
     }
   });
+
+  // Tabel Mesin Absensi Outlet (Hikvision & ZKTeco)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendance_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nama_outlet TEXT NOT NULL,
+      nama_alat TEXT NOT NULL,
+      merk TEXT NOT NULL,
+      tipe TEXT DEFAULT '',
+      connector_code TEXT DEFAULT '',
+      ip_address TEXT NOT NULL DEFAULT 'connector',
+      port INTEGER NOT NULL DEFAULT 4370,
+      username TEXT DEFAULT 'admin',
+      password_enc TEXT DEFAULT '',
+      comm_key INTEGER DEFAULT 0,
+      status_koneksi TEXT DEFAULT 'Belum Diuji',
+      last_sync_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `, () => {
+    try { sqlite.exec("ALTER TABLE attendance_devices ADD COLUMN tipe TEXT DEFAULT '';"); } catch (e) {}
+    try { sqlite.exec("ALTER TABLE attendance_devices ADD COLUMN connector_code TEXT DEFAULT '';"); } catch (e) {}
+  });
+
+  // Tabel Log Absensi Karyawan dari Mesin Outlet
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendance_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      device_id INTEGER NOT NULL,
+      nama_outlet TEXT DEFAULT '',
+      merk TEXT DEFAULT '',
+      employee_no TEXT NOT NULL,
+      nama_karyawan TEXT DEFAULT '',
+      waktu_absen TEXT NOT NULL,
+      status_absen TEXT DEFAULT 'Check-In',
+      verify_mode TEXT DEFAULT 'Fingerprint',
+      raw_payload TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(device_id, employee_no, waktu_absen)
+    )
+  `, (attErr) => {
+    if (!attErr) {
+      try {
+        sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_logs_waktu ON attendance_logs(waktu_absen);');
+        sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_logs_outlet ON attendance_logs(nama_outlet);');
+        sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_logs_emp ON attendance_logs(employee_no);');
+      } catch (e) {}
+    }
+  });
+
+  // Tabel Relasi Karyawan Mesin Absen <-> Nama Resmi & Divisi
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendance_employees (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nama_outlet TEXT NOT NULL DEFAULT '',
+      employee_no TEXT NOT NULL,
+      raw_name TEXT DEFAULT '',
+      nama_resmi TEXT NOT NULL,
+      divisi TEXT NOT NULL DEFAULT 'Operasional',
+      jabatan TEXT DEFAULT '',
+      candidate_id INTEGER DEFAULT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(nama_outlet, employee_no)
+    )
+  `);
+});
 
 module.exports = db;

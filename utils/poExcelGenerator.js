@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { safeExcelRow } = require('./securityHelpers');
 
 async function generatePOExcel(records) {
   const workbook = new ExcelJS.Workbook();
@@ -82,7 +83,7 @@ async function generatePOExcel(records) {
 
   // Data Rows
   records.forEach(item => {
-    const row = worksheet.addRow({
+    const row = worksheet.addRow(safeExcelRow({
       no_po: item.no_po || `PO/KOV/${item.id}`,
       tanggal_po: formatDate(item.tanggal_po),
       vendor_nama: item.vendor_nama || '',
@@ -97,7 +98,7 @@ async function generatePOExcel(records) {
       status_po: item.status_po || 'Reguler / Approved',
       dibuat_oleh_nama: item.dibuat_oleh_nama || '',
       disetujui_oleh_nama: item.disetujui_oleh_nama || ''
-    });
+    }));
 
     row.getCell(9).numFmt = '#,##0';
     row.getCell(10).numFmt = '#,##0';

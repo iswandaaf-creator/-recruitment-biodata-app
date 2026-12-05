@@ -223,7 +223,7 @@
     <% if (ba.link_quotation) { %>
     <tr>
       <td class="label">Link Quotation / Penawaran</td>
-      <td class="value"><a href="<%= ba.link_quotation %>" target="_blank" rel="noopener noreferrer"><%= ba.link_quotation %></a></td>
+      <td class="value"><a href="<%= typeof safeHttpUrl === 'function' ? safeHttpUrl(ba.link_quotation) : ba.link_quotation %>" target="_blank" rel="noopener noreferrer"><%= ba.link_quotation %></a></td>
     </tr>
     <% } %>
   </table>
@@ -448,10 +448,12 @@
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px;">
         <% fotos.forEach((foto, i) => { %>
+          <% if (typeof isSafeImg !== 'function' || isSafeImg(foto)) { %>
           <div style="border: 1px solid #ccc; padding: 4px; border-radius: 4px; text-align: center; background: #fafafa;">
-            <img src="<%= foto %>" style="max-width: 180px; max-height: 130px; object-fit: contain;">
+            <img src="<%= foto %>" alt="Foto Lampiran #<%= i + 1 %>" style="max-width: 180px; max-height: 130px; object-fit: contain;">
             <div style="font-size: 8.5px; color: #555; margin-top: 2px;">Foto #<%= i + 1 %></div>
           </div>
+          <% } %>
         <% }); %>
       </div>
     </div>
@@ -471,7 +473,7 @@
       <!-- Dibuat Oleh -->
       <td>
         <div class="signature-box">
-          <% if (ba.signature_dibuat) { %>
+          <% if (ba.signature_dibuat && (typeof isSafeImg !== 'function' || isSafeImg(ba.signature_dibuat))) { %>
             <img src="<%= ba.signature_dibuat %>" class="signature-img" alt="TTD Dibuat">
           <% } else { %>
             <span style="color: #0f5132; font-weight: bold; font-size: 11px;">[ SUBMITTED ]</span>

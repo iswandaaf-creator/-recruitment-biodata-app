@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { safeExcelCell } = require('./securityHelpers');
 
 async function generateSuratTugasExcel(records) {
   const workbook = new ExcelJS.Workbook();
@@ -141,7 +142,7 @@ async function generateSuratTugasExcel(records) {
 
     rowData.forEach((val, idx) => {
       const cell = row.getCell(idx + 1);
-      cell.value = val;
+      cell.value = safeExcelCell(val);
       cell.font = { name: 'Segoe UI', size: 9.5 };
       cell.alignment = { vertical: 'middle', horizontal: (idx >= 15 && idx <= 21) ? 'right' : 'left' };
       cell.border = {

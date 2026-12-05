@@ -10,7 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261103_atelier" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
 </head>
@@ -43,7 +44,8 @@
           <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7H20M4 12H20M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <span class="status-pill pill-emerald font-mono-num" id="activeRoleBadge">Super Admin HR</span>
+          <% const hrRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : ''; %>
+          <span class="status-pill pill-emerald font-mono-num" id="activeRoleBadge"><%= hrRole === 'superadmin' ? 'Super Admin HR' : (hrRole === 'admin' ? 'Admin HR' : 'Staff HR') %></span>
           <span class="d-none d-sm-inline" style="color: var(--ink-muted); font-size: 12px;">/</span>
           <span class="d-none d-sm-inline text-truncate fw-semibold" style="color: var(--ink-body); font-size: 12px;">KOV Semarang Roastery &amp; People</span>
         </div>
@@ -84,6 +86,11 @@
             <span>Acak Token</span>
           </button>
 
+          <!-- Form Biodata Button -->
+          <a href="/form-kandidat" target="_blank" rel="noopener noreferrer" class="btn-kov-outline d-none d-md-inline-flex text-decoration-none" title="Buka Form Biodata">
+            <span>+ Form Biodata</span>
+          </a>
+
           <!-- Salin Link Form Primary Button -->
           <button type="button" id="btnSalinLink" class="btn-kov-primary btn-dd-hero" onclick="generateAndCopyShareLink()">
             <svg class="hand-icon" style="width: 16px; height: 16px;" viewBox="0 0 24 24" fill="none">
@@ -94,12 +101,9 @@
             <span>Salin Link Form</span>
           </button>
 
-          <!-- Buka Form Biodata External Link -->
-          <a href="/?ref=c-kov9821x" target="_blank" rel="noopener noreferrer" class="btn-dd-hero text-decoration-none" style="font-size: 0.82rem; padding: 7px 14px;" title="Buka Formulir Biodata Pelamar">+ Form Biodata</a>
-
           <!-- Hidden Token Utility Hooks for JS / Tests -->
           <div class="d-none">
-            <span id="shareUrl"><%= typeof baseUrl !== 'undefined' ? baseUrl : '' %>/?ref=c-Sysujatg</span>
+            <span id="shareUrl"><%= typeof baseUrl !== 'undefined' ? baseUrl : '' %>/?ref=<%= typeof initialInviteToken !== 'undefined' ? initialInviteToken : 'c-Sysujatg' %></span>
             <button type="button" id="btnIconCopy" onclick="generateAndCopyShareLink()"><i id="iconCopySmall"></i></button>
           </div>
         </div>
@@ -131,7 +135,7 @@
             <div class="tonal-pill-card pigment-celadon" onclick="filterByStatusCard('all')" role="button" tabindex="0" title="Tampilkan Semua Pelamar">
               <div>
                 <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Total Pelamar</div>
-                <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.2rem; color: var(--celadon-ink);"><%= candidates.length %> Kandidat</div>
+                <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.05rem; white-space: nowrap; color: var(--celadon-ink);"><%= candidates.length %> Kandidat</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
                 <path d="M7.5 9.2C7.5 6.8 9.4 5 11.8 5.2C14.2 5.4 15.8 7.3 15.6 9.7C15.4 12.1 13.5 13.8 11.1 13.6C8.8 13.4 7.5 11.5 7.5 9.2Z" fill="#bdd6c5" fill-opacity="0.65"/>
@@ -143,7 +147,7 @@
             <div class="tonal-pill-card pigment-ochre" onclick="filterByStatusCard('Belum Diproses')" role="button" tabindex="0" title="Saring Berkas Perlu Evaluasi">
               <div>
                 <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Perlu Evaluasi</div>
-                <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.2rem; color: var(--ochre-ink);"><%= pendingCandidateCount %> Berkas</div>
+                <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.05rem; white-space: nowrap; color: var(--ochre-ink);"><%= pendingCandidateCount %> Berkas</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
                 <path d="M12.4 4.5L14.6 9.1L19.6 9.7L15.9 13.1L16.9 18.1L12.3 15.6L7.8 18.2L8.8 13.2L5.1 9.8L10.1 9.1L12.4 4.5Z" fill="#e5d4a7" fill-opacity="0.7"/>
@@ -154,7 +158,7 @@
             <div class="tonal-pill-card pigment-mauve" onclick="filterByStatusCard('Diterima')" role="button" tabindex="0" title="Saring Kandidat Lulus Seleksi">
               <div>
                 <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Lulus Seleksi</div>
-                <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.2rem; color: var(--mauve-ink);"><%= acceptedCandidateCount %> Siap PKWT</div>
+                <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.05rem; white-space: nowrap; color: var(--mauve-ink);"><%= acceptedCandidateCount %> Siap PKWT</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
                 <path d="M6.8 5.2H15.4L18.8 8.6V19.2C18.8 20.1 18.1 20.8 17.2 20.8H6.8C5.9 20.8 5.2 20.1 5.2 19.2V6.8C5.2 5.9 5.9 5.2 6.8 5.2Z" fill="#c8cfe6" fill-opacity="0.55"/>
@@ -241,10 +245,10 @@
               <table class="kov-table">
                 <thead>
                   <tr>
-                    <th style="width: 28%;">Kandidat &amp; Pendidikan</th>
-                    <th style="width: 26%;">Posisi &amp; Penempatan</th>
-                    <th style="width: 22%;">NIK KTP &amp; Rekening</th>
-                    <th style="width: 24%; text-align: right;">Status &amp; Aksi</th>
+                    <th style="width: 27%;">Kandidat &amp; Pendidikan</th>
+                    <th style="width: 23%;">Posisi &amp; Penempatan</th>
+                    <th style="width: 21%;">NIK KTP &amp; Rekening</th>
+                    <th style="width: 29%; text-align: right;">Status &amp; Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="candidateTableBody">
@@ -301,7 +305,7 @@
                             </div>
                           <% } %>
                           <div class="min-w-0">
-                            <div class="font-display fw-bold text-truncate" style="font-size: 13px; color: var(--ink-deep); max-width: 190px;">
+                            <div class="font-display fw-bold text-truncate" style="font-size: 13px; color: var(--ink-deep); max-width: 165px;">
                               <%= (c.nama_lengkap && c.nama_lengkap.trim()) ? c.nama_lengkap : '(Tanpa Nama)' %>
                             </div>
                             <div style="font-size: 11px; color: var(--ink-muted);">
@@ -331,7 +335,7 @@
                         </div>
                       </td>
                       <td class="text-end">
-                        <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                        <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-wrap">
                           <span class="status-pill <%= stPillClass %>"><%= rawStatus %></span>
                           <a href="/admin/candidate/<%= c.id %>" class="btn-kov-outline kov-action-review-btn text-decoration-none" style="height: 28px; padding: 0 9px; font-size: 11px;" title="Lihat Detail & Evaluasi">
                             Detail
@@ -343,9 +347,9 @@
                             PDF
                           </a>
                           <% if (typeof user !== 'undefined' && user && (user.role === 'superadmin' || user.role === 'admin')) { %>
-                            <form action="/admin/candidate/delete/<%= c.id %>" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus berkas pelamar <%= c.nama_lengkap %> secara permanen?');">
+                            <form action="/admin/candidate/delete/<%= c.id %>" method="POST" class="d-inline" data-name="<%= c.nama_lengkap %>" onsubmit="return confirm('Apakah Anda yakin ingin menghapus berkas pelamar ' + this.dataset.name + ' secara permanen?');">
                               <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                              <button type="submit" class="btn-kov-outline" style="height: 28px; padding: 0 7px; font-size: 11px; color: var(--mauve-stroke);" title="Hapus Berkas Pelamar">
+                              <button type="submit" class="btn-kov-outline" style="height: 28px; padding: 0 7px; font-size: 11px; color: var(--mauve-stroke);" title="Hapus Berkas Pelamar" aria-label="Hapus berkas <%= c.nama_lengkap %>">
                                 &times;
                               </button>
                             </form>
@@ -490,8 +494,13 @@
       return 'c-' + result;
     }
 
-    function generateRandomShareLink(shouldCopy = true, showToast = true) {
-      const token = getRandomToken();
+    async function generateRandomShareLink(shouldCopy = true, showToast = true) {
+      let token = getRandomToken();
+      try {
+        const res = await fetch('/api/hr/invite-token');
+        const data = await res.json();
+        if (data && data.ok && data.token) token = data.token;
+      } catch (e) {}
       const url = getAppBaseUrl() + '/?ref=' + token;
       const shareEl = document.getElementById('shareUrl');
       if (shareEl) shareEl.innerText = url;
@@ -900,16 +909,18 @@
         return;
       }
 
+      const escapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
       container.innerHTML = filtered.map(m => `
         <div class="p-2.5 rounded-3 d-flex align-items-start justify-content-between gap-2 ${m.selesai ? 'opacity-50' : ''}" style="background: var(--bg-paper); border: 1px solid var(--border-organic); padding: 9px 11px;">
           <label class="d-flex align-items-start gap-2 flex-grow-1 min-w-0 m-0" style="cursor: pointer;">
-            <input type="checkbox" class="mt-1 flex-shrink-0" style="accent-color: #497a61; cursor: pointer;" ${m.selesai ? 'checked' : ''} onchange="toggleHrMemoDone(${m.id})">
+            <input type="checkbox" class="mt-1 flex-shrink-0" style="accent-color: #497a61; cursor: pointer;" ${m.selesai ? 'checked' : ''} onchange="toggleHrMemoDone(${Number(m.id)})">
             <div class="min-w-0 flex-grow-1">
-              <div class="fw-bold ${m.selesai ? 'text-decoration-line-through' : ''}" style="font-size: 11.5px; color: var(--ink-deep); line-height: 1.3;">${m.judul}</div>
-              <div class="font-mono-num mt-0.5" style="font-size: 10px; color: var(--ink-muted);">${formatDisplayDate(m.tanggal)} &bull; ${m.waktu || '10:00'} &bull; ${m.kategori}</div>
+              <div class="fw-bold ${m.selesai ? 'text-decoration-line-through' : ''}" style="font-size: 11.5px; color: var(--ink-deep); line-height: 1.3;">${escapeHtml(m.judul)}</div>
+              <div class="font-mono-num mt-0.5" style="font-size: 10px; color: var(--ink-muted);">${escapeHtml(formatDisplayDate(m.tanggal))} &bull; ${escapeHtml(m.waktu || '10:00')} &bull; ${escapeHtml(m.kategori)}</div>
             </div>
           </label>
-          <button type="button" class="border-0 bg-transparent p-0 px-1" style="color: var(--ink-muted); font-size: 12px;" onclick="deleteHrMemo(${m.id})" title="Hapus">&times;</button>
+          <button type="button" class="border-0 bg-transparent p-0 px-1" style="color: var(--ink-muted); font-size: 12px;" onclick="deleteHrMemo(${Number(m.id)})" title="Hapus" aria-label="Hapus memo">&times;</button>
         </div>
       `).join('');
     }

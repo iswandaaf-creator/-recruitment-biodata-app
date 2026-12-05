@@ -16,57 +16,53 @@
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   
   <!-- Figma Design Token System -->
-  <link href="/assets/css/kov-portal.css?v=20261029_kov_v11" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
+  <script src="/assets/js/kov-motion.js" defer></script>
+  <script src="/assets/js/kov-date-dmy.js"></script>
 
   <style>
     body {
       background-color: #f6f5f1;
-      color: #384d42;
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Clean, Human Topbar */
+    /* Calm Framed-Sheet Topbar */
     .kov-public-nav {
       background: #ffffff;
       border-bottom: 1px solid #e2e8f0;
-      padding: 0.85rem 0;
+      padding: 0.8rem 0;
     }
 
     .kov-public-logo {
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      padding: 3px;
+      border: 1px solid #e2e8f0;
+      padding: 2px;
       object-fit: contain;
       background: #ffffff;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-      image-rendering: -webkit-optimize-contrast;
-      transition: transform 0.2s ease;
-    }
-    .kov-public-logo:hover {
-      transform: scale(1.05);
     }
 
-    /* Section Cards - Clean Human Layout */
+    /* Section Cards - Flat Hairline Layout */
     .card-modern-form {
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 18px;
-      box-shadow: 0 2px 10px -2px rgba(6, 78, 59, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.03);
-      margin-bottom: 1.5rem;
+      border-radius: 12px;
+      margin-bottom: 1.25rem;
       overflow: hidden;
     }
     .card-modern-form .card-header {
-      background: #dfece3;
-      border-bottom: 1px solid #bdd6c5;
-      padding: 0.85rem 1.25rem;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0.9rem 1.25rem;
       font-weight: 700;
-      color: #2e5943;
-      font-size: 0.95rem;
+      color: #0f172a;
+      font-size: 0.92rem;
       display: flex;
       align-items: center;
       gap: 0.5rem;
@@ -74,86 +70,98 @@
 
     .form-label {
       font-weight: 600;
-      font-size: 0.82rem;
-      color: #384d42;
+      font-size: 0.8125rem;
+      color: #334155;
       margin-bottom: 0.35rem;
     }
 
-    .form-control, .form-select {
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
-      padding: 0.55rem 0.8rem;
-      font-size: 0.885rem;
-      transition: all 0.15s ease;
-      background-color: #ffffff;
-    }
-    .form-control:focus, .form-select:focus {
-      border-color: #059669;
-      box-shadow: 0 0 0 3.5px rgba(5, 150, 105, 0.16);
-      background-color: #ffffff;
-    }
-
     .signature-container {
-      border: 1px dashed #cbd5e1;
-      border-radius: 8px;
-      background-color: #f6f5f1;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      background-color: #fafaf9;
       position: relative;
       width: 100%;
-      height: 160px;
+      height: 156px;
       touch-action: none;
+      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .signature-container:hover {
+      border-color: #166534;
+      background-color: #ffffff;
     }
     canvas#signature-pad {
       width: 100%;
       height: 100%;
       cursor: crosshair;
-      border-radius: 8px;
+      border-radius: 10px;
+      position: relative;
+      z-index: 2;
     }
 
     .table-custom-modern th {
-      background-color: #f6f5f1;
-      font-size: 0.75rem;
+      background-color: #f8fafc;
+      font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #475569;
       font-weight: 700;
-      padding: 9px 12px;
+      padding: 9px 10px;
       border-bottom: 1px solid #e2e8f0;
     }
     .table-custom-modern td {
-      padding: 7px 10px;
+      padding: 7px 8px;
       border-bottom: 1px solid #f1f5f9;
     }
 
     .photo-upload-box {
-      width: 110px;
-      height: 135px;
+      width: 104px;
+      height: 128px;
       border: 1px dashed #cbd5e1;
       border-radius: 8px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #f8fafc;
+      background: #ffffff;
       overflow: hidden;
       flex-shrink: 0;
     }
 
+    .kov-step-hidden {
+      display: none !important;
+    }
+
+    .kov-step-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.9rem 1.1rem;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      margin-top: 0.5rem;
+    }
+
     .btn-submit-kov {
-      background: #497a61;
+      background-color: #166534;
       color: #ffffff;
-      border: none;
-      padding: 0.8rem 2.5rem;
-      font-weight: 700;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      transition: background-color 0.15s ease;
+      border: 1px solid #166534;
+      padding: 0.72rem 1.75rem;
+      font-weight: 600;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .btn-submit-kov:hover {
-      background: #047857;
+      background-color: #14532d;
       color: #ffffff;
     }
     .btn-submit-kov:active {
-      background: #065f46;
+      background-color: #052e16;
     }
     .btn-submit-kov:disabled {
       opacity: 0.65;
@@ -165,30 +173,58 @@
 
   <!-- Clean, Authentic Corporate Top Navbar -->
   <nav class="kov-public-nav mb-4">
-    <div class="container d-flex align-items-center justify-content-between" style="max-width: 880px;">
+    <div class="container d-flex align-items-center justify-content-between" style="max-width: 960px;">
       <div class="d-flex align-items-center gap-3">
         <img src="/logo_kov_2.jpg" alt="KOV Koffie Logo" class="kov-public-logo">
         <div>
-          <div class="fw-bold text-dark" style="font-size: 0.98rem; line-height: 1.2;">KOV Koffie &amp; Eatery</div>
-          <div class="text-muted" style="font-size: 0.78rem;">Portal Rekrutmen &amp; Penerimaan Karyawan</div>
+          <div class="fw-bold text-dark" style="font-size: 0.96rem; line-height: 1.2;">KOV Koffie &amp; Eatery</div>
+          <div class="text-muted" style="font-size: 0.76rem;">Portal Rekrutmen &amp; Penerimaan Karyawan</div>
         </div>
       </div>
-      <div class="d-none d-sm-block text-end">
-        <div class="d-inline-flex align-items-center gap-2"><span class="text-secondary small me-1">Semarang, Jawa Tengah</span><button type="button" class="btn-kov-outline btn-sm px-2.5 py-1" onclick="toggleKovTheme()" title="Ganti Mode Gelap / Terang"><i class="fas fa-moon kov-theme-icon"></i></button></div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="text-secondary small d-none d-sm-inline me-1">Semarang, Jawa Tengah</span>
+        <button type="button" class="btn-kov-outline btn-kov-sm" onclick="toggleKovTheme()" title="Ganti Nuansa Linen / Pastel" aria-label="Ganti Nuansa"><i class="fas fa-palette kov-theme-icon"></i></button>
       </div>
     </div>
   </nav>
 
-  <!-- Page Title Block -->
-  <div class="container text-center mb-4" style="max-width: 760px;">
-    <h1 class="fw-bold text-dark mb-1" style="font-size: 1.6rem; letter-spacing: -0.02em;">Formulir Biodata Calon Karyawan</h1>
-    <p class="text-muted small mb-0">Silakan isi data diri dan pengalaman kerja Anda secara lengkap untuk proses seleksi rekrutmen KOV Group.</p>
+  <!-- Page Title & Stepper Block -->
+  <div class="container mb-3" style="max-width: 960px;">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+      <div>
+        <h1 class="kov-page-title mb-1">Formulir Biodata Calon Karyawan</h1>
+        <p class="kov-page-sub mb-0">Lengkapi data diri, riwayat pendidikan, dan pengalaman kerja Anda untuk proses seleksi KOV Group.</p>
+      </div>
+      <button type="button" class="btn-kov-outline btn-kov-sm" id="btnToggleAllSteps" onclick="toggleAllBiodataSteps()">
+        <i class="fas fa-layer-group"></i><span>Lihat Semua Bagian</span>
+      </button>
+    </div>
+
+    <nav class="kov-stepper" id="biodataStepper" aria-label="Tahapan Formulir Biodata">
+      <button type="button" class="kov-step-item active" data-step-btn="1" onclick="goToBiodataStep(1)">
+        <span class="kov-step-num">1</span><span class="kov-step-label">Data Diri</span>
+      </button>
+      <button type="button" class="kov-step-item" data-step-btn="2" onclick="goToBiodataStep(2)">
+        <span class="kov-step-num">2</span><span class="kov-step-label">Keluarga</span>
+      </button>
+      <button type="button" class="kov-step-item" data-step-btn="3" onclick="goToBiodataStep(3)">
+        <span class="kov-step-num">3</span><span class="kov-step-label">Pendidikan</span>
+      </button>
+      <button type="button" class="kov-step-item" data-step-btn="4" onclick="goToBiodataStep(4)">
+        <span class="kov-step-num">4</span><span class="kov-step-label">Pengalaman</span>
+      </button>
+      <button type="button" class="kov-step-item" data-step-btn="5" onclick="goToBiodataStep(5)">
+        <span class="kov-step-num">5</span><span class="kov-step-label">Tanda Tangan</span>
+      </button>
+    </nav>
   </div>
 
   <div class="container pb-5" style="max-width: 960px;">
-    <form id="biodataForm">
+    <form id="biodataForm" data-kov-ajax="true">
       <input type="hidden" name="share_token" id="shareTokenInput">
 
+      <!-- STEP 1: LOWONGAN & DATA DIRI -->
+      <div class="kov-biodata-step" data-step="1">
       <!-- SECTION 0: INFORMASI LOWONGAN -->
       <div class="card-modern-form">
         <div class="card-header">
@@ -242,28 +278,28 @@
           <div>
             <span>2. Identitas Diri &amp; Pasfoto</span>
           </div>
-          <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-1 small">
-            Foto 3x4 Formal
-          </span>
+          <span class="status-pill pill-emerald">Foto 3x4 Formal</span>
         </div>
         <div class="card-body p-4">
           <div class="row g-3">
 
             <!-- Candidate Photo Upload Field -->
-            <div class="col-md-12 p-3 bg-light rounded-3 border mb-2">
-              <label class="form-label fw-bold text-success mb-2">
-                <i class="fas fa-camera me-1"></i>Unggah Pasfoto Formal (JPG/PNG)
-              </label>
-              <div class="d-flex align-items-center gap-3 flex-wrap">
-                <div id="photoPreviewBox" class="photo-upload-box shadow-sm">
-                  <i class="fas fa-user-circle fa-3x text-secondary mb-1 opacity-50"></i>
-                  <span class="text-muted" style="font-size: 10px;">Pasfoto 3x4</span>
-                </div>
-                <div class="flex-grow-1" style="max-width: 450px;">
-                  <input type="file" class="form-control form-control-sm mb-1" id="fotoFileInput" accept="image/*" onchange="previewCandidatePhoto(this)">
-                  <input type="hidden" name="foto_kandidat" id="fotoKandidatBase64">
-                  <div class="form-text text-muted" style="font-size: 11px;">
-                    <i class="fas fa-info-circle me-1"></i>Pilih pasfoto formal berlatar belakang polos (Maks 5MB). Foto akan terlampir otomatis di formulir dan dokumen PDF.
+            <div class="col-md-12 mb-1">
+              <div class="kov-dropzone text-start">
+                <label class="form-label fw-bold text-success mb-2 d-block" for="fotoFileInput">
+                  <i class="fas fa-camera me-1"></i>Unggah Pasfoto Formal (JPG/PNG)
+                </label>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                  <div id="photoPreviewBox" class="photo-upload-box">
+                    <i class="fas fa-user-circle fa-3x text-secondary mb-1 opacity-50"></i>
+                    <span class="text-muted" style="font-size: 10px;">Pasfoto 3x4</span>
+                  </div>
+                  <div class="flex-grow-1" style="max-width: 460px;">
+                    <input type="file" class="form-control form-control-sm mb-1" id="fotoFileInput" accept="image/*" onchange="previewCandidatePhoto(this)">
+                    <input type="hidden" name="foto_kandidat" id="fotoKandidatBase64">
+                    <div class="form-text text-muted small mb-0">
+                      <i class="fas fa-info-circle me-1"></i>Pilih pasfoto formal berlatar belakang polos (Maks 5MB). Foto akan terlampir otomatis pada PDF biodata.
+                    </div>
                   </div>
                 </div>
               </div>
@@ -305,8 +341,12 @@
               <input type="text" class="form-control" name="tempat_lahir">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Tanggal Lahir</label>
-              <input type="date" class="form-control" name="tanggal_lahir">
+              <label class="form-label" for="tanggal_lahir_input">Tanggal Lahir (dd/mm/yyyy)</label>
+              <div class="input-group kov-dmy-group">
+                <input type="text" class="form-control kov-dmy-input" name="tanggal_lahir" id="tanggal_lahir_input" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button class="btn btn-outline-secondary kov-dmy-picker-btn" type="button" tabindex="-1" title="Pilih tanggal lahir"><i class="fas fa-calendar-alt"></i></button>
+                <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
+              </div>
             </div>
             <div class="col-md-4">
               <label class="form-label">Golongan Darah</label>
@@ -351,8 +391,14 @@
               <input type="text" class="form-control" name="kode_pos_ktp">
             </div>
             <div class="col-md-12">
-              <label class="form-label">Alamat Domisili Saat Ini</label>
-              <textarea class="form-control" name="alamat_domisili" rows="2" placeholder="Alamat tempat tinggal sekarang jika berbeda dengan KTP"></textarea>
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
+                <label class="form-label mb-0">Alamat Domisili Saat Ini</label>
+                <div class="form-check m-0">
+                  <input class="form-check-input" type="checkbox" id="chkSameAddress" onchange="copyKtpToDomisili(this.checked)">
+                  <label class="form-check-label small text-muted" for="chkSameAddress">Sama dengan alamat KTP</label>
+                </div>
+              </div>
+              <textarea class="form-control" name="alamat_domisili" id="alamatDomisili" rows="2" placeholder="Alamat tempat tinggal sekarang jika berbeda dengan KTP"></textarea>
             </div>
             <div class="col-md-4">
               <label class="form-label">Kota (Domisili)</label>
@@ -384,6 +430,15 @@
       </div>
 
       <!-- SECTION 2: LATAR BELAKANG KELUARGA KANDUNG -->
+      </div><!-- end step 1 -->
+      <div class="kov-step-footer-bar mb-3" data-step-footer="1">
+        <span class="small text-muted">Langkah 1 dari 5 &bull; Lowongan &amp; Identitas Diri</span>
+        <button type="button" class="btn-kov-primary" onclick="goToBiodataStep(2)">
+          <span>Lanjut: Keluarga</span><i class="fas fa-arrow-right"></i>
+        </button>
+      </div>
+
+      <div class="kov-biodata-step kov-step-hidden" data-step="2">
       <div class="card-modern-form">
         <div class="card-header">
           <span>3. Latar Belakang Keluarga Kandung</span>
@@ -444,7 +499,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 1_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 1_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="kk-extra-row d-none">
                   <td class="fw-bold">Anak 2</td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 2_nama"></td>
                   <td>
@@ -458,7 +513,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 2_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 2_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="kk-extra-row d-none">
                   <td class="fw-bold">Anak 3</td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 3_nama"></td>
                   <td>
@@ -472,7 +527,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 3_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 3_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="kk-extra-row d-none">
                   <td class="fw-bold">Anak 4</td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 4_nama"></td>
                   <td>
@@ -486,7 +541,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 4_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 4_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="kk-extra-row d-none">
                   <td class="fw-bold">Anak 5</td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 5_nama"></td>
                   <td>
@@ -500,7 +555,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 5_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 5_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="kk-extra-row d-none">
                   <td class="fw-bold">Anak 6</td>
                   <td><input type="text" class="form-control form-control-sm" name="kk_Anak 6_nama"></td>
                   <td>
@@ -517,11 +572,16 @@
               </tbody>
             </table>
           </div>
+          <div class="d-flex justify-content-start mt-2">
+            <button type="button" class="btn-kov-outline btn-kov-sm" onclick="revealNextHiddenRow('kk-extra-row', this)">
+              <i class="fas fa-plus"></i><span>Tambah Saudara (Anak 2–6)</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- SECTION 3: DIISI BILA SUDAH MENIKAH -->
-      <div class="card-modern-form" id="marriageSection">
+      <div class="card-modern-form d-none" id="marriageSection">
         <div class="card-header">
           <span>4. Data Pernikahan &amp; Tanggungan (Bila Sudah Menikah)</span>
         </div>
@@ -567,7 +627,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 1_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 1_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="km-extra-row d-none">
                   <td class="fw-bold">Anak 2</td>
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 2_nama"></td>
                   <td>
@@ -581,7 +641,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 2_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 2_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="km-extra-row d-none">
                   <td class="fw-bold">Anak 3</td>
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 3_nama"></td>
                   <td>
@@ -595,7 +655,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 3_pendidikan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 3_pekerjaan"></td>
                 </tr>
-                <tr>
+                <tr class="km-extra-row d-none">
                   <td class="fw-bold">Anak 4</td>
                   <td><input type="text" class="form-control form-control-sm" name="km_Anak 4_nama"></td>
                   <td>
@@ -612,10 +672,27 @@
               </tbody>
             </table>
           </div>
+          <div class="d-flex justify-content-start mt-2">
+            <button type="button" class="btn-kov-outline btn-kov-sm" onclick="revealNextHiddenRow('km-extra-row', this)">
+              <i class="fas fa-plus"></i><span>Tambah Anak (Anak 2–4)</span>
+            </button>
+          </div>
         </div>
       </div>
 
+      </div><!-- end step 2 -->
+      <div class="kov-step-footer-bar mb-3 kov-step-hidden" data-step-footer="2">
+        <button type="button" class="btn-kov-outline" onclick="goToBiodataStep(1)">
+          <i class="fas fa-arrow-left"></i><span>Sebelumnya</span>
+        </button>
+        <span class="small text-muted d-none d-sm-inline">Langkah 2 dari 5 &bull; Data Keluarga</span>
+        <button type="button" class="btn-kov-primary" onclick="goToBiodataStep(3)">
+          <span>Lanjut: Pendidikan</span><i class="fas fa-arrow-right"></i>
+        </button>
+      </div>
+
       <!-- SECTION 4: LATAR BELAKANG PENDIDIKAN -->
+      <div class="kov-biodata-step kov-step-hidden" data-step="3">
       <div class="card-modern-form">
         <div class="card-header">
           <span>5. Riwayat Pendidikan Formal &amp; Non Formal</span>
@@ -655,7 +732,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="pf_SMU_jurusan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_SMU_tahun" placeholder="yyyy - yyyy"></td>
                 </tr>
-                <tr>
+                <tr class="pf-extra-row d-none">
                   <td class="fw-bold">Akademi</td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_Akademi_sekolah"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_Akademi_kota"></td>
@@ -669,14 +746,14 @@
                   <td><input type="text" class="form-control form-control-sm" name="pf_Sarjana S-1_jurusan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_Sarjana S-1_tahun" placeholder="yyyy - yyyy"></td>
                 </tr>
-                <tr>
+                <tr class="pf-extra-row d-none">
                   <td class="fw-bold">PascaSarjana</td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_PascaSarjana_sekolah"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_PascaSarjana_kota"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_PascaSarjana_jurusan"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_PascaSarjana_tahun" placeholder="yyyy - yyyy"></td>
                 </tr>
-                <tr>
+                <tr class="pf-extra-row d-none">
                   <td class="fw-bold">Doktoral</td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_Doktoral_sekolah"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pf_Doktoral_kota"></td>
@@ -685,6 +762,11 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div class="d-flex justify-content-start mt-1 mb-4">
+            <button type="button" class="btn-kov-outline btn-kov-sm" onclick="toggleGroupRows('pf-extra-row', this, 'Tampilkan Jenjang D3 / S2 / S3')">
+              <i class="fas fa-plus"></i><span>Tampilkan Jenjang D3 / S2 / S3</span>
+            </button>
           </div>
 
           <h6 class="fw-bold text-success mb-3 small text-uppercase tracking-wider">2. Pendidikan Non Formal (Kursus / Pelatihan / Sertifikasi)</h6>
@@ -727,7 +809,7 @@
                   </td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_2_dibiayai"></td>
                 </tr>
-                <tr>
+                <tr class="pnf-extra-row d-none">
                   <td class="text-center fw-bold">3</td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_3_topik"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_3_tahun"></td>
@@ -740,7 +822,7 @@
                   </td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_3_dibiayai"></td>
                 </tr>
-                <tr>
+                <tr class="pnf-extra-row d-none">
                   <td class="text-center fw-bold">4</td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_4_topik"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_4_tahun"></td>
@@ -753,7 +835,7 @@
                   </td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_4_dibiayai"></td>
                 </tr>
-                <tr>
+                <tr class="pnf-extra-row d-none">
                   <td class="text-center fw-bold">5</td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_5_topik"></td>
                   <td><input type="text" class="form-control form-control-sm" name="pnf_5_tahun"></td>
@@ -769,10 +851,27 @@
               </tbody>
             </table>
           </div>
+          <div class="d-flex justify-content-start mt-2">
+            <button type="button" class="btn-kov-outline btn-kov-sm" onclick="revealNextHiddenRow('pnf-extra-row', this)">
+              <i class="fas fa-plus"></i><span>Tambah Baris Pelatihan (3–5)</span>
+            </button>
+          </div>
         </div>
       </div>
 
+      </div><!-- end step 3 -->
+      <div class="kov-step-footer-bar mb-3 kov-step-hidden" data-step-footer="3">
+        <button type="button" class="btn-kov-outline" onclick="goToBiodataStep(2)">
+          <i class="fas fa-arrow-left"></i><span>Sebelumnya</span>
+        </button>
+        <span class="small text-muted d-none d-sm-inline">Langkah 3 dari 5 &bull; Riwayat Pendidikan</span>
+        <button type="button" class="btn-kov-primary" onclick="goToBiodataStep(4)">
+          <span>Lanjut: Pengalaman Kerja</span><i class="fas fa-arrow-right"></i>
+        </button>
+      </div>
+
       <!-- SECTION 5: REFERENSI KERJA -->
+      <div class="kov-biodata-step kov-step-hidden" data-step="4">
       <div class="card-modern-form">
         <div class="card-header">
           <span>6. Referensi Kerja / Personal</span>
@@ -804,7 +903,7 @@
                   <td><input type="text" class="form-control form-control-sm" name="ref_2_telp"></td>
                   <td><input type="text" class="form-control form-control-sm" name="ref_2_posisi"></td>
                 </tr>
-                <tr>
+                <tr class="ref-extra-row d-none">
                   <td class="text-center fw-bold">3</td>
                   <td><input type="text" class="form-control form-control-sm" name="ref_3_nama"></td>
                   <td><input type="text" class="form-control form-control-sm" name="ref_3_perusahaan"></td>
@@ -813,6 +912,11 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div class="d-flex justify-content-start mt-2">
+            <button type="button" class="btn-kov-outline btn-kov-sm" onclick="revealNextHiddenRow('ref-extra-row', this)">
+              <i class="fas fa-plus"></i><span>Tambah Referensi #3</span>
+            </button>
           </div>
         </div>
       </div>
@@ -964,6 +1068,18 @@
       </div>
 
       <!-- SECTION 7: INFORMASI PRIBADI LAINNYA -->
+      </div><!-- end step 4 -->
+      <div class="kov-step-footer-bar mb-3 kov-step-hidden" data-step-footer="4">
+        <button type="button" class="btn-kov-outline" onclick="goToBiodataStep(3)">
+          <i class="fas fa-arrow-left"></i><span>Sebelumnya</span>
+        </button>
+        <span class="small text-muted d-none d-sm-inline">Langkah 4 dari 5 &bull; Referensi &amp; Pengalaman Kerja</span>
+        <button type="button" class="btn-kov-primary" onclick="goToBiodataStep(5)">
+          <span>Lanjut: Ekspektasi &amp; TTD</span><i class="fas fa-arrow-right"></i>
+        </button>
+      </div>
+
+      <div class="kov-biodata-step kov-step-hidden" data-step="5">
       <div class="card-modern-form">
         <div class="card-header">
           <span>8. Informasi Pribadi &amp; Ekspektasi</span>
@@ -1055,7 +1171,7 @@
           <span>9. Pernyataan Kebenaran Data &amp; Tanda Tangan Digital</span>
         </div>
         <div class="card-body p-4">
-          <div class="p-3 bg-emerald-subtle rounded-3 text-emerald-dark small mb-3 border border-success border-opacity-25">
+          <div class="p-3 rounded-3 small mb-3" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534;">
             <i class="fas fa-shield-halved me-2"></i>Dengan ini saya menyatakan bahwa keterangan yang saya cantumkan dalam formulir ini adalah benar dan dapat dipertanggungjawabkan.
           </div>
           <div class="row g-3">
@@ -1064,18 +1180,23 @@
               <input type="text" class="form-control" name="kota_ttd" value="Semarang">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Tanggal Tanda Tangan</label>
-              <input type="date" class="form-control" name="tanggal_ttd" id="tanggalTtd">
+              <label class="form-label" for="tanggalTtd">Tanggal Tanda Tangan (dd/mm/yyyy)</label>
+              <div class="input-group kov-dmy-group">
+                <input type="text" class="form-control kov-dmy-input" name="tanggal_ttd" id="tanggalTtd" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button class="btn btn-outline-secondary kov-dmy-picker-btn" type="button" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
+              </div>
             </div>
             <div class="col-md-12">
-              <label class="form-label">Tanda Tangan Digital (Gunakan Touchscreen / Mouse) <span class="text-danger">*</span></label>
-              <div class="signature-container">
-                <canvas id="signature-pad"></canvas>
-              </div>
-              <div class="mt-2 text-end">
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="clearSignature()">
-                  <i class="fas fa-eraser me-1"></i>Hapus Tanda Tangan
+              <div class="d-flex align-items-center justify-content-between mb-1">
+                <label class="form-label mb-0">Tanda Tangan Digital (Gunakan Touchscreen / Mouse) <span class="text-danger">*</span></label>
+                <button type="button" class="btn-kov-outline btn-kov-sm" onclick="clearSignature()">
+                  <i class="fas fa-eraser"></i><span>Hapus Tanda Tangan</span>
                 </button>
+              </div>
+              <div class="signature-container">
+                <span class="kov-sig-hint">Tanda tangan di sini</span>
+                <canvas id="signature-pad"></canvas>
               </div>
               <input type="hidden" name="signature_data" id="signatureData">
             </div>
@@ -1083,25 +1204,15 @@
         </div>
       </div>
 
-      <!-- SUBMIT BUTTON -->
-      <div class="text-center mt-4 mb-4">
-        <button type="submit" class="btn-submit-kov" id="btnKirimBiodata">
-          <i class="fas fa-paper-plane me-2"></i>Kirim Biodata Pelamar
+      <!-- SUBMIT BAR -->
+      </div><!-- end step 5 -->
+      <div class="kov-step-footer-bar mb-4 kov-step-hidden" data-step-footer="5">
+        <button type="button" class="btn-kov-outline" id="btnPrevFromStep5" onclick="goToBiodataStep(4)">
+          <i class="fas fa-arrow-left"></i><span>Sebelumnya</span>
         </button>
-      </div>
-
-      <!-- Official Company Footer Banner -->
-      <div class="text-center py-4 px-3 mt-4 rounded-4 bg-white border border-slate-200 shadow-sm">
-        <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
-          <img src="/logo_kov_2.jpg" alt="KOV Koffie Logo" style="height: 32px; width: 32px; object-fit: contain; border-radius: 6px;">
-          <span class="fw-bold text-dark fs-6">KOV GROUP / KOV KOFFIE</span>
-        </div>
-        <p class="text-muted small mb-1" style="font-size: 0.82rem;">
-          Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232
-        </p>
-        <div class="small fw-semibold text-success" style="font-size: 0.82rem;">
-          <i class="fab fa-instagram me-1"></i>IG : KOV KOFFIE
-        </div>
+        <button type="submit" class="btn-submit-kov ms-auto" id="btnKirimBiodata">
+          <i class="fas fa-paper-plane"></i><span>Kirim Biodata Pelamar</span>
+        </button>
       </div>
 
     </form>
@@ -1110,12 +1221,91 @@
   <!-- Signature Pad JS & Bootstrap JS -->
   <script src="/assets/vendor/signature_pad/js/signature_pad.umd.min.js"></script>
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <!-- Bespoke Toast & Micro-Interaction System -->
-  <script src="/assets/js/kov-toast.js"></script>
 
   <script>
-    // Set default date for TTD
-    document.getElementById('tanggalTtd').value = new Date().toISOString().split('T')[0];
+    let currentBiodataStep = 1;
+    let showAllSteps = false;
+
+    function goToBiodataStep(step) {
+      if (showAllSteps) return;
+      currentBiodataStep = step;
+      document.querySelectorAll('.kov-biodata-step').forEach((el) => {
+        el.classList.toggle('kov-step-hidden', Number(el.dataset.step) !== step);
+      });
+      document.querySelectorAll('[data-step-footer]').forEach((el) => {
+        el.classList.toggle('kov-step-hidden', Number(el.dataset.stepFooter) !== step);
+      });
+      document.querySelectorAll('[data-step-btn]').forEach((btn) => {
+        const s = Number(btn.dataset.stepBtn);
+        btn.classList.toggle('active', s === step);
+        btn.classList.toggle('done', s < step);
+      });
+      if (step === 5 && typeof resizeCanvas === 'function') {
+        requestAnimationFrame(resizeCanvas);
+      }
+      const stepper = document.getElementById('biodataStepper');
+      if (stepper) stepper.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function toggleAllBiodataSteps() {
+      showAllSteps = !showAllSteps;
+      const btn = document.getElementById('btnToggleAllSteps');
+      const prevBtn = document.getElementById('btnPrevFromStep5');
+      if (showAllSteps) {
+        document.querySelectorAll('.kov-biodata-step').forEach((el) => el.classList.remove('kov-step-hidden'));
+        document.querySelectorAll('[data-step-footer]').forEach((el) => {
+          el.classList.toggle('kov-step-hidden', Number(el.dataset.stepFooter) !== 5);
+        });
+        if (prevBtn) prevBtn.classList.add('d-none');
+        if (btn) btn.innerHTML = '<i class="fas fa-list-ol"></i><span>Mode Bertahap (5 Langkah)</span>';
+        requestAnimationFrame(resizeCanvas);
+      } else {
+        if (prevBtn) prevBtn.classList.remove('d-none');
+        if (btn) btn.innerHTML = '<i class="fas fa-layer-group"></i><span>Lihat Semua Bagian</span>';
+        goToBiodataStep(currentBiodataStep);
+      }
+    }
+
+    function revealNextHiddenRow(cls, btnEl) {
+      const hidden = Array.from(document.querySelectorAll('.' + cls + '.d-none'));
+      if (hidden.length > 0) {
+        hidden[0].classList.remove('d-none');
+      }
+      if (hidden.length <= 1 && btnEl) {
+        btnEl.classList.add('d-none');
+      }
+    }
+
+    function toggleGroupRows(cls, btnEl, label) {
+      const rows = Array.from(document.querySelectorAll('.' + cls));
+      const anyHidden = rows.some((r) => r.classList.contains('d-none'));
+      rows.forEach((r) => r.classList.toggle('d-none', !anyHidden));
+      if (btnEl) {
+        btnEl.innerHTML = anyHidden
+          ? '<i class="fas fa-minus"></i><span>Sembunyikan D3 / S2 / S3</span>'
+          : '<i class="fas fa-plus"></i><span>' + label + '</span>';
+      }
+    }
+
+    function copyKtpToDomisili(checked) {
+      if (!checked) return;
+      const ktpAddr = document.querySelector('textarea[name="alamat_ktp"]');
+      const ktpCity = document.querySelector('input[name="kota_ktp"]');
+      const ktpZip = document.querySelector('input[name="kode_pos_ktp"]');
+      const domAddr = document.querySelector('textarea[name="alamat_domisili"]');
+      const domCity = document.querySelector('input[name="kota_domisili"]');
+      const domZip = document.querySelector('input[name="kode_pos_domisili"]');
+      if (domAddr && ktpAddr) domAddr.value = ktpAddr.value;
+      if (domCity && ktpCity) domCity.value = ktpCity.value;
+      if (domZip && ktpZip) domZip.value = ktpZip.value;
+    }
+
+    // Set default date for TTD & init dd/mm/yyyy pickers
+    const todayBiodataIso = new Date().toISOString().split('T')[0];
+    if (window.KovDateDmy) {
+      KovDateDmy.init(document);
+      KovDateDmy.setIsoValue('tanggalTtd', todayBiodataIso);
+    }
 
     // Initialize Signature Pad
     const canvas = document.getElementById('signature-pad');
@@ -1162,7 +1352,7 @@
           const base64Data = e.target.result;
           document.getElementById('fotoKandidatBase64').value = base64Data;
           const previewBox = document.getElementById('photoPreviewBox');
-          previewBox.innerHTML = `<img src="${base64Data}" style="width: 100%; height: 100%; object-fit: cover;">`;
+          previewBox.innerHTML = `<img src="${base64Data}" alt="Pratinjau foto pelamar" style="width: 100%; height: 100%; object-fit: cover;">`;
           KovToast.info('Foto pelamar berhasil dimuat.', 'Foto Terpasang');
         };
         reader.readAsDataURL(file);
@@ -1191,6 +1381,9 @@
       e.preventDefault();
       
       if (!signaturePad || signaturePad.isEmpty()) {
+        if (!showAllSteps && currentBiodataStep !== 5) {
+          goToBiodataStep(5);
+        }
         KovToast.warning('Harap bubuhkan tanda tangan digital Anda pada kotak tanda tangan sebelum mengirim biodata.', 'Tanda Tangan Diperlukan');
         const sigCard = canvas.closest('.card-modern-form');
         if (sigCard) sigCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1208,6 +1401,12 @@
       formData.forEach((val, key) => {
         data[key] = val;
       });
+      if (window.KovDateDmy) {
+        const lahirEl = document.getElementById('tanggal_lahir_input');
+        const ttdEl = document.getElementById('tanggalTtd');
+        data.tanggal_lahir = (lahirEl && lahirEl.value.trim()) ? KovDateDmy.getIsoValue('tanggal_lahir_input') : '';
+        data.tanggal_ttd = (ttdEl && ttdEl.value.trim()) ? KovDateDmy.getIsoValue('tanggalTtd') : todayBiodataIso;
+      }
 
       try {
         const response = await fetch('/api/submit', {
@@ -1244,6 +1443,12 @@
     document.addEventListener('DOMContentLoaded', () => {
       const form = document.getElementById('biodataForm');
       if (form) {
+        form.addEventListener('invalid', (ev) => {
+          const stepEl = ev.target && ev.target.closest ? ev.target.closest('.kov-biodata-step') : null;
+          if (stepEl && stepEl.classList.contains('kov-step-hidden')) {
+            goToBiodataStep(Number(stepEl.dataset.step));
+          }
+        }, true);
         form.addEventListener('submit', submitForm);
       }
 

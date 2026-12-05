@@ -1,6 +1,6 @@
 const assert = require('node:assert');
 const { describe, it } = require('node:test');
-const { formatDate, formatDateTime } = require('./dateFormatter');
+const { formatDate, formatDateTime, normalizeDateToIso } = require('./dateFormatter');
 
 describe('dateFormatter', () => {
   describe('formatDate()', () => {
@@ -69,6 +69,29 @@ describe('dateFormatter', () => {
 
     it('returns "-" for falsy values', () => {
        assert.strictEqual(formatDateTime(null), '-');
+    });
+  });
+
+  describe('normalizeDateToIso()', () => {
+    it('converts valid DD/MM/YYYY to YYYY-MM-DD', () => {
+      assert.strictEqual(normalizeDateToIso('03/12/2026'), '2026-12-03');
+      assert.strictEqual(normalizeDateToIso('29/02/2024'), '2024-02-29');
+    });
+
+    it('preserves valid YYYY-MM-DD', () => {
+      assert.strictEqual(normalizeDateToIso('2026-12-03'), '2026-12-03');
+    });
+
+    it('rejects impossible calendar dates', () => {
+      assert.strictEqual(normalizeDateToIso('31/02/2026'), '');
+      assert.strictEqual(normalizeDateToIso('29/02/2025'), '');
+      assert.strictEqual(normalizeDateToIso('32/13/2026'), '');
+    });
+
+    it('returns empty string for empty or placeholder values', () => {
+      assert.strictEqual(normalizeDateToIso(''), '');
+      assert.strictEqual(normalizeDateToIso(null), '');
+      assert.strictEqual(normalizeDateToIso('-'), '');
     });
   });
 });

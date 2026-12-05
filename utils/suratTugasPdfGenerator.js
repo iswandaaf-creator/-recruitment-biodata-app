@@ -3,6 +3,7 @@ const ejs = require('ejs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { isSafeImg, safeHttpUrl } = require('./securityHelpers');
 
 async function generateSuratTugasPDF(stData) {
   const templatePath = path.join(__dirname, '..', 'views', 'surat_tugas_pdf_template.ejs');
@@ -38,7 +39,7 @@ async function generateSuratTugasPDF(stData) {
     pelaksanaan_tugas
   };
 
-  const html = await ejs.renderFile(templatePath, { st, logoBase64, formatDate, formatDateTime });
+  const html = await ejs.renderFile(templatePath, { st, logoBase64, formatDate, formatDateTime, isSafeImg, safeHttpUrl });
 
   let launchOptions = {
     headless: true,

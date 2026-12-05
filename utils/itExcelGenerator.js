@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { safeExcelCell } = require('./securityHelpers');
 
 async function generateITExcel(records, filterOptions = {}) {
   const workbook = new ExcelJS.Workbook();
@@ -212,7 +213,7 @@ async function generateITExcel(records, filterOptions = {}) {
 
       values.forEach((val, colIdx) => {
         const cell = row.getCell(colIdx + 1);
-        cell.value = val;
+        cell.value = safeExcelCell(val);
         cell.font = { name: 'Segoe UI', size: 9 };
         cell.border = {
           top: { style: 'thin', color: { argb: 'E2E8F0' } },

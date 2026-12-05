@@ -357,7 +357,7 @@
       <td>
         <div class="sig-header">Dibuat Oleh,</div>
         <div class="sig-space">
-          <% if (po.signature_dibuat) { %>
+          <% if (po.signature_dibuat && (typeof isSafeImg !== 'function' || isSafeImg(po.signature_dibuat))) { %>
             <img src="<%= po.signature_dibuat %>" class="sig-img" alt="TTD">
           <% } else { %>
             <span style="color: #0f5132; font-weight: bold; font-size: 11px;">[ SIGNED DIGITAL ]</span>

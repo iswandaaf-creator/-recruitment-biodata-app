@@ -15,6 +15,7 @@ if (typeof process.loadEnvFile === 'function') {
 
 process.on('uncaughtException', (err) => {
   console.error('CRITICAL UNCAUGHT EXCEPTION:', err);
+  process.exit(1);
 });
 process.on('unhandledRejection', (reason, promise) => {
   console.error('CRITICAL UNHANDLED REJECTION:', reason);
@@ -34,13 +35,17 @@ const { generateSuratTugasPDF } = require('./utils/suratTugasPdfGenerator');
 const { generateSuratTugasExcel } = require('./utils/suratTugasExcelGenerator');
 const { generateITExcel } = require('./utils/itExcelGenerator');
 const { generateITPDF } = require('./utils/itPdfGenerator');
-const { formatDate, formatDateTime } = require('./utils/dateFormatter');
+const { formatDate, formatDateTime, normalizeDateToIso } = require('./utils/dateFormatter');
+const { safeJsonParse, isSafeImg, safeHttpUrl } = require('./utils/securityHelpers');
 const fs = require('fs');
 const multer = require('multer');
 const { scanInvoiceDocument } = require('./services/invoiceScannerService');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { getGeminiApiKey, saveGeminiApiKey } = require('./services/geminiInvoiceService');
+const { testDeviceConnection, pullDeviceLogs, parseZkAdmsAttLog, parseHikvisionHttpPush } = require('./services/attendanceDeviceService');
+const { safeExcelRow } = require('./utils/securityHelpers');
+const ExcelJS = require('exceljs');
 
 // Invoices private storage setup
 const invoiceUploadDir = path.join(__dirname, 'storage', 'invoices');
@@ -139,10 +144,10 @@ const uploadLogo = multer({
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
   fileFilter: function (req, file, cb) {
     const ext = path.extname(file.originalname).toLowerCase();
-    const allowed = ['.png', '.jpg', '.jpeg', '.webp', '.svg'];
-    const allowedMime = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+    const allowed = ['.png', '.jpg', '.jpeg', '.webp'];
+    const allowedMime = ['image/png', 'image/jpeg', 'image/webp'];
     if (!allowed.includes(ext) || !allowedMime.includes(file.mimetype)) {
-      return cb(new Error('Format logo harus berupa file gambar (PNG, JPG, JPEG, WEBP, atau SVG).'));
+      return cb(new Error('Format logo harus berupa file gambar (PNG, JPG, JPEG, atau WEBP).'));
     }
     cb(null, true);
   }
@@ -239,12 +244,25 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://internal.kovgrou
 
 app.use(cors({
   origin: function (origin, callback) {
+    // Request tanpa Origin (navigasi, same-origin static asset) selalu diizinkan.
     if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
-      callback(null, true);
-    } else {
-      callback(new Error('Blocked by CORS policy'));
+
+    let originHost = '';
+    try { originHost = new URL(origin).host; } catch (e) { originHost = ''; }
+
+    // Same-origin request (mis. font/asset dari domain yang sama) tidak boleh
+    // terkena whitelist CORS, karena CORS hanya relevan untuk lintas origin.
+    const requestHost = this && this.get ? this.get('host') : '';
+    if (originHost && requestHost && originHost === requestHost) {
+      return callback(null, true);
     }
+
+    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+
+    // Tolak secara halus: tanpa header CORS, bukan error 500.
+    return callback(null, false);
   },
   credentials: true
 }));
@@ -253,8 +271,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const SESSION_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 Jam (7,200,000 ms)
-const SESSION_SECRET = process.env.SESSION_SECRET || 'kov_portal_secret_key_2026_secured_fallback';
-const cookieSecure = process.env.COOKIE_SECURE === 'true' ? true : (process.env.COOKIE_SECURE === 'auto' ? 'auto' : false);
+if (!process.env.SESSION_SECRET) {
+  console.warn('[SECURITY] SESSION_SECRET belum diset di environment; menggunakan kunci acak sementara.');
+}
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const cookieSecure = process.env.COOKIE_SECURE === 'true'
+  ? true
+  : (process.env.COOKIE_SECURE === 'auto' ? 'auto' : (process.env.NODE_ENV === 'production' ? 'auto' : false));
 
 app.use(session({
   name: 'kov_portal_session_id',
@@ -287,6 +310,23 @@ function safeCompare(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+// HMAC-signed candidate invite token helpers
+function createCandidateInviteToken() {
+  const nonce = 'c-' + crypto.randomBytes(4).toString('hex');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(nonce).digest('hex').slice(0, 16);
+  return `${nonce}.${sig}`;
+}
+
+function isValidCandidateInviteToken(token) {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.trim().split('.');
+  if (parts.length !== 2) return false;
+  const [nonce, sig] = parts;
+  if (!/^c-[a-f0-9]{8}$/i.test(nonce) || !/^[a-f0-9]{16}$/i.test(sig)) return false;
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(nonce).digest('hex').slice(0, 16);
+  return safeCompare(sig.toLowerCase(), expected);
+}
+
 // Injeksi CSRF token ke res.locals & cookie untuk seluruh view & frontend script
 app.use((req, res, next) => {
   if (req.session) {
@@ -303,26 +343,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// CSRF Verification Guard untuk seluruh request mutasi (POST, PUT, DELETE, PATCH)
-app.use((req, res, next) => {
-  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
-    return next();
-  }
-
-  // Pengecualian rute publik tanpa sesi (Pelamar form kerja & submit berita acara / surat tugas publik)
-  const publicExemptions = [
-    '/api/submit',
-    '/api/operasional/submit',
-    '/api/operasional/surat-tugas/submit'
-  ];
-  if (publicExemptions.includes(req.path)) {
-    return next();
-  }
-
+// CSRF Verification Helper & Guard untuk seluruh request mutasi (POST, PUT, DELETE, PATCH)
+function verifyCsrfMiddleware(req, res, next) {
   const sessionToken = req.session ? req.session.csrfToken : null;
   const userToken = (req.body && req.body._csrf) ||
                     req.headers['x-csrf-token'] ||
-                    req.headers['x-xsrf-token'] ;
+                    req.headers['x-xsrf-token'];
 
   if (!sessionToken || !userToken || !safeCompare(sessionToken, userToken)) {
     console.warn(`[CSRF Guard] Akses diblokir untuk ${req.method} ${req.path} dari IP ${req.ip} - Token tidak valid atau tidak disertakan.`);
@@ -341,6 +367,33 @@ app.use((req, res, next) => {
   }
 
   next();
+}
+
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+    return next();
+  }
+
+  // Pengecualian rute publik tanpa sesi (Pelamar form kerja & submit berita acara / surat tugas publik & agent absensi)
+  const publicExemptions = [
+    '/api/submit',
+    '/api/operasional/submit',
+    '/api/operasional/surat-tugas/submit',
+    '/api/absensi/push',
+    '/api/absensi/connector/push',
+    '/iclock/cdata',
+    '/api/absensi/hikvision/push'
+  ];
+  if (publicExemptions.includes(req.path) || req.path.startsWith('/api/absensi/hikvision/push/')) {
+    return next();
+  }
+
+  // Multipart form pada /admin/companies/* memvalidasi CSRF setelah multer memparsing req.body._csrf
+  if (req.is('multipart/form-data') && (req.path === '/admin/companies/create' || req.path.startsWith('/admin/companies/edit/'))) {
+    return next();
+  }
+
+  return verifyCsrfMiddleware(req, res, next);
 });
 
 // Auto-Logout Inactivity Guard: Logout otomatis jika tidak ada aktivitas selama 2 jam
@@ -388,11 +441,11 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // 3. Akses Formulir Pelamar Kerja: HANYA jika diberikan link oleh HRD (ada parameter ?ref= atau ?token=)
+  // 3. Akses Formulir Pelamar Kerja: HANYA jika diberikan link oleh HRD (ada parameter ?ref= atau ?token= yang valid)
   if (req.path === '/' || req.path === '/index.html' || req.path === '/form-kandidat' || req.path === '/apply') {
     const token = req.query.ref || req.query.token || req.query.ref_code;
-    if (token && token.trim().length > 0) {
-      // Dibuka menggunakan link resmi dari HRD
+    if (isValidCandidateInviteToken(token)) {
+      // Dibuka menggunakan link resmi bertanda tangan HMAC dari HRD
       return res.sendFile(path.join(__dirname, 'public', 'index.html'));
     }
 
@@ -419,9 +472,10 @@ app.use((req, res, next) => {
     return res.render('login', { error: null });
   }
 
-  // 4. Pengiriman form biodata pelamar (/api/submit): izinkan jika membawa token dari HRD
+  // 4. Pengiriman form biodata pelamar (/api/submit): izinkan jika membawa token valid dari HRD atau sesi staf HR
   if (req.path === '/api/submit' && req.method === 'POST') {
-    if (req.body && (req.body.share_token || req.body.ref || req.body.token)) {
+    const submittedToken = req.body && (req.body.share_token || req.body.ref || req.body.token);
+    if (isValidCandidateInviteToken(submittedToken) || (req.session && req.session.user)) {
       return next();
     }
     return res.status(403).json({ success: false, error: 'Akses ditolak: Formulir pendaftaran pelamar wajib melalui tautan resmi yang diberikan oleh HRD.' });
@@ -443,10 +497,16 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // 7. API Submit & Download PDF Tunggal Formulir Publik Operasional (Pengajuan Barang & Surat Tugas)
+  // 7. API Submit & Download PDF Tunggal Formulir Publik Operasional & Agent/Device Push Absensi
   if (
     (req.path === '/api/operasional/submit' && req.method === 'POST') ||
     (req.path === '/api/operasional/surat-tugas/submit' && req.method === 'POST') ||
+    (req.path === '/api/absensi/push' && req.method === 'POST') ||
+    (req.path === '/api/absensi/connector/push' && req.method === 'POST') ||
+    req.path === '/iclock/cdata' ||
+    req.path === '/iclock/getrequest' ||
+    req.path === '/api/absensi/hikvision/push' ||
+    req.path.startsWith('/api/absensi/hikvision/push/') ||
     req.path.startsWith('/api/operasional/export/pdf/') ||
     req.path.startsWith('/api/operasional/surat-tugas/export/pdf/')
   ) {
@@ -610,7 +670,7 @@ function requireSuperAdmin(req, res, next) {
 // Root Page
 app.get('/', (req, res) => {
   const token = req.query.ref || req.query.token || req.query.ref_code;
-  if (token && token.trim().length > 0) {
+  if (isValidCandidateInviteToken(token)) {
     return res.sendFile(path.join(__dirname, 'public', 'index.html'));
   }
   if (req.session && req.session.user) {
@@ -633,8 +693,8 @@ app.get('/', (req, res) => {
   return res.render('login', { error: errorMsg });
 });
 
-// HR Candidate Form (Requires Login)
-app.get('/form-kandidat', requireAuth, (req, res) => {
+// HR Candidate Form (Requires HR Login)
+app.get('/form-kandidat', requireHRAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
@@ -901,7 +961,7 @@ app.get('/admin/companies', requireAuth, requireSuperAdmin, (req, res) => {
 });
 
 // 2. Create Company / Outlet (Super Admin Only)
-app.post('/admin/companies/create', requireAuth, requireSuperAdmin, handleLogoUpload, (req, res) => {
+app.post('/admin/companies/create', requireAuth, requireSuperAdmin, handleLogoUpload, verifyCsrfMiddleware, (req, res) => {
   const { nama_outlet, nama_perusahaan, alamat, telepon, email } = req.body;
   const is_holding = (req.body.is_holding === '1' || req.body.is_holding === 'on') ? 1 : 0;
   const status = req.body.status || 'Aktif';
@@ -929,7 +989,7 @@ app.post('/admin/companies/create', requireAuth, requireSuperAdmin, handleLogoUp
 });
 
 // 3. Edit Company / Outlet (Super Admin Only)
-app.post('/admin/companies/edit/:id', requireAuth, requireSuperAdmin, handleLogoUpload, (req, res) => {
+app.post('/admin/companies/edit/:id', requireAuth, requireSuperAdmin, handleLogoUpload, verifyCsrfMiddleware, (req, res) => {
   const companyId = parseInt(req.params.id, 10);
   if (isNaN(companyId)) {
     return res.redirect('/admin/companies?error=' + encodeURIComponent('ID perusahaan tidak valid!'));
@@ -1227,8 +1287,9 @@ app.get('/admin', requireHRAuth, (req, res) => {
       const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
       const host = req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000';
       const baseUrl = `${protocol}://${host}`;
+      const initialInviteToken = createCandidateInviteToken();
 
-      res.render('admin', { candidates, user: req.session.user, baseUrl });
+      res.render('admin', { candidates, user: req.session.user, baseUrl, initialInviteToken });
     });
   });
 });
@@ -1360,7 +1421,8 @@ app.post('/admin/candidate/:id/interview', requireHRAuth, (req, res) => {
 app.get('/reviewer', requireReviewerAuth, (req, res) => {
   const user = req.session.user;
   const allowedDivs = getUserReviewerDivisions(user);
-  const isSuperOrAdmin = (user.role || '').toLowerCase().includes('admin');
+  const roleLower = (user.role || '').toLowerCase().trim();
+  const isSuperOrAdmin = (roleLower === 'superadmin' || roleLower === 'admin');
 
   db.all('SELECT * FROM candidates ORDER BY id DESC', [], (err, rows) => {
     if (err) return res.status(500).send(err.message);
@@ -1414,7 +1476,8 @@ app.get('/reviewer/candidate/:id', requireReviewerAuth, (req, res) => {
   const candidateId = parseInt(req.params.id, 10);
   const user = req.session.user;
   const allowedDivs = getUserReviewerDivisions(user);
-  const isSuperOrAdmin = (user.role || '').toLowerCase().includes('admin');
+  const roleLower = (user.role || '').toLowerCase().trim();
+  const isSuperOrAdmin = (roleLower === 'superadmin' || roleLower === 'admin');
 
   db.get('SELECT * FROM candidates WHERE id = ?', [candidateId], (err, candidate) => {
     if (err || !candidate) {
@@ -1454,7 +1517,8 @@ app.post('/reviewer/candidate/:id/review', requireReviewerAuth, (req, res) => {
   }
 
   const allowedDivs = getUserReviewerDivisions(user);
-  const isSuperOrAdmin = (user.role || '').toLowerCase().includes('admin');
+  const roleLower = (user.role || '').toLowerCase().trim();
+  const isSuperOrAdmin = (roleLower === 'superadmin' || roleLower === 'admin');
 
   db.get('SELECT id, divisi, posisi_dilamar FROM candidates WHERE id = ?', [candidateId], (err, candidate) => {
     if (err || !candidate) {
@@ -1497,10 +1561,21 @@ app.post('/reviewer/candidate/:id/review', requireReviewerAuth, (req, res) => {
   });
 });
 
-// Export PDF (Single Candidate) (Protected)
+// Export PDF (Single Candidate) (Protected: HR/Admin or Reviewer with matching division)
 app.get('/api/export/pdf/:id', requireAuth, (req, res) => {
+  const user = req.session.user;
+  const roleLower = (user.role || '').toLowerCase().trim();
+  const isHR = (roleLower === 'superadmin' || roleLower === 'admin' || roleLower === 'hr');
+  const allowedDivs = getUserReviewerDivisions(user);
+
   db.get('SELECT * FROM candidates WHERE id = ?', [req.params.id], async (err, row) => {
     if (err || !row) return res.status(404).send('Candidate not found');
+
+    const candidateDiv = (row.divisi || inferDivisi(row.posisi_dilamar) || '').toLowerCase();
+    const canReviewerView = allowedDivs.some(ad => ad.toLowerCase() === candidateDiv);
+    if (!isHR && !canReviewerView) {
+      return res.status(403).send('Forbidden: Anda tidak memiliki akses untuk mengekspor biodata kandidat ini.');
+    }
 
     try {
       const pdfBuffer = await generatePDF(row);
@@ -1516,20 +1591,20 @@ app.get('/api/export/pdf/:id', requireAuth, (req, res) => {
         const templatePath = path.join(__dirname, 'views', 'pdf_template.ejs');
         const candidate = {
           ...row,
-          keluarga_kandung: typeof row.keluarga_kandung === 'string' ? JSON.parse(row.keluarga_kandung || '{}') : (row.keluarga_kandung || {}),
-          keluarga_menikah: typeof row.keluarga_menikah === 'string' ? JSON.parse(row.keluarga_menikah || '{}') : (row.keluarga_menikah || {}),
-          pendidikan_formal: typeof row.pendidikan_formal === 'string' ? JSON.parse(row.pendidikan_formal || '{}') : (row.pendidikan_formal || {}),
-          pendidikan_non_formal: typeof row.pendidikan_non_formal === 'string' ? JSON.parse(row.pendidikan_non_formal || '[]') : (row.pendidikan_non_formal || []),
-          referensi: typeof row.referensi === 'string' ? JSON.parse(row.referensi || '[]') : (row.referensi || []),
-          riwayat_pekerjaan: typeof row.riwayat_pekerjaan === 'string' ? JSON.parse(row.riwayat_pekerjaan || '[]') : (row.riwayat_pekerjaan || []),
-          social_media: typeof row.social_media === 'string' ? JSON.parse(row.social_media || '{}') : (row.social_media || {}),
-          catatan_wawancara_1: typeof row.catatan_wawancara_1 === 'string' ? JSON.parse(row.catatan_wawancara_1 || '{}') : (row.catatan_wawancara_1 || {}),
-          catatan_wawancara_2: typeof row.catatan_wawancara_2 === 'string' ? JSON.parse(row.catatan_wawancara_2 || '{}') : (row.catatan_wawancara_2 || {}),
-          catatan_wawancara_3: typeof row.catatan_wawancara_3 === 'string' ? JSON.parse(row.catatan_wawancara_3 || '{}') : (row.catatan_wawancara_3 || {})
+          keluarga_kandung: safeJsonParse(row.keluarga_kandung, {}),
+          keluarga_menikah: safeJsonParse(row.keluarga_menikah, {}),
+          pendidikan_formal: safeJsonParse(row.pendidikan_formal, {}),
+          pendidikan_non_formal: safeJsonParse(row.pendidikan_non_formal, []),
+          referensi: safeJsonParse(row.referensi, []),
+          riwayat_pekerjaan: safeJsonParse(row.riwayat_pekerjaan, []),
+          social_media: safeJsonParse(row.social_media, {}),
+          catatan_wawancara_1: safeJsonParse(row.catatan_wawancara_1, {}),
+          catatan_wawancara_2: safeJsonParse(row.catatan_wawancara_2, {}),
+          catatan_wawancara_3: safeJsonParse(row.catatan_wawancara_3, {})
         };
         const logoPath = path.join(__dirname, 'public', 'logo_kov_2.jpg');
         const logoBase64 = fs.existsSync(logoPath) ? ('data:image/jpeg;base64,' + fs.readFileSync(logoPath).toString('base64')) : '';
-        let html = await ejs.renderFile(templatePath, { candidate, logoBase64, formatDate, formatDateTime });
+        let html = await ejs.renderFile(templatePath, { candidate, logoBase64, formatDate, formatDateTime, isSafeImg, safeHttpUrl });
         html = html.replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print();},350);};</script></body>');
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.send(html);
@@ -1540,8 +1615,8 @@ app.get('/api/export/pdf/:id', requireAuth, (req, res) => {
   });
 });
 
-// Export Excel (All Candidates) (Protected)
-app.get('/api/export/excel', requireAuth, (req, res) => {
+// Export Excel (All Candidates) (Protected - HR/Admin only)
+app.get('/api/export/excel', requireHRAuth, (req, res) => {
   db.all('SELECT * FROM candidates ORDER BY id DESC', [], async (err, rows) => {
     if (err) return res.status(500).send(err.message);
 
@@ -1682,9 +1757,10 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
     'Christian Octo',
     'Aldo Widarta',
     'Menunggu Approval',
-    body.share_token || body.ref || ''
+    crypto.randomBytes(16).toString('hex')
   ];
 
+  const baShareToken = params[params.length - 1];
   db.run(sql, params, function (err) {
     if (err) {
       console.error('Error inserting pengajuan_barang:', err);
@@ -1694,6 +1770,7 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
       success: true,
       id: this.lastID,
       no_ba: generatedNoBa,
+      share_token: baShareToken,
       message: 'Berita Acara Pengajuan Barang berhasil terkirim.'
     });
   });
@@ -1721,51 +1798,55 @@ app.get('/admin/operasional/detail/:id', requireOperasionalAuth, (req, res) => {
 // Admin Operasional Update Status & Treatment (Protected)
 app.post('/admin/operasional/update/:id', requireOperasionalAuth, (req, res) => {
   const body = req.body;
-  const sql = `
-    UPDATE pengajuan_barang SET
-      status_approval = ?,
-      treatment = ?,
-      vendor_service = ?,
-      estimasi_harga_service = ?,
-      target_penyelesaian = ?,
-      mengetahui_1 = ?,
-      status_mengetahui_1 = ?,
-      mengetahui_2 = ?,
-      status_mengetahui_2 = ?,
-      mengetahui_3 = ?,
-      status_mengetahui_3 = ?,
-      menyetujui_owner = ?,
-      status_menyetujui_owner = ?,
-      menyetujui_1 = ?,
-      menyetujui_2 = ?,
-      catatan_approval = ?,
-      updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `;
+  db.get('SELECT * FROM pengajuan_barang WHERE id = ?', [req.params.id], (findErr, existing) => {
+    if (findErr || !existing) return res.status(404).send('Berita Acara tidak ditemukan.');
 
-  const params = [
-    'Menunggu Approval',
-    body.treatment || 'Menunggu Approval',
-    body.vendor_service || '',
-    parseFloat(body.estimasi_harga_service || 0),
-    body.target_penyelesaian || '',
-    body.mengetahui_1 || 'Andre Antariza',
-    'Pending',
-    body.mengetahui_2 || 'Chusnaeni M',
-    'Pending',
-    body.mengetahui_3 || 'Setyo Adhi P',
-    'Pending',
-    body.menyetujui_owner || 'Owner',
-    'Pending',
-    body.menyetujui_1 || 'Christian Octo',
-    body.menyetujui_2 || 'Aldo Widarta',
-    body.catatan_approval || '',
-    req.params.id
-  ];
+    const sql = `
+      UPDATE pengajuan_barang SET
+        status_approval = ?,
+        treatment = ?,
+        vendor_service = ?,
+        estimasi_harga_service = ?,
+        target_penyelesaian = ?,
+        mengetahui_1 = ?,
+        status_mengetahui_1 = ?,
+        mengetahui_2 = ?,
+        status_mengetahui_2 = ?,
+        mengetahui_3 = ?,
+        status_mengetahui_3 = ?,
+        menyetujui_owner = ?,
+        status_menyetujui_owner = ?,
+        menyetujui_1 = ?,
+        menyetujui_2 = ?,
+        catatan_approval = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `;
 
-  db.run(sql, params, (err) => {
-    if (err) return res.status(500).send(err.message);
-    res.redirect(`/admin/operasional/detail/${req.params.id}`);
+    const params = [
+      body.status_approval || existing.status_approval || 'Menunggu Approval',
+      body.treatment || existing.treatment || 'Menunggu Approval',
+      body.vendor_service !== undefined ? body.vendor_service : (existing.vendor_service || ''),
+      body.estimasi_harga_service !== undefined ? parseFloat(body.estimasi_harga_service || 0) : (existing.estimasi_harga_service || 0),
+      body.target_penyelesaian !== undefined ? body.target_penyelesaian : (existing.target_penyelesaian || ''),
+      body.mengetahui_1 || existing.mengetahui_1 || 'Andre Antariza',
+      body.status_mengetahui_1 || existing.status_mengetahui_1 || 'Pending',
+      body.mengetahui_2 || existing.mengetahui_2 || 'Chusnaeni M',
+      body.status_mengetahui_2 || existing.status_mengetahui_2 || 'Pending',
+      body.mengetahui_3 || existing.mengetahui_3 || 'Setyo Adhi P',
+      body.status_mengetahui_3 || existing.status_mengetahui_3 || 'Pending',
+      body.menyetujui_owner || existing.menyetujui_owner || 'Owner',
+      body.status_menyetujui_owner || existing.status_menyetujui_owner || 'Pending',
+      body.menyetujui_1 || existing.menyetujui_1 || 'Christian Octo',
+      body.menyetujui_2 || existing.menyetujui_2 || 'Aldo Widarta',
+      body.catatan_approval !== undefined ? body.catatan_approval : (existing.catatan_approval || ''),
+      req.params.id
+    ];
+
+    db.run(sql, params, (err) => {
+      if (err) return res.status(500).send(err.message);
+      res.redirect(`/admin/operasional/detail/${req.params.id}`);
+    });
   });
 });
 
@@ -1777,10 +1858,20 @@ app.post('/admin/operasional/delete/:id', requireAuth, requireSuperAdmin, (req, 
   });
 });
 
-// Export Operasional PDF Single BA
+// Export Operasional PDF Single BA (Requires Operasional Auth OR matching share_token)
 app.get('/api/operasional/export/pdf/:id', pdfExportLimiter, (req, res) => {
+  const user = req.session && req.session.user;
+  const roleLower = user ? (user.role || '').toLowerCase().trim() : '';
+  const isOpsUser = ['superadmin', 'admin', 'operasional', 'admin_operasional'].includes(roleLower);
+
   db.get('SELECT * FROM pengajuan_barang WHERE id = ?', [req.params.id], async (err, row) => {
     if (err || !row) return res.status(404).send('Berita Acara tidak ditemukan.');
+
+    const tokenParam = typeof req.query.token === 'string' ? req.query.token : '';
+    const hasValidToken = Boolean(row.share_token && tokenParam && safeCompare(tokenParam, String(row.share_token)));
+    if (!isOpsUser && !hasValidToken) {
+      return res.status(403).send('Akses ditolak: Silakan login atau gunakan tautan dokumen resmi.');
+    }
 
     try {
       const pdfBuffer = await generateOperasionalPDF(row);
@@ -2212,7 +2303,7 @@ app.post('/api/operasional/surat-tugas/submit', publicFormLimiter, (req, res) =>
       tanggal_berangkat, tanggal_kembali, keperluan,
       user_pembuat_nama, user_pembuat_jabatan, signature_pembuat,
       ka_divisi_nama, ka_divisi_jabatan, status_ka_divisi,
-      gm_nama, status_gm, status_surat,
+      gm_nama, gm_jabatan, status_gm, status_surat,
       lpj_diisi, lpj_nama, lpj_jabatan_divisi,
       realisasi_tgl_berangkat, realisasi_jam_berangkat,
       realisasi_tgl_kembali, realisasi_jam_kembali,
@@ -2223,37 +2314,47 @@ app.post('/api/operasional/surat-tugas/submit', publicFormLimiter, (req, res) =>
       biaya_transportasi, biaya_penginapan, biaya_lainnya,
       keterangan_biaya_lain, total_biaya,
       status_lpj, share_token
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
+
+  const gmNama = body.gm_nama !== undefined ? String(body.gm_nama).trim() : 'Aldo Widarta';
+  const gmJabatan = body.gm_jabatan !== undefined ? String(body.gm_jabatan).trim() : 'GENERAL MANAGER';
+  const pembuatNama = body.user_pembuat_nama !== undefined
+    ? String(body.user_pembuat_nama).trim()
+    : (body.pemberi_tugas_nama || '');
+  const pembuatJabatan = body.user_pembuat_jabatan !== undefined
+    ? String(body.user_pembuat_jabatan).trim()
+    : (body.pemberi_tugas_jabatan || '');
 
   const params = [
     generatedNoSurat,
-    body.tanggal_surat || now.toISOString().split('T')[0],
+    normalizeDateToIso(body.tanggal_surat) || now.toISOString().split('T')[0],
     body.kota_surat || 'Semarang',
-    body.pemberi_tugas_nama || body.user_pembuat_nama || '',
-    body.pemberi_tugas_jabatan || body.user_pembuat_jabatan || 'KA Outlet',
+    body.pemberi_tugas_nama || pembuatNama || '',
+    body.pemberi_tugas_jabatan || pembuatJabatan || 'KA Outlet',
     petugasJsonStr,
     body.divisi_terkait || '',
     body.lokasi_tujuan || '',
     body.kota_tujuan || '',
-    body.tanggal_berangkat || '',
-    body.tanggal_kembali || '',
+    normalizeDateToIso(body.tanggal_berangkat) || '',
+    normalizeDateToIso(body.tanggal_kembali) || '',
     body.keperluan || '',
-    body.user_pembuat_nama || body.pemberi_tugas_nama || '',
-    body.user_pembuat_jabatan || body.pemberi_tugas_jabatan || 'KA Outlet',
+    pembuatNama,
+    pembuatJabatan,
     body.signature_pembuat || '',
-    body.ka_divisi_nama || '',
-    body.ka_divisi_jabatan || '',
-    body.status_ka_divisi || 'Pending',
-    body.gm_nama || 'Aldo Widarta - GM',
-    body.status_gm || 'Pending',
-    body.status_surat || 'Menunggu Approval',
+    String(body.ka_divisi_nama || '').trim(),
+    String(body.ka_divisi_jabatan || '').trim(),
+    'Pending',
+    gmNama,
+    gmJabatan,
+    'Pending',
+    'Menunggu Approval',
     body.lpj_diisi ? 1 : 0,
-    body.lpj_nama || body.user_pembuat_nama || '',
-    body.lpj_jabatan_divisi || body.user_pembuat_jabatan || '',
-    body.realisasi_tgl_berangkat || '',
+    body.lpj_nama || pembuatNama || '',
+    body.lpj_jabatan_divisi || pembuatJabatan || '',
+    normalizeDateToIso(body.realisasi_tgl_berangkat) || '',
     body.realisasi_jam_berangkat || '',
-    body.realisasi_tgl_kembali || '',
+    normalizeDateToIso(body.realisasi_tgl_kembali) || '',
     body.realisasi_jam_kembali || '',
     parseInt(body.realisasi_jumlah_hari || 0, 10),
     pelaksanaanJsonStr,
@@ -2268,10 +2369,11 @@ app.post('/api/operasional/surat-tugas/submit', publicFormLimiter, (req, res) =>
     biayaLain,
     body.keterangan_biaya_lain || '',
     totalBiaya,
-    body.status_lpj || 'Draft',
-    body.share_token || ''
+    'Draft',
+    crypto.randomBytes(16).toString('hex')
   ];
 
+  const stShareToken = params[params.length - 1];
   db.run(sql, params, function(err) {
     if (err) {
       console.error('Error inserting surat_tugas:', err);
@@ -2281,6 +2383,7 @@ app.post('/api/operasional/surat-tugas/submit', publicFormLimiter, (req, res) =>
       success: true,
       id: this.lastID,
       no_surat: generatedNoSurat,
+      share_token: stShareToken,
       message: 'Surat Tugas & Form Pertanggungjawaban berhasil tersimpan.'
     });
   });
@@ -2331,6 +2434,7 @@ app.post('/admin/operasional/surat-tugas/update/:id', requireOperasionalAuth, (r
       catatan_ka_divisi = ?,
       status_gm = ?,
       tgl_gm = CASE WHEN ? = 'Disetujui' THEN ? ELSE tgl_gm END,
+      catatan_gm = ?,
       status_surat = ?,
       realisasi_tgl_berangkat = ?,
       realisasi_jam_berangkat = ?,
@@ -2359,10 +2463,11 @@ app.post('/admin/operasional/surat-tugas/update/:id', requireOperasionalAuth, (r
     body.catatan_ka_divisi || '',
     body.status_gm || 'Pending',
     body.status_gm, now,
+    body.catatan_gm || '',
     body.status_surat || 'Menunggu Approval',
-    body.realisasi_tgl_berangkat || '',
+    normalizeDateToIso(body.realisasi_tgl_berangkat) || '',
     body.realisasi_jam_berangkat || '',
-    body.realisasi_tgl_kembali || '',
+    normalizeDateToIso(body.realisasi_tgl_kembali) || '',
     body.realisasi_jam_kembali || '',
     uangDinasHari,
     uangDinasHari,
@@ -2394,10 +2499,20 @@ app.post('/admin/operasional/surat-tugas/delete/:id', requireAuth, requireSuperA
   });
 });
 
-// Export PDF Single Surat Tugas & LPJ
+// Export PDF Single Surat Tugas & LPJ (Requires Operasional Auth OR matching share_token)
 app.get('/api/operasional/surat-tugas/export/pdf/:id', pdfExportLimiter, (req, res) => {
+  const user = req.session && req.session.user;
+  const roleLower = user ? (user.role || '').toLowerCase().trim() : '';
+  const isOpsUser = ['superadmin', 'admin', 'operasional', 'admin_operasional'].includes(roleLower);
+
   db.get('SELECT * FROM surat_tugas WHERE id = ?', [req.params.id], async (err, row) => {
     if (err || !row) return res.status(404).send('Surat Tugas tidak ditemukan.');
+
+    const tokenParam = typeof req.query.token === 'string' ? req.query.token : '';
+    const hasValidToken = Boolean(row.share_token && tokenParam && safeCompare(tokenParam, String(row.share_token)));
+    if (!isOpsUser && !hasValidToken) {
+      return res.status(403).send('Akses ditolak: Silakan login atau gunakan tautan dokumen resmi.');
+    }
 
     try {
       const pdfBuffer = await generateSuratTugasPDF(row);
@@ -2898,16 +3013,20 @@ app.get('/api/it/invoices/download/:filename', requireAuth, requireITAuth, (req,
 
 
 // =========================================================================
-// API: KALENDER MEMO & AGENDA HRD (Right Sidebar Studio)
+// API: HR INVITE TOKEN & KALENDER MEMO (HRD Only)
 // =========================================================================
-app.get('/api/hr/memos', requireAuth, (req, res) => {
+app.get('/api/hr/invite-token', requireHRAuth, (req, res) => {
+  res.json({ ok: true, token: createCandidateInviteToken() });
+});
+
+app.get('/api/hr/memos', requireHRAuth, (req, res) => {
   db.all('SELECT * FROM hr_memos ORDER BY tanggal ASC, waktu ASC, id DESC', [], (err, rows) => {
     if (err) return res.status(500).json({ ok: false, error: err.message });
     res.json({ ok: true, memos: rows || [] });
   });
 });
 
-app.post('/api/hr/memos', requireAuth, (req, res) => {
+app.post('/api/hr/memos', requireHRAuth, (req, res) => {
   const { tanggal, waktu, kategori, judul, catatan, pic } = req.body || {};
   if (!judul || !String(judul).trim()) {
     return res.status(400).json({ ok: false, error: 'Judul memo atau agenda wajib diisi.' });
@@ -2944,7 +3063,7 @@ app.post('/api/hr/memos', requireAuth, (req, res) => {
   );
 });
 
-app.patch('/api/hr/memos/:id/toggle', requireAuth, (req, res) => {
+app.patch('/api/hr/memos/:id/toggle', requireHRAuth, (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!id) return res.status(400).json({ ok: false, error: 'ID memo tidak valid.' });
   db.get('SELECT * FROM hr_memos WHERE id = ?', [id], (err, row) => {
@@ -2957,7 +3076,7 @@ app.patch('/api/hr/memos/:id/toggle', requireAuth, (req, res) => {
   });
 });
 
-app.delete('/api/hr/memos/:id', requireAuth, (req, res) => {
+app.delete('/api/hr/memos/:id', requireHRAuth, (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!id) return res.status(400).json({ ok: false, error: 'ID memo tidak valid.' });
   db.run('DELETE FROM hr_memos WHERE id = ?', [id], (err) => {
@@ -2966,9 +3085,551 @@ app.delete('/api/hr/memos/:id', requireAuth, (req, res) => {
   });
 });
 
+// =========================================================================
+// ALAT & DATA ABSENSI OUTLET (HIKVISION ISAPI & ZKTECO TCP)
+// =========================================================================
+function requireAttendanceAuth(req, res, next) {
+  if (req.session && req.session.user) {
+    const role = (req.session.user.role || '').toLowerCase().trim();
+    if (['superadmin', 'admin', 'hr', 'operasional', 'admin_operasional', 'it'].includes(role)) {
+      return next();
+    }
+    return res.status(403).send('Forbidden: Anda tidak memiliki akses ke modul Alat & Data Absensi.');
+  }
+  if (req.path.startsWith('/api/')) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  }
+  return res.redirect('/admin/login');
+}
+
+app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
+  db.all(
+    'SELECT id, nama_outlet, nama_alat, merk, tipe, connector_code, ip_address, port, username, comm_key, status_koneksi, last_sync_at, created_at FROM attendance_devices ORDER BY nama_outlet ASC, id DESC',
+    [],
+    (devErr, devices) => {
+      if (devErr) return res.status(500).send(devErr.message);
+      db.all('SELECT nama_outlet FROM companies ORDER BY is_holding DESC, nama_outlet ASC', [], (compErr, companies) => {
+        db.all(
+          `SELECT nama_outlet, MAX(merk) AS merk, COUNT(*) AS total_tap, COUNT(DISTINCT employee_no) AS total_karyawan,
+                  SUM(CASE WHEN status_absen = 'Check-In' THEN 1 ELSE 0 END) AS total_checkin,
+                  SUM(CASE WHEN status_absen = 'Check-Out' THEN 1 ELSE 0 END) AS total_checkout,
+                  MAX(waktu_absen) AS tap_terakhir
+           FROM attendance_logs
+           GROUP BY nama_outlet
+           ORDER BY tap_terakhir DESC, total_tap DESC, nama_outlet ASC`,
+          [],
+          (sumErr, outletSummary) => {
+            db.all(
+              `SELECT l.nama_outlet, l.employee_no,
+                      MAX(l.nama_karyawan) AS raw_name,
+                      MAX(ae.nama_resmi) AS nama_resmi,
+                      MAX(ae.divisi) AS divisi,
+                      MAX(ae.jabatan) AS jabatan,
+                      SUBSTR(l.waktu_absen, 1, 10) AS tanggal,
+                      MIN(CASE WHEN l.status_absen = 'Check-In' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_masuk,
+                      MAX(CASE WHEN l.status_absen = 'Check-Out' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_pulang,
+                      MIN(SUBSTR(l.waktu_absen, 12, 8)) AS tap_awal,
+                      MAX(SUBSTR(l.waktu_absen, 12, 8)) AS tap_akhir,
+                      COUNT(*) AS jumlah_tap
+               FROM attendance_logs l
+               LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
+               GROUP BY l.nama_outlet, l.employee_no, SUBSTR(l.waktu_absen, 1, 10)
+               ORDER BY MAX(l.waktu_absen) DESC, MAX(l.id) DESC
+               LIMIT 250`,
+              [],
+              (recErr, dailyRecap) => {
+                db.all(
+                  `SELECT l.*, ae.nama_resmi, ae.divisi, ae.jabatan
+                   FROM attendance_logs l
+                   LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
+                   ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 300`,
+                  [],
+                  (logErr, logs) => {
+                    db.all(
+                      `SELECT l.nama_outlet, l.employee_no, MAX(l.nama_karyawan) AS raw_name, COUNT(*) AS total_tap,
+                              ae.id AS mapping_id, ae.nama_resmi, ae.divisi, ae.jabatan, ae.candidate_id
+                       FROM attendance_logs l
+                       LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
+                       GROUP BY l.nama_outlet, l.employee_no
+                       ORDER BY (ae.id IS NULL) DESC, MAX(l.waktu_absen) DESC, MAX(l.id) DESC`,
+                      [],
+                      (mapErr, employeeMappings) => {
+                        db.all('SELECT id, nama_lengkap, divisi, posisi_dilamar FROM candidates ORDER BY id DESC LIMIT 200', [], (candErr, candidatesList) => {
+                          res.render('absensi_admin', {
+                            user: req.session.user,
+                            devices: devices || [],
+                            logs: logs || [],
+                            outletSummary: outletSummary || [],
+                            dailyRecap: dailyRecap || [],
+                            employeeMappings: employeeMappings || [],
+                            candidatesList: candidatesList || [],
+                            outlets: (companies || []).map(c => c.nama_outlet),
+                            activeTab: req.query.tab || 'tabOutlet',
+                            autoSyncMinutes: 2,
+                            success: req.query.success || null,
+                            error: req.query.error || null
+                          });
+                        });
+                      }
+                    );
+                  }
+                );
+              }
+            );
+          }
+        );
+      });
+    }
+  );
+});
+
+app.post('/admin/absensi/employee/link', requireAttendanceAuth, (req, res) => {
+  const { nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan, candidate_id } = req.body || {};
+  if (!employee_no || !nama_resmi) {
+    return res.redirect('/admin/absensi?tab=tabDaily&error=' + encodeURIComponent('PIN Karyawan dan Nama Resmi wajib diisi.'));
+  }
+  const cleanOutlet = String(nama_outlet || '').trim();
+  const cleanEmpNo = String(employee_no).trim();
+  const cleanRaw = String(raw_name || '').trim();
+  const cleanNama = String(nama_resmi).trim();
+  const cleanDivisi = String(divisi || 'Operasional').trim();
+  const cleanJabatan = String(jabatan || '').trim();
+  const cleanCandId = candidate_id ? parseInt(candidate_id, 10) : null;
+
+  db.run(
+    `INSERT INTO attendance_employees (nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan, candidate_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(nama_outlet, employee_no) DO UPDATE SET
+       raw_name = excluded.raw_name,
+       nama_resmi = excluded.nama_resmi,
+       divisi = excluded.divisi,
+       jabatan = excluded.jabatan,
+       candidate_id = excluded.candidate_id,
+       updated_at = CURRENT_TIMESTAMP`,
+    [cleanOutlet, cleanEmpNo, cleanRaw, cleanNama, cleanDivisi, cleanJabatan, isNaN(cleanCandId) ? null : cleanCandId],
+    (err) => {
+      if (err) {
+        return res.redirect('/admin/absensi?tab=tabDaily&error=' + encodeURIComponent('Gagal menyimpan relasi: ' + err.message));
+      }
+      res.redirect('/admin/absensi?tab=tabDaily&success=' + encodeURIComponent(`Relasi karyawan "${cleanNama}" (${cleanDivisi}) berhasil disimpan!`));
+    }
+  );
+});
+
+app.post('/admin/absensi/device/create', requireAttendanceAuth, (req, res) => {
+  const { nama_outlet, nama_alat, merk, ip_address, port, username, password_enc, comm_key } = req.body || {};
+  if (!nama_outlet || !nama_alat || !merk || !ip_address) {
+    return res.redirect('/admin/absensi?error=' + encodeURIComponent('Outlet, Nama Alat, Merk, dan IP Address wajib diisi.'));
+  }
+  const cleanMerk = String(merk).trim() === 'Hikvision' ? 'Hikvision' : 'ZKTeco';
+  const cleanPort = parseInt(port, 10) || (cleanMerk === 'Hikvision' ? 80 : 4370);
+  if (cleanPort < 1 || cleanPort > 65535) {
+    return res.redirect('/admin/absensi?error=' + encodeURIComponent('Port tidak valid (1 - 65535).'));
+  }
+
+  db.run(
+    `INSERT INTO attendance_devices (nama_outlet, nama_alat, merk, ip_address, port, username, password_enc, comm_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      String(nama_outlet).trim(),
+      String(nama_alat).trim(),
+      cleanMerk,
+      String(ip_address).trim(),
+      cleanPort,
+      String(username || 'admin').trim(),
+      String(password_enc || ''),
+      parseInt(comm_key, 10) || 0
+    ],
+    (err) => {
+      if (err) return res.redirect('/admin/absensi?error=' + encodeURIComponent('Gagal menambah alat: ' + err.message));
+      res.redirect('/admin/absensi?success=' + encodeURIComponent(`Mesin ${cleanMerk} "${nama_alat}" berhasil ditambahkan.`));
+    }
+  );
+});
+
+app.post('/admin/absensi/device/update/:id', requireAttendanceAuth, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) return res.redirect('/admin/absensi?tab=tabDevices&error=ID+tidak+valid');
+  const { ip_address, port, username, password_enc, comm_key } = req.body || {};
+  const cleanIp = String(ip_address || '').trim() || 'connector';
+  const cleanPort = parseInt(port, 10) || 80;
+  if (cleanPort < 1 || cleanPort > 65535) {
+    return res.redirect('/admin/absensi?tab=tabDevices&error=' + encodeURIComponent('Port tidak valid (1 - 65535).'));
+  }
+  const cleanUser = String(username || 'admin').trim();
+  const cleanComm = parseInt(comm_key, 10) || 0;
+  const newPass = String(password_enc || '');
+
+  const sql = newPass
+    ? 'UPDATE attendance_devices SET ip_address = ?, port = ?, username = ?, password_enc = ?, comm_key = ? WHERE id = ?'
+    : 'UPDATE attendance_devices SET ip_address = ?, port = ?, username = ?, comm_key = ? WHERE id = ?';
+  const args = newPass
+    ? [cleanIp, cleanPort, cleanUser, newPass, cleanComm, id]
+    : [cleanIp, cleanPort, cleanUser, cleanComm, id];
+
+  db.run(sql, args, (err) => {
+    if (err) return res.redirect('/admin/absensi?tab=tabDevices&error=' + encodeURIComponent('Gagal update mesin: ' + err.message));
+    res.redirect('/admin/absensi?tab=tabDevices&success=' + encodeURIComponent('Konfigurasi IP mesin berhasil diperbarui.'));
+  });
+});
+
+app.post('/admin/absensi/device/delete/:id', requireAuth, requireSuperAdmin, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) return res.redirect('/admin/absensi?error=ID+tidak+valid');
+  db.run('DELETE FROM attendance_devices WHERE id = ?', [id], (err) => {
+    if (err) return res.redirect('/admin/absensi?error=' + encodeURIComponent(err.message));
+    res.redirect('/admin/absensi?success=' + encodeURIComponent('Mesin absen berhasil dihapus.'));
+  });
+});
+
+app.post('/api/absensi/device/:id/test', requireAttendanceAuth, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) return res.status(400).json({ ok: false, error: 'ID mesin tidak valid.' });
+  db.get('SELECT * FROM attendance_devices WHERE id = ?', [id], async (err, device) => {
+    if (err || !device) return res.status(404).json({ ok: false, error: 'Mesin tidak ditemukan.' });
+    if (!device.ip_address || device.ip_address === 'connector') {
+      return res.json({
+        ok: true,
+        status: device.status_koneksi || 'Online',
+        latencyMs: 0,
+        detail: `Mode Direct Push (Kode: ${device.connector_code || '-'}). Klik "Atur IP" jika ingin menghubungkan langsung ke IP lokal mesin.`
+      });
+    }
+    try {
+      const result = await testDeviceConnection(device);
+      db.run("UPDATE attendance_devices SET status_koneksi = 'Online' WHERE id = ?", [id], () => {});
+      return res.json({ ok: true, status: 'Online', latencyMs: result.latencyMs, detail: result.detail });
+    } catch (connErr) {
+      db.run("UPDATE attendance_devices SET status_koneksi = 'Offline' WHERE id = ?", [id], () => {});
+      return res.status(502).json({ ok: false, status: 'Offline', error: connErr.message });
+    }
+  });
+});
+
+app.post('/api/absensi/device/:id/sync', requireAttendanceAuth, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) return res.status(400).json({ ok: false, error: 'ID mesin tidak valid.' });
+  db.get('SELECT * FROM attendance_devices WHERE id = ?', [id], async (err, device) => {
+    if (err || !device) return res.status(404).json({ ok: false, error: 'Mesin tidak ditemukan.' });
+    if (!device.ip_address || device.ip_address === 'connector') {
+      return res.status(400).json({
+        ok: false,
+        isPushMode: true,
+        error: `Mesin "${device.nama_alat}" memakai mode Direct Push (IP belum diatur). Klik "Atur IP" untuk mengisi IP lokal mesin, atau jalankan scripts/outlet-connector.js / ADMS di outlet.`
+      });
+    }
+    try {
+      const logs = await pullDeviceLogs(device);
+      let inserted = 0;
+      for (const log of logs) {
+        await new Promise((resolve) => {
+          db.run(
+            `INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [device.id, device.nama_outlet, device.merk, log.employee_no, log.nama_karyawan || '', log.waktu_absen, log.status_absen || 'Check-In', log.verify_mode || 'Fingerprint'],
+            function (insErr) {
+              if (!insErr && this && this.changes > 0) inserted++;
+              resolve();
+            }
+          );
+        });
+      }
+      db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?", [id], () => {});
+      return res.json({ ok: true, pulled: logs.length, inserted });
+    } catch (syncErr) {
+      db.run("UPDATE attendance_devices SET status_koneksi = 'Offline' WHERE id = ?", [id], () => {});
+      return res.status(502).json({ ok: false, error: syncErr.message });
+    }
+  });
+});
+
+app.post('/api/absensi/push', (req, res) => {
+  const expectedKey = process.env.ATTENDANCE_PUSH_KEY || '';
+  const providedKey = String(req.headers['x-attendance-key'] || '');
+  if (!expectedKey || !providedKey || !safeCompare(providedKey, expectedKey)) {
+    return res.status(403).json({ ok: false, error: 'Kunci agen absensi (X-Attendance-Key) tidak valid atau belum dikonfigurasi.' });
+  }
+  const { device_id, nama_outlet, merk, logs } = req.body || {};
+  if (!Array.isArray(logs)) {
+    return res.status(400).json({ ok: false, error: 'Payload logs harus berupa array.' });
+  }
+
+  let inserted = 0;
+  for (const log of logs) {
+    if (!log || !log.employee_no || !log.waktu_absen) continue;
+    db.run(
+      `INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        parseInt(device_id, 10) || 0,
+        String(nama_outlet || 'Outlet'),
+        String(merk || 'ZKTeco'),
+        String(log.employee_no),
+        String(log.nama_karyawan || ''),
+        String(log.waktu_absen),
+        String(log.status_absen || 'Check-In'),
+        String(log.verify_mode || 'Fingerprint')
+      ],
+      function (insErr) {
+        if (!insErr && this && this.changes > 0) inserted++;
+      }
+    );
+  }
+  if (device_id) {
+    db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?", [parseInt(device_id, 10)], () => {});
+  }
+  return res.json({ ok: true, received: logs.length, inserted });
+});
+
+async function insertDeviceLogsBatch(device, logs) {
+  let inserted = 0;
+  for (const log of (logs || [])) {
+    if (!log || !log.employee_no || !log.waktu_absen) continue;
+    await new Promise((resolve) => {
+      db.run(
+        `INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          device.id || 0,
+          String(device.nama_outlet || 'Outlet'),
+          String(device.merk || 'ZKTeco'),
+          String(log.employee_no).trim(),
+          String(log.nama_karyawan || '').trim(),
+          String(log.waktu_absen).trim(),
+          String(log.status_absen || 'Check-In'),
+          String(log.verify_mode || 'Connector')
+        ],
+        function (insErr) {
+          if (!insErr && this && this.changes > 0) inserted++;
+          resolve();
+        }
+      );
+    });
+  }
+  if (device && device.id) {
+    db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?", [device.id], () => {});
+  }
+  return inserted;
+}
+
+// Direct Self-Hosted Connector Push (Outlet Connector Script -> Portal)
+app.post('/api/absensi/connector/push', (req, res) => {
+  const code = String(req.headers['x-connector-code'] || (req.body && req.body.connector_code) || '').trim();
+  const logs = req.body && req.body.logs;
+  if (!code) {
+    return res.status(401).json({ ok: false, error: 'connector_code wajib dikirim (body atau header X-Connector-Code).' });
+  }
+  if (!Array.isArray(logs)) {
+    return res.status(400).json({ ok: false, error: 'Payload logs harus berupa array.' });
+  }
+  db.get('SELECT * FROM attendance_devices WHERE connector_code = ?', [code], async (err, device) => {
+    if (err) return res.status(500).json({ ok: false, error: err.message });
+    if (!device) return res.status(403).json({ ok: false, error: 'connector_code tidak terdaftar di Daftar Mesin.' });
+    const inserted = await insertDeviceLogsBatch(device, logs);
+    return res.json({ ok: true, device: device.nama_alat, outlet: device.nama_outlet, received: logs.length, inserted });
+  });
+});
+
+// ZKTeco ADMS / iClock Direct Push Listener (Mesin ZKTeco -> Portal)
+app.get('/iclock/cdata', (req, res) => {
+  const sn = String(req.query.SN || '').trim();
+  if (sn) {
+    db.run("UPDATE attendance_devices SET status_koneksi = 'Online' WHERE connector_code = ? OR nama_alat = ?", [sn, sn], () => {});
+  }
+  res.type('text/plain').send('OK');
+});
+
+app.get('/iclock/getrequest', (req, res) => {
+  res.type('text/plain').send('OK');
+});
+
+app.post('/iclock/cdata', express.text({ type: '*/*', limit: '5mb' }), (req, res) => {
+  const sn = String(req.query.SN || '').trim();
+  const table = String(req.query.table || 'ATTLOG').toUpperCase();
+  if (!sn) return res.status(400).type('text/plain').send('ERROR: Missing SN');
+
+  db.get('SELECT * FROM attendance_devices WHERE connector_code = ? OR nama_alat = ?', [sn, sn], async (err, device) => {
+    if (err || !device) return res.status(403).type('text/plain').send('ERROR: Unknown SN');
+    if (table !== 'ATTLOG') {
+      db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?", [device.id], () => {});
+      return res.type('text/plain').send('OK');
+    }
+    const logs = parseZkAdmsAttLog(typeof req.body === 'string' ? req.body : '');
+    const inserted = await insertDeviceLogsBatch(device, logs);
+    return res.type('text/plain').send(`OK: ${inserted}`);
+  });
+});
+
+// Hikvision HTTP Listening / ISAPI Event Direct Push Listener (Mesin Hikvision -> Portal)
+function handleHikvisionDirectPush(req, res) {
+  const code = String(req.params.connectorCode || req.query.connector_code || req.headers['x-connector-code'] || '').trim();
+  const lookupSql = code
+    ? 'SELECT * FROM attendance_devices WHERE connector_code = ? OR nama_alat = ?'
+    : 'SELECT * FROM attendance_devices WHERE ip_address = ?';
+  const lookupArgs = code ? [code, code] : [String(req.ip || '').replace('::ffff:', '')];
+
+  db.get(lookupSql, lookupArgs, async (err, device) => {
+    if (err) return res.status(500).json({ ok: false, error: err.message });
+    if (!device) return res.status(403).json({ ok: false, error: 'Mesin Hikvision tidak dikenali (sertakan connector_code).' });
+    const logs = parseHikvisionHttpPush(req.body);
+    const inserted = await insertDeviceLogsBatch(device, logs);
+    return res.json({ ok: true, device: device.nama_alat, received: logs.length, inserted });
+  });
+}
+app.post('/api/absensi/hikvision/push', express.text({ type: '*/*', limit: '5mb' }), handleHikvisionDirectPush);
+app.post('/api/absensi/hikvision/push/:connectorCode', express.text({ type: '*/*', limit: '5mb' }), handleHikvisionDirectPush);
+
+let isAttendanceSyncRunning = false;
+
+async function syncAllAttendanceDevices() {
+  if (isAttendanceSyncRunning) return { skipped: true, reason: 'already_running' };
+  isAttendanceSyncRunning = true;
+  let totalPulled = 0;
+  let totalInserted = 0;
+  let syncedCount = 0;
+
+  try {
+    const devices = await new Promise((resolve) => {
+      db.all('SELECT * FROM attendance_devices ORDER BY id ASC', [], (err, rows) => resolve(rows || []));
+    });
+
+    for (const device of devices) {
+      if (!device.ip_address || device.ip_address === 'connector') {
+        // Mesin mode Direct Push / Connector menerima data langsung dari outlet (/api/absensi/connector/push, /iclock/cdata, /api/absensi/hikvision/push)
+        continue;
+      }
+      try {
+        const logs = await pullDeviceLogs(device);
+        totalPulled += logs.length;
+        let inserted = 0;
+        for (const log of logs) {
+          await new Promise((resolve) => {
+            db.run(
+              `INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              [device.id, device.nama_outlet, device.merk, log.employee_no, log.nama_karyawan || '', log.waktu_absen, log.status_absen || 'Check-In', log.verify_mode || 'Fingerprint'],
+              function (insErr) {
+                if (!insErr && this && this.changes > 0) inserted++;
+                resolve();
+              }
+            );
+          });
+        }
+        totalInserted += inserted;
+        syncedCount++;
+        db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?", [device.id], () => {});
+      } catch (devErr) {
+        db.run("UPDATE attendance_devices SET status_koneksi = 'Offline' WHERE id = ?", [device.id], () => {});
+      }
+    }
+    if (devices.length > 0) {
+      console.log(`[ATTENDANCE AUTO-SYNC] ${syncedCount}/${devices.length} mesin disinkronkan | ditarik=${totalPulled}, baru=${totalInserted}`);
+    }
+    return { ok: true, devices: devices.length, syncedCount, totalPulled, totalInserted };
+  } finally {
+    isAttendanceSyncRunning = false;
+  }
+}
+
+app.post('/api/absensi/sync-all', requireAttendanceAuth, async (req, res) => {
+  try {
+    const result = await syncAllAttendanceDevices();
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
+  db.all(
+    `SELECT nama_outlet, MAX(merk) AS merk, COUNT(*) AS total_tap, COUNT(DISTINCT employee_no) AS total_karyawan,
+            SUM(CASE WHEN status_absen = 'Check-In' THEN 1 ELSE 0 END) AS total_checkin,
+            SUM(CASE WHEN status_absen = 'Check-Out' THEN 1 ELSE 0 END) AS total_checkout,
+            MAX(waktu_absen) AS tap_terakhir
+     FROM attendance_logs GROUP BY nama_outlet ORDER BY tap_terakhir DESC, nama_outlet ASC`,
+    [],
+    (sumErr, outletRows) => {
+      db.all(
+        `SELECT l.*, ae.nama_resmi, ae.divisi
+         FROM attendance_logs l
+         LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
+         ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 5000`,
+        [],
+        async (err, rows) => {
+          if (err) return res.status(500).send(err.message);
+          try {
+            const workbook = new ExcelJS.Workbook();
+
+            const recapSheet = workbook.addWorksheet('Rekap Per Outlet');
+            recapSheet.columns = [
+              { header: 'Outlet', key: 'nama_outlet', width: 26 },
+              { header: 'Merk Mesin', key: 'merk', width: 14 },
+              { header: 'Karyawan Unik', key: 'total_karyawan', width: 16 },
+              { header: 'Total Check-In', key: 'total_checkin', width: 16 },
+              { header: 'Total Check-Out', key: 'total_checkout', width: 16 },
+              { header: 'Total Tap', key: 'total_tap', width: 14 },
+              { header: 'Tap Terakhir', key: 'tap_terakhir', width: 22 }
+            ];
+            recapSheet.getRow(1).font = { bold: true };
+            (outletRows || []).forEach((o) => {
+              recapSheet.addRow(safeExcelRow({
+                nama_outlet: o.nama_outlet || '-',
+                merk: o.merk || '-',
+                total_karyawan: Number(o.total_karyawan || 0),
+                total_checkin: Number(o.total_checkin || 0),
+                total_checkout: Number(o.total_checkout || 0),
+                total_tap: Number(o.total_tap || 0),
+                tap_terakhir: o.tap_terakhir || '-'
+              }));
+            });
+
+            const sheet = workbook.addWorksheet('Log Absensi');
+            sheet.columns = [
+              { header: 'Outlet', key: 'nama_outlet', width: 24 },
+              { header: 'Merk Mesin', key: 'merk', width: 14 },
+              { header: 'ID / PIN Karyawan', key: 'employee_no', width: 18 },
+              { header: 'Nama Resmi', key: 'nama_resmi', width: 24 },
+              { header: 'Nama Raw Mesin', key: 'nama_raw', width: 26 },
+              { header: 'Divisi', key: 'divisi', width: 16 },
+              { header: 'Waktu Absen', key: 'waktu_absen', width: 22 },
+              { header: 'Status', key: 'status_absen', width: 14 },
+              { header: 'Metode Verifikasi', key: 'verify_mode', width: 18 }
+            ];
+            sheet.getRow(1).font = { bold: true };
+            (rows || []).forEach((r) => {
+              sheet.addRow(safeExcelRow({
+                nama_outlet: r.nama_outlet || '-',
+                merk: r.merk || '-',
+                employee_no: r.employee_no || '-',
+                nama_resmi: r.nama_resmi || r.nama_karyawan || '-',
+                nama_raw: r.nama_karyawan || '-',
+                divisi: r.divisi || 'Belum Terrelasi',
+                waktu_absen: r.waktu_absen || '-',
+                status_absen: r.status_absen || 'Check-In',
+                verify_mode: r.verify_mode || 'Fingerprint'
+              }));
+            });
+          const buf = await workbook.xlsx.writeBuffer();
+          res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          res.setHeader('Content-Disposition', 'attachment; filename="Rekap_Log_Absensi_Outlet.xlsx"');
+          res.send(buf);
+        } catch (exErr) {
+          res.status(500).send('Gagal export Excel absensi: ' + exErr.message);
+        }
+      });
+    }
+  );
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   // Sinkronisasi otomatis PO ke Rekap IT saat server booting
   autoSyncAllPOsToIT();
+  // Auto-sync absensi outlet setiap 2 menit (kecuali mode test)
+  if (process.env.NODE_ENV !== 'test') {
+    setTimeout(() => { syncAllAttendanceDevices().catch(() => {}); }, 15000);
+    setInterval(() => { syncAllAttendanceDevices().catch(() => {}); }, 2 * 60 * 1000);
+    console.log('[ATTENDANCE AUTO-SYNC] Scheduler aktif: menarik data absensi outlet setiap 2 menit.');
+  }
   console.log(`==================================================`);
   console.log(`Server running on http://localhost:${PORT}`);
   console.log(`HR Candidate Form: http://localhost:${PORT}/`);

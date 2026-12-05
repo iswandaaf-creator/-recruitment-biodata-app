@@ -16,57 +16,53 @@
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   
   <!-- Figma Design Token System -->
-  <link href="/assets/css/kov-portal.css?v=20261029_kov_v11" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
+  <script src="/assets/js/kov-motion.js" defer></script>
+  <script src="/assets/js/kov-date-dmy.js"></script>
 
   <style>
     body {
       background-color: #f6f5f1;
-      color: #384d42;
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Clean, Human Topbar */
+    /* Calm Framed-Sheet Topbar */
     .kov-public-nav {
       background: #ffffff;
       border-bottom: 1px solid #e2e8f0;
-      padding: 0.85rem 0;
+      padding: 0.8rem 0;
     }
 
     .kov-public-logo {
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      padding: 3px;
+      border: 1px solid #e2e8f0;
+      padding: 2px;
       object-fit: contain;
       background: #ffffff;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-      image-rendering: -webkit-optimize-contrast;
-      transition: transform 0.2s ease;
-    }
-    .kov-public-logo:hover {
-      transform: scale(1.05);
     }
 
-    /* Section Cards - Clean Human Layout */
+    /* Section Cards - Flat Hairline Layout */
     .card-modern-form {
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 18px;
-      box-shadow: 0 2px 10px -2px rgba(6, 78, 59, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.03);
-      margin-bottom: 1.5rem;
+      border-radius: 12px;
+      margin-bottom: 1.25rem;
       overflow: hidden;
     }
     .card-modern-form .card-header {
       background: #f8fafc;
       border-bottom: 1px solid #e2e8f0;
-      padding: 0.85rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       font-weight: 700;
-      color: #2e5943;
-      font-size: 0.95rem;
+      color: #0f172a;
+      font-size: 0.92rem;
       display: flex;
       align-items: center;
       gap: 0.5rem;
@@ -74,69 +70,73 @@
 
     .form-label {
       font-weight: 600;
-      font-size: 0.82rem;
-      color: #384d42;
+      font-size: 0.8125rem;
+      color: #334155;
       margin-bottom: 0.35rem;
     }
 
-    .form-control, .form-select {
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
-      padding: 0.55rem 0.8rem;
-      font-size: 0.885rem;
-      transition: all 0.15s ease;
-      background-color: #ffffff;
-    }
-    .form-control:focus, .form-select:focus {
-      border-color: #059669;
-      box-shadow: 0 0 0 3.5px rgba(5, 150, 105, 0.16);
-      background-color: #ffffff;
-    }
-
     .item-card-row {
-      background-color: #f6f5f1;
+      background-color: #fafaf9;
       border: 1px solid #e2e8f0;
-      border-radius: 8px;
+      border-radius: 10px;
       padding: 1rem;
-      margin-bottom: 0.85rem;
-      transition: all 0.15s ease;
+      margin-bottom: 0.75rem;
+      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .item-card-row:hover {
       border-color: #cbd5e1;
     }
 
+    .auth-panel-box {
+      background: #fafaf9;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 1rem;
+      height: 100%;
+    }
+
     .signature-container {
-      border: 1px dashed #cbd5e1;
-      border-radius: 8px;
-      background-color: #f6f5f1;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      background-color: #fafaf9;
       position: relative;
       width: 100%;
-      height: 160px;
+      height: 152px;
       touch-action: none;
+      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .signature-container:hover {
+      border-color: #166534;
+      background-color: #ffffff;
     }
     canvas#sigCanvas {
       width: 100%;
       height: 100%;
       cursor: crosshair;
-      border-radius: 8px;
+      border-radius: 10px;
+      position: relative;
+      z-index: 2;
     }
 
     .btn-submit-kov {
-      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      background-color: #166534;
       color: #ffffff;
-      border: none;
-      padding: 0.8rem 2.5rem;
-      font-weight: 700;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      transition: background-color 0.15s ease;
+      border: 1px solid #166534;
+      padding: 0.72rem 1.75rem;
+      font-weight: 600;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .btn-submit-kov:hover {
-      background: #047857;
+      background-color: #14532d;
       color: #ffffff;
     }
     .btn-submit-kov:active {
-      background: #065f46;
+      background-color: #052e16;
     }
   </style>
 </head>
@@ -148,36 +148,50 @@
       <div class="d-flex align-items-center gap-3">
         <img src="/logo_kov_2.jpg" alt="KOV Koffie Logo" class="kov-public-logo">
         <div>
-          <div class="fw-bold text-dark" style="font-size: 0.98rem; line-height: 1.2;">KOV Koffie &amp; Resto</div>
-          <div class="text-muted" style="font-size: 0.78rem;">Divisi Operasional &amp; Pengadaan Barang</div>
+          <div class="fw-bold text-dark" style="font-size: 0.96rem; line-height: 1.2;">KOV Koffie &amp; Resto</div>
+          <div class="text-muted" style="font-size: 0.76rem;">Divisi Operasional &amp; Pengadaan Barang</div>
         </div>
       </div>
-      <div class="d-none d-sm-block text-end">
-        <div class="d-inline-flex align-items-center gap-2"><span class="text-secondary small me-1">Semarang, Jawa Tengah</span><button type="button" class="btn-kov-outline btn-sm px-2.5 py-1" onclick="toggleKovTheme()" title="Ganti Mode Gelap / Terang"><i class="fas fa-moon kov-theme-icon"></i></button></div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="text-secondary small d-none d-sm-inline me-1">Semarang, Jawa Tengah</span>
+        <button type="button" class="btn-kov-outline btn-kov-sm" onclick="toggleKovTheme()" title="Ganti Nuansa Linen / Pastel" aria-label="Ganti Nuansa"><i class="fas fa-palette kov-theme-icon"></i></button>
       </div>
     </div>
   </nav>
 
   <!-- Page Title Block -->
-  <div class="container text-center mb-4" style="max-width: 800px;">
-    <h1 class="fw-bold text-dark mb-1" style="font-size: 1.6rem; letter-spacing: -0.02em;">Berita Acara Pengajuan Barang</h1>
-    <p class="text-muted small mb-0">Formulir pengajuan pembelian, repair, replacement &amp; retur barang operasional KOV Group.</p>
+  <div class="container mb-3" style="max-width: 960px;">
+    <h1 class="kov-page-title mb-1">Berita Acara Pengajuan Barang</h1>
+    <p class="kov-page-sub mb-3">Formulir pengajuan pembelian, perbaikan, penggantian &amp; retur barang operasional KOV Group.</p>
+
+    <nav class="kov-stepper" aria-label="Navigasi Bagian Pengajuan Barang">
+      <a href="#ba-sec-a" class="kov-step-item active text-decoration-none"><span class="kov-step-num">A</span><span class="kov-step-label">Identitas</span></a>
+      <a href="#ba-sec-b" class="kov-step-item text-decoration-none"><span class="kov-step-num">B</span><span class="kov-step-label">Daftar Barang</span></a>
+      <a href="#ba-sec-c" class="kov-step-item text-decoration-none"><span class="kov-step-num">C</span><span class="kov-step-label">Justifikasi</span></a>
+      <a href="#ba-sec-e" class="kov-step-item text-decoration-none"><span class="kov-step-num">E</span><span class="kov-step-label">Evaluasi</span></a>
+      <a href="#ba-sec-f" class="kov-step-item text-decoration-none"><span class="kov-step-num">F</span><span class="kov-step-label">Anggaran &amp; Foto</span></a>
+      <a href="#ba-sec-g" class="kov-step-item text-decoration-none"><span class="kov-step-num">G</span><span class="kov-step-label">Otorisasi</span></a>
+    </nav>
   </div>
 
-  <div class="container pb-5" style="max-width: 980px;">
-    <form id="pengajuanForm">
+  <div class="container pb-5" style="max-width: 960px;">
+    <form id="pengajuanForm" data-kov-ajax="true">
       <input type="hidden" name="share_token" id="shareToken">
 
       <!-- SECTION A: IDENTITAS PENGAJUAN -->
-      <div class="card-modern-form">
+      <div class="card-modern-form" id="ba-sec-a">
         <div class="card-header">
           <span>A. Identitas Pengajuan Operasional</span>
         </div>
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-4">
-              <label class="form-label">Tanggal Pengajuan <span class="text-danger">*</span></label>
-              <input type="date" class="form-control" name="tanggal_pengajuan" id="tanggal_pengajuan" required>
+              <label class="form-label" for="tanggal_pengajuan">Tanggal Pengajuan (dd/mm/yyyy) <span class="text-danger">*</span></label>
+              <div class="input-group kov-dmy-group">
+                <input type="text" class="form-control kov-dmy-input" name="tanggal_pengajuan" id="tanggal_pengajuan" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off" required>
+                <button class="btn btn-outline-secondary kov-dmy-picker-btn" type="button" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
+              </div>
             </div>
             <div class="col-md-4">
               <label class="form-label">Outlet / Unit Tujuan <span class="text-danger">*</span></label>
@@ -200,21 +214,25 @@
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Barang Dibutuhkan Paling Lambat</label>
-              <input type="date" class="form-control" name="barang_dibutuhkan_paling_lambat">
+              <label class="form-label" for="barang_dibutuhkan_paling_lambat">Dibutuhkan Paling Lambat (dd/mm/yyyy)</label>
+              <div class="input-group kov-dmy-group">
+                <input type="text" class="form-control kov-dmy-input" name="barang_dibutuhkan_paling_lambat" id="barang_dibutuhkan_paling_lambat" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button class="btn btn-outline-secondary kov-dmy-picker-btn" type="button" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
+              </div>
             </div>
           </div>
         </div>
       </div>
 
       <!-- SECTION B: INFORMASI BARANG (MULTI-ITEM) -->
-      <div class="card-modern-form">
+      <div class="card-modern-form" id="ba-sec-b">
         <div class="card-header d-flex justify-content-between align-items-center">
           <div>
             <span>B. Informasi Barang / Equipment (Multi-Item)</span>
           </div>
-          <button type="button" class="btn btn-sm btn-success fw-bold rounded-pill px-3" id="btnAddItemRow">
-            <i class="fas fa-plus me-1"></i>Tambah Baris Barang
+          <button type="button" class="btn-kov-primary btn-kov-sm" id="btnAddItemRow">
+            <i class="fas fa-plus"></i><span>Tambah Baris Barang</span>
           </button>
         </div>
         <div class="card-body p-4">
@@ -246,8 +264,8 @@
             <div class="item-row item-card-row">
               <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="fw-bold text-dark item-number font-monospace small">Item #1</span>
-                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-item rounded-pill" style="display: none;">
-                  <i class="fas fa-trash me-1"></i>Hapus
+                <button type="button" class="btn-kov-outline btn-kov-sm btn-remove-item text-danger" style="display: none;">
+                  <i class="fas fa-trash-can"></i><span>Hapus</span>
                 </button>
               </div>
               <div class="row g-3">
@@ -299,11 +317,11 @@
           <input type="hidden" name="items_json" id="itemsJsonHidden">
 
           <!-- Grand Total Display Card -->
-          <div class="p-3 bg-emerald-subtle border border-success border-opacity-25 rounded-3 d-flex justify-content-between align-items-center mb-3">
-            <span class="fw-bold text-emerald-dark small text-uppercase tracking-wider">
-              <i class="fas fa-calculator me-2"></i>Total Estimasi Keseluruhan:
+          <div class="p-3 rounded-3 d-flex justify-content-between align-items-center mb-3" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
+            <span class="fw-bold small text-uppercase" style="color: #166534;">
+              <i class="fas fa-calculator me-2"></i>Total Estimasi Keseluruhan
             </span>
-            <span class="fw-bold text-success fs-5 font-monospace" id="grandTotalDisplay">Rp 0</span>
+            <span class="fw-bold text-success fs-5 font-monospace" style="font-variant-numeric: tabular-nums;" id="grandTotalDisplay">Rp 0</span>
           </div>
 
           <div>
@@ -314,7 +332,7 @@
       </div>
 
       <!-- SECTION C: KEBUTUHAN & JUSTIFIKASI -->
-      <div class="card-modern-form">
+      <div class="card-modern-form" id="ba-sec-c">
         <div class="card-header">
           <span>C. Kebutuhan &amp; Justifikasi Pengajuan</span>
         </div>
@@ -341,19 +359,23 @@
       </div>
 
       <!-- SECTION D: KHUSUS BARANG RUSAK (CONDITIONAL) -->
-      <div class="card-modern-form" id="sectionKerusakan" style="display: none;">
-        <div class="card-header text-danger border-danger">
+      <div class="card-modern-form" id="sectionKerusakan" style="display: none; border-left: 3px solid #dc2626;">
+        <div class="card-header" style="background: #fef2f2; color: #991b1b;">
           <span>D. Khusus Kasus Kerusakan Barang</span>
         </div>
-        <div class="card-body p-4 bg-danger bg-opacity-10">
+        <div class="card-body p-4" style="background: #fffdfd;">
           <div class="row g-3">
             <div class="col-md-12">
               <label class="form-label">Kronologi Kerusakan</label>
               <textarea class="form-control" name="kronologi_kerusakan" rows="3" placeholder="Ceritakan bagaimana dan kapan barang mulai mengalami kerusakan..."></textarea>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Tanggal Kerusakan Diketahui</label>
-              <input type="date" class="form-control" name="tgl_kerusakan">
+              <label class="form-label" for="tgl_kerusakan">Tanggal Kerusakan (dd/mm/yyyy)</label>
+              <div class="input-group kov-dmy-group">
+                <input type="text" class="form-control kov-dmy-input" name="tgl_kerusakan" id="tgl_kerusakan" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button class="btn btn-outline-secondary kov-dmy-picker-btn" type="button" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
+              </div>
             </div>
             <div class="col-md-4">
               <label class="form-label">Jam Kerusakan Diketahui</label>
@@ -388,7 +410,7 @@
       </div>
 
       <!-- SECTION E: EVALUASI REPAIR VS REPLACEMENT -->
-      <div class="card-modern-form">
+      <div class="card-modern-form" id="ba-sec-e">
         <div class="card-header">
           <span>E. Evaluasi Repair vs Replacement</span>
         </div>
@@ -435,7 +457,7 @@
       </div>
 
       <!-- SECTION F & G: VENDOR, ANGGARAN & DOKUMENTASI -->
-      <div class="card-modern-form">
+      <div class="card-modern-form" id="ba-sec-f">
         <div class="card-header">
           <span>F. Vendor, Anggaran &amp; Dokumentasi Pendukung</span>
         </div>
@@ -471,12 +493,14 @@
             </div>
 
             <!-- Upload Foto Lebih Dari 1 -->
-            <div class="col-md-12 mt-4">
-              <label class="form-label d-block fw-bold text-success">
-                <i class="fas fa-images me-2"></i>Upload Foto Barang / Kerusakan (Bisa Lebih Dari 1 Foto):
+            <div class="col-md-12 mt-3">
+              <label class="form-label d-block fw-bold text-success" for="fotoFiles">
+                <i class="fas fa-images me-2"></i>Upload Foto Barang / Kerusakan (Multi-Foto)
               </label>
-              <input type="file" id="fotoFiles" multiple accept="image/*" class="form-control">
-              <div class="form-text" style="font-size: 11px;">Pilih foto langsung dari galeri atau kamera handphone/laptop.</div>
+              <div class="kov-dropzone">
+                <input type="file" id="fotoFiles" multiple accept="image/*" class="form-control mb-1">
+                <div class="form-text small mb-0">Pilih satu atau beberapa foto barang/kerusakan dari galeri atau kamera.</div>
+              </div>
               
               <!-- Container Preview Foto -->
               <div id="photoPreviewGrid" class="d-flex flex-wrap gap-2 mt-3"></div>
@@ -516,48 +540,54 @@
         </div>
       </div>
 
-      <!-- SECTION I: TANDA TANGAN & OTORISASI -->
-      <div class="card-modern-form">
+      <!-- SECTION G: TANDA TANGAN & OTORISASI -->
+      <div class="card-modern-form" id="ba-sec-g">
         <div class="card-header">
           <span>G. Persetujuan &amp; Otorisasi Manajemen</span>
         </div>
         <div class="card-body p-4">
-          <div class="row g-4">
+          <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label fw-bold">Tanda Tangan Digital Pembuat Pengajuan: <span class="text-danger">*</span></label>
-              <div class="signature-container">
-                <canvas id="sigCanvas"></canvas>
-              </div>
-              <div class="mt-2 text-end">
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnClearSig">
-                  <i class="fas fa-eraser me-1"></i>Hapus Tanda Tangan
-                </button>
+              <div class="auth-panel-box d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <label class="form-label fw-bold mb-0">Tanda Tangan Pembuat <span class="text-danger">*</span></label>
+                    <button type="button" class="btn-kov-outline btn-kov-sm" id="btnClearSig">
+                      <i class="fas fa-eraser"></i><span>Hapus TTD</span>
+                    </button>
+                  </div>
+                  <div class="signature-container">
+                    <span class="kov-sig-hint">Tanda tangan di sini</span>
+                    <canvas id="sigCanvas"></canvas>
+                  </div>
+                </div>
+                <div class="text-muted small mt-2">Tanda tangan digital pemohon sebagai dasar pengajuan.</div>
               </div>
               <input type="hidden" name="signature_dibuat" id="signature_dibuat">
             </div>
 
-            <div class="col-md-6 border-start ps-4">
-              <h6 class="fw-bold text-success mb-2 small text-uppercase tracking-wider">
-                <i class="fas fa-users-gear me-2"></i>Alur Otorisasi Persetujuan:
-              </h6>
-              <p class="small text-muted mb-2">Tentukan nama pejabat penanggung jawab persetujuan pengadaan:</p>
-              
-              <div class="p-3 bg-light rounded-3 border">
+            <div class="col-md-6">
+              <div class="auth-panel-box">
+                <h6 class="fw-bold text-success mb-1 small text-uppercase">
+                  <i class="fas fa-users-gear me-1"></i>Alur Otorisasi Persetujuan
+                </h6>
+                <p class="small text-muted mb-2">Pejabat penanggung jawab persetujuan pengadaan:</p>
+                
                 <div class="mb-2">
-                  <label class="form-label small fw-bold mb-1">Mengetahui (1):</label>
+                  <label class="form-label small fw-bold mb-1">Mengetahui (1)</label>
                   <input type="text" class="form-control form-control-sm" name="mengetahui_1" value="Andre Antariza" placeholder="Nama Pejabat Mengetahui 1" required>
                 </div>
                 <div class="mb-2">
-                  <label class="form-label small fw-bold mb-1">Mengetahui (2):</label>
+                  <label class="form-label small fw-bold mb-1">Mengetahui (2)</label>
                   <input type="text" class="form-control form-control-sm" name="mengetahui_2" value="Chusnaeni M" placeholder="Nama Pejabat Mengetahui 2" required>
                 </div>
                 <div class="mb-2">
-                  <label class="form-label small fw-bold mb-1">Mengetahui (3):</label>
+                  <label class="form-label small fw-bold mb-1">Mengetahui (3)</label>
                   <input type="text" class="form-control form-control-sm" name="mengetahui_3" value="Setyo Adhi P" placeholder="Nama Pejabat Mengetahui 3" required>
                 </div>
                 <div>
-                  <label class="form-label small fw-bold text-success mb-1">Menyetujui (Owner / Direksi):</label>
-                  <input type="text" class="form-control form-control-sm border-success" name="menyetujui_owner" value="Owner" placeholder="Nama Penyetujui / Owner" required>
+                  <label class="form-label small fw-bold text-success mb-1">Menyetujui (Owner / Direksi)</label>
+                  <input type="text" class="form-control form-control-sm" name="menyetujui_owner" value="Owner" placeholder="Nama Penyetujui / Owner" required>
                 </div>
               </div>
             </div>
@@ -566,27 +596,13 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="text-center mt-4 d-flex justify-content-center align-items-center flex-wrap gap-3">
+      <div class="d-flex justify-content-center align-items-center flex-wrap gap-2 mt-4">
         <button type="submit" class="btn-submit-kov" id="btnSubmit">
-          <i class="fas fa-paper-plane me-2"></i>Kirim Berita Acara Pengajuan
+          <i class="fas fa-paper-plane"></i><span>Kirim Berita Acara Pengajuan</span>
         </button>
-        <button type="button" class="btn btn-outline-danger fw-bold rounded-pill px-4 py-3" id="btnDownloadPDFNav" onclick="handleDirectDownloadPDF()">
-          <i class="fas fa-file-pdf me-2"></i>Cetak / PDF
+        <button type="button" class="btn-kov-outline" style="height: 44px; padding: 0 20px;" id="btnDownloadPDFNav" onclick="handleDirectDownloadPDF()">
+          <i class="fas fa-file-pdf text-danger"></i><span>Cetak / PDF</span>
         </button>
-      </div>
-
-      <!-- Official Company Footer Banner -->
-      <div class="text-center py-4 px-3 mt-4 rounded-4 bg-white border border-slate-200 shadow-sm">
-        <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
-          <img src="/logo_kov_2.jpg" alt="KOV Koffie Logo" style="height: 32px; width: 32px; object-fit: contain; border-radius: 6px;">
-          <span class="fw-bold text-dark fs-6">KOV GROUP / KOV KOFFIE</span>
-        </div>
-        <p class="text-muted small mb-1" style="font-size: 0.82rem;">
-          Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232
-        </p>
-        <div class="small fw-semibold text-success" style="font-size: 0.82rem;">
-          <i class="fab fa-instagram me-1"></i>IG : KOV KOFFIE
-        </div>
       </div>
 
     </form>
@@ -595,23 +611,23 @@
   <!-- Success Modal -->
   <div class="modal fade" id="successModal" tabindex="-1" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content text-center p-4 border-0 shadow-lg rounded-4">
+      <div class="modal-content text-center p-4">
         <div class="modal-body">
-          <div class="text-success mb-3" style="font-size: 3.5rem;">
+          <div class="text-success mb-3" style="font-size: 3rem;">
             <i class="fas fa-circle-check"></i>
           </div>
-          <h4 class="fw-bold text-dark mb-2">Pengajuan Berhasil Terkirim!</h4>
+          <h4 class="fw-bold text-dark mb-2">Pengajuan Berhasil Terkirim</h4>
           <p class="text-muted mb-3" id="successMessage">Berita Acara Pengajuan Barang telah tercatat dalam sistem Operasional.</p>
           <div class="p-3 bg-light rounded-3 mb-4 text-start small border">
-            <div><strong>No. BA:</strong> <span id="resNoBa" class="fw-bold text-primary font-monospace"></span></div>
-            <div class="mt-1"><strong>Status:</strong> <span class="badge bg-warning text-dark rounded-pill">Menunggu Approval</span></div>
+            <div><strong>No. BA:</strong> <span id="resNoBa" class="fw-bold text-success font-monospace"></span></div>
+            <div class="mt-1"><strong>Status:</strong> <span class="status-pill pill-ochre">Menunggu Approval</span></div>
           </div>
           <div class="d-flex justify-content-center gap-2">
-            <button type="button" class="btn btn-danger px-3 py-2 fw-bold rounded-pill" onclick="printCreatedPDF()">
-              <i class="fas fa-file-pdf me-1"></i>Unduh PDF Resmi
+            <button type="button" class="btn-kov-primary" onclick="printCreatedPDF()">
+              <i class="fas fa-file-pdf"></i><span>Unduh PDF Resmi</span>
             </button>
-            <button type="button" class="btn btn-outline-secondary px-3 py-2 fw-semibold rounded-pill" onclick="window.location.reload()">
-              <i class="fas fa-plus me-1"></i>Buat Baru
+            <button type="button" class="btn-kov-outline" onclick="window.location.reload()">
+              <i class="fas fa-plus"></i><span>Buat Baru</span>
             </button>
           </div>
         </div>
@@ -621,10 +637,11 @@
 
   <!-- Scripts -->
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <!-- Bespoke Toast & Micro-Interaction System -->
-  <script src="/assets/js/kov-toast.js"></script>
   <script>
-    document.getElementById('tanggal_pengajuan').valueAsDate = new Date();
+    if (window.KovDateDmy) {
+      KovDateDmy.init(document);
+      KovDateDmy.setDmyValue('tanggal_pengajuan', KovDateDmy.todayDmy());
+    }
 
     const urlParams = new URLSearchParams(window.location.search);
     const token = urlParams.get('ref') || urlParams.get('token') || '';
@@ -695,8 +712,8 @@
       newRow.innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="fw-bold text-dark item-number font-monospace small">Item #${count}</span>
-          <button type="button" class="btn btn-sm btn-outline-danger btn-remove-item rounded-pill">
-            <i class="fas fa-trash me-1"></i>Hapus
+          <button type="button" class="btn-kov-outline btn-kov-sm btn-remove-item text-danger">
+            <i class="fas fa-trash-can"></i><span>Hapus</span>
           </button>
         </div>
         <div class="row g-3">
@@ -768,10 +785,10 @@
         item.style.width = '110px';
         item.style.height = '110px';
         item.innerHTML = `
-          <img src="${url}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 4px;">
+          <img src="${url}" alt="Lampiran foto #${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 4px;">
           <button type="button" class="btn btn-danger btn-sm position-absolute top-0 end-0 p-0 rounded-circle" 
                   style="width: 22px; height: 22px; line-height: 20px; font-size: 11px; transform: translate(30%, -30%);" 
-                  onclick="removePhoto(${idx})">
+                  onclick="removePhoto(${idx})" aria-label="Hapus foto #${idx + 1}">
             &times;
           </button>
         `;
@@ -828,10 +845,26 @@
 
     document.getElementById('pengajuanForm').addEventListener('submit', async function(e) {
       e.preventDefault();
-      
+
+      const tglPengajuanEl = document.getElementById('tanggal_pengajuan');
+      const tglButuhEl = document.getElementById('barang_dibutuhkan_paling_lambat');
+      const tglRusakEl = document.getElementById('tgl_kerusakan');
+      if (window.KovDateDmy) {
+        if (!KovDateDmy.validateInput(tglPengajuanEl)) {
+          tglPengajuanEl.reportValidity();
+          return;
+        }
+        if (tglButuhEl && tglButuhEl.value.trim() && !KovDateDmy.validateInput(tglButuhEl)) {
+          tglButuhEl.reportValidity();
+          return;
+        }
+        if (tglRusakEl && tglRusakEl.value.trim() && !KovDateDmy.validateInput(tglRusakEl)) {
+          tglRusakEl.reportValidity();
+          return;
+        }
+      }
+
       const btnSubmit = document.getElementById('btnSubmit');
-      btnSubmit.disabled = true;
-      btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Mengirimkan...';
 
       const blankCanvas = document.createElement('canvas');
       blankCanvas.width = canvas.width;
@@ -877,6 +910,11 @@
 
       const formData = new FormData(this);
       const data = Object.fromEntries(formData.entries());
+      if (window.KovDateDmy) {
+        data.tanggal_pengajuan = KovDateDmy.getIsoValue('tanggal_pengajuan');
+        data.barang_dibutuhkan_paling_lambat = tglButuhEl && tglButuhEl.value.trim() ? KovDateDmy.getIsoValue('barang_dibutuhkan_paling_lambat') : '';
+        data.tgl_kerusakan = tglRusakEl && tglRusakEl.value.trim() ? KovDateDmy.getIsoValue('tgl_kerusakan') : '';
+      }
 
       KovToast.setLoading(btnSubmit, 'Mengirimkan Berita Acara...');
 
@@ -890,6 +928,7 @@
         const res = await response.json();
         if (res.success) {
           createdBaId = res.id;
+          window.createdBaToken = res.share_token || '';
           document.getElementById('resNoBa').innerText = res.no_ba || 'BA/OPS/NEW';
           KovToast.success('Berita Acara ' + (res.no_ba || '') + ' berhasil disimpan!', 'Pengajuan Berhasil');
           const modal = new bootstrap.Modal(document.getElementById('successModal'));
@@ -906,7 +945,8 @@
 
     window.printCreatedPDF = function() {
       if (createdBaId) {
-        window.open('/api/operasional/export/pdf/' + createdBaId, '_blank');
+        const tokenQ = window.createdBaToken ? ('?token=' + encodeURIComponent(window.createdBaToken)) : '';
+        window.open('/api/operasional/export/pdf/' + createdBaId + tokenQ, '_blank');
       } else {
         window.print();
       }
@@ -914,7 +954,8 @@
 
     window.handleDirectDownloadPDF = function() {
       if (createdBaId) {
-        window.open('/api/operasional/export/pdf/' + createdBaId, '_blank');
+        const tokenQ = window.createdBaToken ? ('?token=' + encodeURIComponent(window.createdBaToken)) : '';
+        window.open('/api/operasional/export/pdf/' + createdBaId + tokenQ, '_blank');
       } else {
         KovToast.warning('Silakan kirimkan pengajuan terlebih dahulu untuk mendapatkan dokumen PDF resmi bernomor BA.', 'Belum Dikirim');
         window.print();

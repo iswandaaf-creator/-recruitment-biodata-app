@@ -11,7 +11,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261029_kov_v11" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <script src="/assets/js/kov-date-dmy.js"></script>
   <style>
     @media print {
       body { background-color: #fff; font-size: 11px; }
@@ -192,52 +194,58 @@
 
         <!-- Lembar Otorisasi 3 Pihak -->
         <div class="row g-3 text-center">
+          <!-- Kiri: Dibuat Oleh (Pembuat yang Berangkat) -->
           <div class="col-md-4">
             <div class="p-3 border rounded-3 bg-light h-100">
               <span class="status-pill-modern pill-slate mb-2" style="font-size: 0.72rem;">Dibuat Oleh</span>
-              <div class="fw-bold text-dark"><%= item.user_pembuat_nama || 'User' %></div>
-              <div class="small text-muted mb-2"><%= item.user_pembuat_jabatan || 'KA Outlet' %></div>
+              <div class="fw-bold text-dark"><%= item.user_pembuat_nama || '-' %></div>
+              <div class="small text-muted mb-2"><%= item.user_pembuat_jabatan || 'Pembuat / Penerima Tugas' %></div>
               <% if (item.signature_pembuat) { %>
                 <img src="<%= item.signature_pembuat %>" style="max-height: 50px; max-width: 140px; object-fit: contain;" alt="TTD">
               <% } else { %>
-                <div class="text-muted small py-3"><em>(Tanda tangan tercatat)</em></div>
+                <div class="text-muted small py-3"><em>(Tanda tangan manual)</em></div>
               <% } %>
             </div>
           </div>
-          <div class="col-md-4">
-            <div class="p-3 border rounded-3 bg-light h-100">
-              <span class="status-pill-modern pill-info mb-2" style="font-size: 0.72rem;">Diperiksa Oleh</span>
-              <div class="fw-bold text-dark"><%= item.gm_nama || 'Aldo Widarta - GM' %></div>
-              <div class="small text-muted mb-2">General Manager</div>
-              <div class="mt-2">
-                <% if (item.status_gm === 'Disetujui') { %>
-                  <span class="status-pill-modern pill-success" style="font-size: 0.78rem;"><i class="fas fa-circle-check me-1"></i> Disetujui</span>
-                  <div class="small text-muted mt-1"><%= item.tgl_gm || '' %></div>
-                <% } else if (item.status_gm === 'Ditolak') { %>
-                  <span class="status-pill-modern pill-danger" style="font-size: 0.78rem;"><i class="fas fa-circle-xmark me-1"></i> Ditolak</span>
-                <% } else { %>
-                  <span class="status-pill-modern pill-warning" style="font-size: 0.78rem;"><i class="fas fa-clock me-1"></i> Menunggu</span>
-                <% } %>
-              </div>
-            </div>
-          </div>
+
+          <!-- Tengah: Diperiksa Oleh (KA Divisi) -->
           <div class="col-md-4">
             <div class="p-3 border rounded-3 bg-light h-100 border-success">
-              <span class="status-pill-modern pill-success mb-2" style="font-size: 0.72rem;">Disetujui Oleh (KA Divisi)</span>
-              <div class="fw-bold text-success fs-6"><%= item.ka_divisi_nama || 'KA Divisi' %></div>
-              <div class="small text-muted mb-2"><%= item.ka_divisi_jabatan || ('Penyetuju / KA Divisi ' + (item.divisi_terkait || '')) %></div>
+              <span class="status-pill-modern pill-success mb-2" style="font-size: 0.72rem;">Diperiksa Oleh (KA Divisi)</span>
+              <div class="fw-bold text-success fs-6"><%= item.ka_divisi_nama || ('KA Divisi ' + (item.divisi_terkait || '')) %></div>
+              <div class="small text-muted mb-2"><%= item.ka_divisi_jabatan || ('Pemeriksa / KA Divisi ' + (item.divisi_terkait || '')) %></div>
               <div class="mt-2">
                 <% if (item.status_ka_divisi === 'Disetujui') { %>
                   <span class="status-pill-modern pill-success" style="font-size: 0.78rem;"><i class="fas fa-circle-check me-1"></i> Disetujui</span>
-                  <div class="small text-muted mt-1"><%= item.tgl_ka_divisi || '' %></div>
+                  <div class="small text-muted mt-1"><%= formatDate(item.tgl_ka_divisi) %></div>
                 <% } else if (item.status_ka_divisi === 'Ditolak') { %>
                   <span class="status-pill-modern pill-danger" style="font-size: 0.78rem;"><i class="fas fa-circle-xmark me-1"></i> Ditolak</span>
                 <% } else { %>
-                  <span class="status-pill-modern pill-warning" style="font-size: 0.78rem;"><i class="fas fa-clock me-1"></i> Menunggu</span>
+                  <span class="status-pill-modern pill-warning" style="font-size: 0.78rem;"><i class="fas fa-clock me-1"></i> Menunggu / Manual</span>
                 <% } %>
               </div>
             </div>
           </div>
+
+          <!-- Kanan: Disetujui Oleh (Aldo Widarta - GENERAL MANAGER) -->
+          <div class="col-md-4">
+            <div class="p-3 border rounded-3 bg-light h-100 border-primary">
+              <span class="status-pill-modern pill-info mb-2" style="font-size: 0.72rem;">Disetujui Oleh</span>
+              <div class="fw-bold text-dark"><%= item.gm_nama || 'Aldo Widarta' %></div>
+              <div class="small fw-semibold text-primary text-uppercase mb-2"><%= item.gm_jabatan || 'GENERAL MANAGER' %></div>
+              <div class="mt-2">
+                <% if (item.status_gm === 'Disetujui') { %>
+                  <span class="status-pill-modern pill-success" style="font-size: 0.78rem;"><i class="fas fa-circle-check me-1"></i> Disetujui</span>
+                  <div class="small text-muted mt-1"><%= formatDate(item.tgl_gm) %></div>
+                <% } else if (item.status_gm === 'Ditolak') { %>
+                  <span class="status-pill-modern pill-danger" style="font-size: 0.78rem;"><i class="fas fa-circle-xmark me-1"></i> Ditolak</span>
+                <% } else { %>
+                  <span class="status-pill-modern pill-warning" style="font-size: 0.78rem;"><i class="fas fa-clock me-1"></i> Menunggu / Manual</span>
+                <% } %>
+              </div>
+            </div>
+          </div>
+
           <div class="col-12 text-start">
             <div class="small text-muted"><strong>Tembusan :</strong> 1. Owner &bull; 2. FAT &bull; 3. HRD</div>
           </div>
@@ -416,37 +424,37 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           
           <div class="row g-4 mb-4">
-            <!-- Approval Pemeriksa (GM) -->
+            <!-- Approval Pemeriksa (KA Divisi) -->
             <div class="col-md-6 border-end pe-md-4">
-              <h6 class="fw-bold text-dark mb-3"><i class="fas fa-user-check text-primary me-2"></i>1. Otorisasi Pemeriksa (Aldo Widarta - GM)</h6>
+              <h6 class="fw-bold text-dark mb-3"><i class="fas fa-user-check text-success me-2"></i>1. Otorisasi Pemeriksa (<%= item.ka_divisi_nama || ('KA Divisi ' + (item.divisi_terkait || '')) %>)</h6>
               <div class="mb-3">
-                <label class="kov-label small">Status Pemeriksa (GM):</label>
-                <select class="form-select" name="status_gm">
-                  <option value="Pending" <%= item.status_gm === 'Pending' ? 'selected' : '' %>>Pending</option>
-                  <option value="Disetujui" <%= item.status_gm === 'Disetujui' ? 'selected' : '' %>>Selesai Diperiksa / Disetujui</option>
-                  <option value="Ditolak" <%= item.status_gm === 'Ditolak' ? 'selected' : '' %>>Ditolak</option>
-                </select>
-              </div>
-              <div class="mb-3">
-                <label class="kov-label small">Catatan Pemeriksa (GM):</label>
-                <textarea class="form-control" name="catatan_gm" rows="2" placeholder="Catatan masukan General Manager..."><%= item.catatan_gm || '' %></textarea>
-              </div>
-            </div>
-
-            <!-- Approval Penyetuju (KA Divisi) -->
-            <div class="col-md-6 ps-md-4">
-              <h6 class="fw-bold text-dark mb-3"><i class="fas fa-stamp text-success me-2"></i>2. Otorisasi Menyetujui (<%= item.ka_divisi_nama || 'KA Divisi' %>)</h6>
-              <div class="mb-3">
-                <label class="kov-label small">Status Penyetuju (<%= item.ka_divisi_nama %>):</label>
+                <label class="kov-label small">Status Pemeriksa (KA Divisi):</label>
                 <select class="form-select" name="status_ka_divisi">
                   <option value="Pending" <%= item.status_ka_divisi === 'Pending' ? 'selected' : '' %>>Pending</option>
-                  <option value="Disetujui" <%= item.status_ka_divisi === 'Disetujui' ? 'selected' : '' %>>Disetujui (Approved)</option>
+                  <option value="Disetujui" <%= item.status_ka_divisi === 'Disetujui' ? 'selected' : '' %>>Selesai Diperiksa / Disetujui</option>
                   <option value="Ditolak" <%= item.status_ka_divisi === 'Ditolak' ? 'selected' : '' %>>Ditolak</option>
                 </select>
               </div>
               <div class="mb-3">
-                <label class="kov-label small">Catatan Penyetuju:</label>
-                <textarea class="form-control" name="catatan_ka_divisi" rows="2" placeholder="Catatan persetujuan KA Divisi..."><%= item.catatan_ka_divisi || '' %></textarea>
+                <label class="kov-label small">Catatan Pemeriksa:</label>
+                <textarea class="form-control" name="catatan_ka_divisi" rows="2" placeholder="Catatan pemeriksaan KA Divisi..."><%= item.catatan_ka_divisi || '' %></textarea>
+              </div>
+            </div>
+
+            <!-- Approval Penyetuju (Aldo Widarta - GENERAL MANAGER) -->
+            <div class="col-md-6 ps-md-4">
+              <h6 class="fw-bold text-dark mb-3"><i class="fas fa-stamp text-primary me-2"></i>2. Otorisasi Penyetuju (<%= item.gm_nama || 'Aldo Widarta' %> — <%= item.gm_jabatan || 'GENERAL MANAGER' %>)</h6>
+              <div class="mb-3">
+                <label class="kov-label small">Status Penyetuju (GM):</label>
+                <select class="form-select" name="status_gm">
+                  <option value="Pending" <%= item.status_gm === 'Pending' ? 'selected' : '' %>>Pending</option>
+                  <option value="Disetujui" <%= item.status_gm === 'Disetujui' ? 'selected' : '' %>>Disetujui (Approved)</option>
+                  <option value="Ditolak" <%= item.status_gm === 'Ditolak' ? 'selected' : '' %>>Ditolak</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="kov-label small">Catatan General Manager:</label>
+                <textarea class="form-control" name="catatan_gm" rows="2" placeholder="Catatan persetujuan General Manager..."><%= item.catatan_gm || '' %></textarea>
               </div>
               <div class="mb-3">
                 <label class="kov-label small">Status Keseluruhan Surat Tugas:</label>
@@ -466,16 +474,26 @@
           <h6 class="fw-bold text-dark mb-3"><i class="fas fa-coins text-primary me-2"></i>Update / Input Rincian LPJ Biaya</h6>
           <div class="row g-3">
             <div class="col-md-3">
-              <label class="kov-label small">Tgl Berangkat Realisasi:</label>
-              <input type="date" class="form-control" name="realisasi_tgl_berangkat" value="<%= item.realisasi_tgl_berangkat || item.tanggal_berangkat || '' %>">
+              <label class="kov-label small">Tgl Berangkat Realisasi (dd/mm/yyyy):</label>
+              <div class="input-group kov-dmy-group">
+                <% const dispTglBerangkat = formatDate(item.realisasi_tgl_berangkat || item.tanggal_berangkat); %>
+                <input type="text" class="form-control kov-dmy-input" name="realisasi_tgl_berangkat" value="<%= dispTglBerangkat === '-' ? '' : dispTglBerangkat %>" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
+              </div>
             </div>
             <div class="col-md-3">
               <label class="kov-label small">Jam Berangkat:</label>
               <input type="time" class="form-control" name="realisasi_jam_berangkat" value="<%= item.realisasi_jam_berangkat || '08:00' %>">
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Tgl Kembali Realisasi:</label>
-              <input type="date" class="form-control" name="realisasi_tgl_kembali" value="<%= item.realisasi_tgl_kembali || item.tanggal_kembali || '' %>">
+              <label class="kov-label small">Tgl Kembali Realisasi (dd/mm/yyyy):</label>
+              <div class="input-group kov-dmy-group">
+                <% const dispTglKembali = formatDate(item.realisasi_tgl_kembali || item.tanggal_kembali); %>
+                <input type="text" class="form-control kov-dmy-input" name="realisasi_tgl_kembali" value="<%= dispTglKembali === '-' ? '' : dispTglKembali %>" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
+              </div>
             </div>
             <div class="col-md-3">
               <label class="kov-label small">Jam Kembali:</label>
@@ -535,6 +553,11 @@
   </div>
 
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.KovDateDmy) KovDateDmy.init(document);
+    });
+  </script>
   <!-- Inactivity Auto-Logout (2 Jam) -->
   <script src="/idle-timer.js"></script>
 </body>

@@ -1,0 +1,624 @@
+/* ==========================================================================
+   KOV ANTI-SLOP SEAL v21 — FINAL OVERRIDE LAYER
+   Eliminates all §14 "Tells of Generated Dashboards" from app-screens.md:
+   1. No colored filled nav active pills → neutral grey pill
+   2. No brand-colored primary buttons → near-black #1e1e1e
+   3. No colored icons in sidebar nav → grey #6b7280
+   4. No filled tab pills on sub-nav → ghost/text style active tab
+   5. No uppercase table headers → sentence case
+   6. No landing-page-sized H1 → 20px 600 max
+   7. No colored filled role badges in topbar → remove green, plain text
+   8. No outlet filter filled green pills → neutral ghost style
+   ========================================================================== */
+
+/* ── 1. SIDEBAR: Light Ground with Neutral Grey Active Pill ─────────────── */
+
+html:not([data-theme="dark"]) .dd-sidebar.kov-sidebar,
+html:not([data-theme="dark"]) .kov-sidebar,
+html:not([data-theme="dark"]) .atelier-sidebar {
+  background: #f7f7f5 !important;
+  border-right: 1px solid #e8e6e0 !important;
+  box-shadow: none !important;
+}
+
+/* Nav items: soft ink, NO brand color */
+html:not([data-theme="dark"]) .nav-btn,
+html:not([data-theme="dark"]) .dd-sidebar .dd-nav-item,
+html:not([data-theme="dark"]) .kov-sidebar .kov-nav-item,
+html:not([data-theme="dark"]) .atelier-sidebar .atelier-nav-item {
+  color: #52635a !important;
+  font-weight: 500 !important;
+  font-size: 12.5px !important;
+  border-radius: 8px !important;
+}
+
+/* Icons: grey, NOT brand colored */
+html:not([data-theme="dark"]) .nav-btn i,
+html:not([data-theme="dark"]) .dd-sidebar .dd-nav-item i,
+html:not([data-theme="dark"]) .kov-sidebar .kov-nav-item i,
+html:not([data-theme="dark"]) .atelier-sidebar .atelier-nav-item i,
+html:not([data-theme="dark"]) .atelier-sidebar .atelier-nav-item svg {
+  color: #9ca3af !important;
+  opacity: 1 !important;
+}
+
+/* Hover: very light grey fill, slightly darker text */
+html:not([data-theme="dark"]) .nav-btn:hover,
+html:not([data-theme="dark"]) .dd-sidebar .dd-nav-item:hover,
+html:not([data-theme="dark"]) .kov-sidebar .kov-nav-item:hover,
+html:not([data-theme="dark"]) .atelier-sidebar .atelier-nav-item:hover {
+  background: #ededeb !important;
+  color: #2c3a32 !important;
+}
+
+/* Active: NEUTRAL GREY pill — NOT green, NOT brand colored */
+html:not([data-theme="dark"]) .nav-btn.active,
+html:not([data-theme="dark"]) .dd-sidebar .dd-nav-item.active,
+html:not([data-theme="dark"]) .kov-sidebar .kov-nav-item.active,
+html:not([data-theme="dark"]) .atelier-sidebar .atelier-nav-item.active {
+  background: #e8e6e0 !important;
+  color: #1c2a22 !important;
+  border: 1px solid #d8d5cd !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+}
+
+/* Active icons: slightly darker grey, still NOT brand colored */
+html:not([data-theme="dark"]) .nav-btn.active i,
+html:not([data-theme="dark"]) .dd-sidebar .dd-nav-item.active i,
+html:not([data-theme="dark"]) .kov-sidebar .kov-nav-item.active i,
+html:not([data-theme="dark"]) .nav-btn.active span,
+html:not([data-theme="dark"]) .dd-sidebar .dd-nav-item.active span,
+html:not([data-theme="dark"]) .kov-sidebar .kov-nav-item.active span {
+  color: #1c2a22 !important;
+}
+
+/* Nav group headings: quiet uppercase micro-label */
+html:not([data-theme="dark"]) .nav-group-heading,
+html:not([data-theme="dark"]) .dd-nav-group-title,
+html:not([data-theme="dark"]) .kov-nav-group-title,
+html:not([data-theme="dark"]) .atelier-nav-group-title {
+  color: #b0aea6 !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+}
+
+/* Sidebar brand: quiet */
+html:not([data-theme="dark"]) .atelier-brand-title,
+html:not([data-theme="dark"]) .dd-brand-text span:first-child {
+  color: #2c3a32 !important;
+  font-weight: 700 !important;
+}
+
+html:not([data-theme="dark"]) .atelier-brand-sub {
+  color: #9ca3af !important;
+}
+
+html:not([data-theme="dark"]) .atelier-brand-header,
+html:not([data-theme="dark"]) .kov-sidebar-brand,
+html:not([data-theme="dark"]) .dd-sidebar-brand {
+  background: #f7f7f5 !important;
+  border-bottom: 1px solid #e8e6e0 !important;
+}
+
+/* Sidebar footer */
+html:not([data-theme="dark"]) .atelier-sidebar-footer,
+html:not([data-theme="dark"]) .kov-sidebar-footer,
+html:not([data-theme="dark"]) .dd-sidebar-footer {
+  background: #f7f7f5 !important;
+  border-top: 1px solid #e8e6e0 !important;
+}
+
+html:not([data-theme="dark"]) .atelier-rbac-card {
+  background: #ffffff !important;
+  border: 1px solid #e8e6e0 !important;
+}
+
+html:not([data-theme="dark"]) .atelier-rbac-select {
+  background: #f0efeb !important;
+  color: #2c3a32 !important;
+  border: 1px solid #d8d5cd !important;
+}
+
+html:not([data-theme="dark"]) .atelier-theme-btn {
+  background: #ffffff !important;
+  border: 1px solid #e8e6e0 !important;
+  color: #52635a !important;
+}
+
+html:not([data-theme="dark"]) .atelier-theme-btn:hover {
+  background: #ededeb !important;
+  border-color: #d8d5cd !important;
+}
+
+/* ── 2. TOPBAR ROLE BADGE: Remove colored fill → plain text chip ──────── */
+
+/* The .status-pill.pill-emerald used for "Super Admin HR", "Reviewer Divisi" etc */
+#activeRoleBadge,
+.atelier-topbar .status-pill,
+.atelier-topbar .pill-emerald,
+.dd-topbar .status-pill,
+.kov-topbar .status-pill {
+  background: transparent !important;
+  border: 1px solid #d8d5cd !important;
+  color: #52635a !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  box-shadow: none !important;
+}
+
+/* ── 3. PRIMARY BUTTONS: Near-Black, NOT brand green ───────────────────── */
+
+.btn-kov-primary,
+.btn-primary-kov,
+.btn-kov-mint-pill,
+.btn-drive-upload,
+.btn-dd-hero {
+  background: #1e1e1e !important;
+  color: #f5f5f4 !important;
+  border: 1px solid #1e1e1e !important;
+  box-shadow: none !important;
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+}
+
+.btn-kov-primary:hover,
+.btn-primary-kov:hover,
+.btn-kov-mint-pill:hover,
+.btn-drive-upload:hover,
+.btn-dd-hero:hover {
+  background: #2d2d2d !important;
+  color: #ffffff !important;
+  border-color: #2d2d2d !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.btn-kov-primary:active,
+.btn-drive-upload:active {
+  background: #111111 !important;
+  transform: none !important;
+}
+
+/* Outline buttons: ghost style with quiet border */
+.btn-kov-outline,
+.btn-kov-secondary,
+.btn-topbar-action {
+  background: transparent !important;
+  color: #52635a !important;
+  border: 1px solid #d8d5cd !important;
+  box-shadow: none !important;
+  border-radius: 8px !important;
+}
+
+.btn-kov-outline:hover,
+.btn-kov-secondary:hover,
+.btn-topbar-action:hover {
+  background: #ededeb !important;
+  border-color: #c8c5bd !important;
+  color: #2c3a32 !important;
+  transform: none !important;
+}
+
+/* Icons inside outline buttons: NO colored text-success/text-primary */
+.btn-kov-outline .text-success,
+.btn-kov-outline .text-primary,
+.btn-kov-outline .fas,
+.btn-topbar-action .fas,
+.btn-kov-outline i {
+  color: #9ca3af !important;
+}
+
+/* ── 4. SUB-NAV TABS: Ghost style active, not filled green ─────────────── */
+
+.nav-link-modern {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 13px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: #6b7280 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  text-decoration: none !important;
+  transition: all 0.14s ease !important;
+  white-space: nowrap !important;
+}
+
+.nav-link-modern i,
+.nav-link-modern .fas {
+  color: #9ca3af !important;
+  font-size: 12px !important;
+}
+
+.nav-link-modern:hover {
+  background: #ededeb !important;
+  color: #2c3a32 !important;
+  border-color: #d8d5cd !important;
+}
+
+.nav-link-modern.active {
+  background: #e8e6e0 !important;
+  color: #1c2a22 !important;
+  border: 1px solid #d8d5cd !important;
+  font-weight: 600 !important;
+  /* NO green fill, NO colored icon */
+}
+
+.nav-link-modern.active i,
+.nav-link-modern.active .fas {
+  color: #52635a !important;
+}
+
+/* ── 5. TABLE HEADERS: Sentence case, quiet grey, NOT uppercase ────────── */
+
+.kov-table thead th,
+.kov-table th,
+table.table thead th {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: #87948c !important;
+  background: #faf9f6 !important;
+  border-bottom: 1px solid #e8e6e0 !important;
+  padding: 11px 16px !important;
+}
+
+/* ── 6. PAGE HEADINGS: Moderate scale, NOT landing-page sized ──────────── */
+
+.kov-topbar-title,
+.dd-hero-title,
+.atelier-scroll h1,
+.kov-main-content h1 {
+  font-size: 20px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+  color: #2c3a32 !important;
+  line-height: 1.3 !important;
+}
+
+/* ── 7. KPI STRIP: Clean white container, tabular nums, label-over-value ── */
+
+.kov-kpi-row,
+.kov-kpi-strip {
+  background: #ffffff !important;
+  border: 1px solid #e8e6e0 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  display: grid !important;
+  gap: 0 !important;
+}
+
+.kov-kpi-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+.kov-kpi-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+.coinbase-kpi-card,
+.kov-kpi-cell {
+  background: #ffffff !important;
+  border: none !important;
+  border-right: 1px solid #e8e6e0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 15px 20px !important;
+}
+
+.coinbase-kpi-card:last-child,
+.kov-kpi-cell:last-child,
+.coinbase-kpi-card:nth-child(4),
+.kov-kpi-cell:nth-child(4) {
+  border-right: none !important;
+}
+
+.coinbase-kpi-card:hover,
+.kov-kpi-cell:hover {
+  background: #faf9f6 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* KPI label: 12px grey, sentence case */
+.bento-metric-title,
+.kov-kpi-cell-label {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: #87948c !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  margin-bottom: 6px !important;
+}
+
+/* KPI value: near-ink, NOT brand colored */
+.bento-metric-value,
+.kov-kpi-cell-val {
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  color: #2c3a32 !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.1 !important;
+}
+
+/* KPI value with inline text color overrides from EJS (style="color:#166534") — override */
+.kov-kpi-cell-val[style*="color"] {
+  color: #2c3a32 !important;
+}
+
+/* KPI subtext */
+.bento-metric-sub,
+.kov-kpi-cell-sub {
+  font-size: 11px !important;
+  color: #b0aea6 !important;
+  margin-top: 4px !important;
+}
+
+/* ── 8. STATUS PILLS (data elements only): Tonal, NOT saturated ─────────── */
+
+/* Pills in table rows remain tonal — this is CORRECT data accent usage */
+/* Only remove green fill from CHROME elements (topbar, nav active) */
+
+/* Count badge beside H1: make it quiet */
+.font-mono-num.status-pill.pill-emerald,
+#candidateCount ~ .status-pill,
+h1 ~ .status-pill,
+h1 + .status-pill {
+  background: transparent !important;
+  color: #87948c !important;
+  border: 1px solid #d8d5cd !important;
+  font-weight: 500 !important;
+}
+
+/* ── 9. TOPBAR: Clean paper background, 1px bottom hairline ───────────── */
+
+.atelier-topbar,
+.dd-topbar.kov-topbar,
+.kov-topbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e8e6e0 !important;
+  box-shadow: none !important;
+}
+
+/* Icons inside topbar search/controls: quiet grey */
+.atelier-topbar .text-success,
+.atelier-topbar .text-primary,
+.dd-topbar .text-success,
+.dd-topbar .text-primary {
+  color: #9ca3af !important;
+}
+
+/* ── 10. MAIN CANVAS & SHELL: Clean linen ground ─────────────────────────── */
+
+html:not([data-theme="dark"]) body,
+html:not([data-theme="dark"]) .kov-app-shell,
+html:not([data-theme="dark"]) .dd-layout-root,
+html:not([data-theme="dark"]) .atelier-shell {
+  background: #f7f7f5 !important;
+}
+
+html:not([data-theme="dark"]) .atelier-main,
+html:not([data-theme="dark"]) .dd-main-canvas.kov-main-content {
+  background: #f7f7f5 !important;
+}
+
+/* Page body/scroll area background */
+html:not([data-theme="dark"]) .atelier-scroll,
+html:not([data-theme="dark"]) .kov-main-content > .atelier-scroll {
+  background: #f7f7f5 !important;
+}
+
+/* ── 11. CARDS: Flat surfaces, NO shadows, 1px border ──────────────────── */
+
+html:not([data-theme="dark"]) .kov-card,
+html:not([data-theme="dark"]) .kov-paper-card,
+html:not([data-theme="dark"]) .kov-table-card,
+html:not([data-theme="dark"]) .card-modern,
+html:not([data-theme="dark"]) .kov-pad-card {
+  background: #ffffff !important;
+  border: 1px solid #e8e6e0 !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="dark"]) .kov-card-header,
+html:not([data-theme="dark"]) .atelier-table-toolbar {
+  background: #faf9f6 !important;
+  border-bottom: 1px solid #e8e6e0 !important;
+}
+
+/* ── 12. TONAL PILL CARDS (summary strip): Light tonal, NO saturated ──── */
+
+.tonal-pill-card {
+  box-shadow: none !important;
+}
+
+.tonal-pill-card:hover {
+  transform: none !important;
+}
+
+/* ── 13. IT ADMIN OUTLET FILTER PILLS: Neutral, not green ──────────────── */
+
+.outlet-filter-btn,
+.filter-btn {
+  background: transparent !important;
+  border: 1px solid #d8d5cd !important;
+  color: #52635a !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+.outlet-filter-btn.active,
+.filter-btn.active,
+.outlet-filter-btn:focus,
+.filter-btn:focus {
+  background: #e8e6e0 !important;
+  border-color: #c8c5bd !important;
+  color: #1c2a22 !important;
+  font-weight: 600 !important;
+}
+
+.outlet-filter-btn:hover,
+.filter-btn:hover {
+  background: #ededeb !important;
+  border-color: #d8d5cd !important;
+  color: #2c3a32 !important;
+}
+
+/* ── 14. BENTO GRID TILES: Flat surface, quiet hover ───────────────────── */
+
+html:not([data-theme="dark"]) .bento-card,
+html:not([data-theme="dark"]) .bento-tile {
+  background: #ffffff !important;
+  border: 1px solid #e8e6e0 !important;
+  box-shadow: none !important;
+  border-radius: 10px !important;
+}
+
+.bento-interactive:hover,
+.bento-card.clickable:hover {
+  transform: none !important;
+  box-shadow: none !important;
+  border-color: #c8c5bd !important;
+}
+
+/* ── 15. TONAL SUMMARY STRIP: Quiet tonal, no colored icons ───────────── */
+
+.pigment-celadon { 
+  background: #eef3f0 !important; 
+  border-color: #d0ddd6 !important; 
+  color: #3a5443 !important; 
+}
+.pigment-ochre { 
+  background: #f7f2e8 !important; 
+  border-color: #e0d4b2 !important; 
+  color: #6e5219 !important; 
+}
+.pigment-terracotta { 
+  background: #f7eee8 !important; 
+  border-color: #e0c8b4 !important; 
+  color: #784124 !important; 
+}
+.pigment-mauve { 
+  background: #f4eaee !important; 
+  border-color: #dfc5cc !important; 
+  color: #6e3645 !important; 
+}
+.pigment-dusk { 
+  background: #eceef7 !important; 
+  border-color: #cdd2e8 !important; 
+  color: #3c4a73 !important; 
+}
+
+/* ── 16. CALENDAR WIDGET: Quiet interactions ────────────────────────────── */
+
+.cal-day-btn.active,
+.dd-cal-day.active {
+  background: #1e1e1e !important;
+  color: #ffffff !important;
+}
+
+.cal-day-btn:hover,
+.dd-cal-day:hover {
+  background: #ededeb !important;
+  color: #2c3a32 !important;
+  border-color: #d8d5cd !important;
+}
+
+/* ── 17. FORM INPUTS: Clean whites ──────────────────────────────────────── */
+
+.kov-pastel-input,
+.form-control,
+.form-select {
+  background: #ffffff !important;
+  border-color: #d8d5cd !important;
+  color: #2c3a32 !important;
+}
+
+.form-control:focus,
+.form-select:focus,
+.kov-pastel-input:focus {
+  border-color: #a8b0aa !important;
+  box-shadow: 0 0 0 2px rgba(44, 58, 50, 0.08) !important;
+}
+
+/* ── 18. ATELIER COLLAPSE BUTTON: Quiet ─────────────────────────────────── */
+
+.atelier-collapse-btn {
+  background: transparent !important;
+  border: none !important;
+  color: #9ca3af !important;
+}
+
+.atelier-collapse-btn:hover {
+  background: #ededeb !important;
+  color: #2c3a32 !important;
+}
+
+.kov-sidebar-collapse-btn {
+  background: transparent !important;
+  border: 1px solid #d8d5cd !important;
+  color: #9ca3af !important;
+}
+
+.kov-sidebar-collapse-btn:hover {
+  background: #ededeb !important;
+  color: #2c3a32 !important;
+}
+
+/* ── 19. LASER PROGRESS BAR: Quiet grey, not green ─────────────────────── */
+
+.kov-laser-bar {
+  background: #9ca3af !important;
+}
+
+/* ── 20. DARK MODE: Keep dark sidebar intact ────────────────────────────── */
+
+[data-theme="dark"] .dd-sidebar.kov-sidebar,
+[data-theme="dark"] .kov-sidebar,
+[data-theme="dark"] .atelier-sidebar {
+  background: #0c1a14 !important;
+  border-right: 1px solid #1d3025 !important;
+}
+
+[data-theme="dark"] .nav-btn,
+[data-theme="dark"] .dd-sidebar .dd-nav-item,
+[data-theme="dark"] .kov-sidebar .kov-nav-item {
+  color: #9cb8a8 !important;
+}
+
+[data-theme="dark"] .nav-btn.active,
+[data-theme="dark"] .dd-sidebar .dd-nav-item.active,
+[data-theme="dark"] .kov-sidebar .kov-nav-item.active {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #e6f4ec !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ── 21. SPECIFICITY HAMMER: Override any remaining green on chrome ──────── */
+
+/* Green text-success on icons inside topbar/nav – make grey */
+.atelier-topbar i.text-success,
+.dd-topbar i.text-success,
+.atelier-topbar .fa.text-success,
+.atelier-topbar .fas.text-success,
+.atelier-topbar .far.text-success,
+.atelier-topbar .fab.text-success {
+  color: #9ca3af !important;
+}
+
+/* Green on sub-nav icon */
+.nav-link-modern i.text-primary,
+.nav-link-modern i.text-success {
+  color: #9ca3af !important;
+}

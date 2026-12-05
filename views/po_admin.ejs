@@ -11,121 +11,89 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261029_kov_v11" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
 </head>
 <body>
-
-  <div class="dd-layout-root kov-app-shell">
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
     <%- include('partials/sidebar', { active: 'po', user: typeof user !== 'undefined' ? user : null }) %>
 
-    <main class="dd-main-canvas kov-main-content dd-theme">
-      <!-- Top Search & View Action Bar (Dribbble Signature - Symmetrical 46px Row) -->
-      <div class="dd-topbar kov-topbar">
-        <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
           <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
-            <i class="fas fa-bars"></i>
+            <i class="fas fa-bars" aria-hidden="true"></i>
           </button>
-          <div class="dd-search-container">
-            <i class="fas fa-magnifying-glass dd-search-icon"></i>
-            <input type="text" class="dd-search-input" id="searchInput" placeholder="Cari nomor PO, vendor/supplier, perihal pengadaan..." aria-label="Cari Purchase Order">
-          </div>
+          <% const poRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : ''; %>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;"><%= poRole === 'superadmin' ? 'Super Admin' : (poRole === 'admin' ? 'Admin' : 'Operasional') %></span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Purchase Order (PO)</span>
         </div>
 
-        <div class="dd-topbar-actions">
-          <a href="/admin/it" class="btn-topbar-action d-none d-md-inline-flex" title="Buka Rekap Pengeluaran IT">
-            <i class="fas fa-laptop-code text-primary"></i>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <div class="atelier-search-box">
+            <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
+            <input type="text" class="atelier-search-input" id="searchInput" placeholder="Cari nomor PO, supplier, perihal..." aria-label="Cari Purchase Order">
+          </div>
+          <a href="/admin/it" class="btn-kov-outline d-none d-md-inline-flex" title="Buka Rekap Pengeluaran IT">
+            <i class="fas fa-laptop-code" aria-hidden="true"></i>
             <span>Rekap IT</span>
           </a>
-          <a href="/api/operasional/po/export/excel" class="btn-topbar-action d-none d-sm-inline-flex" title="Export Rekap PO ke Excel">
-            <i class="fas fa-file-excel text-success"></i>
-            <span>Export Excel</span>
+          <a href="/api/operasional/po/export/excel" class="btn-kov-outline d-none d-sm-inline-flex" title="Export Rekap PO ke Excel">
+            <i class="fas fa-file-excel" style="color: #166534;" aria-hidden="true"></i>
+            <span>Excel</span>
           </a>
-          <a href="/admin/operasional/po/create" class="btn-drive-upload" title="Buat Purchase Order Baru">
-            <i class="fas fa-plus"></i>
+          <a href="/admin/operasional/po/create" class="btn-kov-primary" title="Buat Purchase Order Baru">
+            <i class="fas fa-plus" aria-hidden="true"></i>
             <span>Buat PO Baru</span>
           </a>
         </div>
-      </div>
+      </header>
 
-      <!-- Sub-menu Navigation Tabs -->
-      <div class="d-flex gap-2 overflow-x-auto pb-1 mt-2 mb-2">
-        <a class="nav-link-modern" href="/admin/operasional">
-          <i class="fas fa-boxes-packing text-success"></i> Berita Acara Pengajuan Barang
-        </a>
-        <a class="nav-link-modern active" href="/admin/operasional/po">
-          <i class="fas fa-file-invoice-dollar"></i> Purchase Order (PO) Pengadaan
-        </a>
-        <a class="nav-link-modern" href="/admin/operasional/surat-tugas">
-          <i class="fas fa-file-signature text-warning"></i> Surat Tugas &amp; Perjalanan Dinas
-        </a>
-      </div>
+      <div class="kov-portal-body">
+        <nav class="kov-subnav-tabs" aria-label="Navigasi Modul Operasional">
+          <a class="nav-link-modern" href="/admin/operasional">Berita Acara Pengajuan Barang</a>
+          <a class="nav-link-modern active" href="/admin/operasional/po">Purchase Order (PO) Pengadaan</a>
+          <a class="nav-link-modern" href="/admin/operasional/surat-tugas">Surat Tugas &amp; Perjalanan Dinas</a>
+        </nav>
 
-      <!-- Executive PO Header (Taste-Skill Framed Sheet) -->
-      <!-- Executive Header (Anti-Slop Framed Sheet) -->
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pt-1">
-        <div>
-          <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="badge py-1 px-2" style="background: rgba(22, 101, 52, 0.08); color: #166534; border: 1px solid rgba(22, 101, 52, 0.2); border-radius: 4px; font-weight: 700; font-size: 10.5px; letter-spacing: 0.04em;">
-              PENGADAAN &amp; PURCHASING
-            </span>
-            <span class="text-muted" style="font-size: 12px;">&bull;</span>
-            <span class="text-muted" style="font-size: 12px;"><%= records.length %> Dokumen PO Resmi</span>
+        <div class="mb-3">
+          <h1 class="kov-page-title">Purchase Order (PO) Pengadaan</h1>
+          <p class="kov-page-sub mb-0">Pengadaan &amp; purchasing &bull; <%= records.length %> dokumen PO resmi</p>
+        </div>
+
+        <div class="kov-kpi-strip mb-3">
+          <div class="kov-kpi-cell" onclick="quickFilterPO('')" role="button" tabindex="0" title="Tampilkan semua PO">
+            <div class="kov-kpi-cell-label">Total dokumen PO</div>
+            <div class="kov-kpi-cell-val"><%= records.length %></div>
+            <div class="kov-kpi-cell-sub">Semua berkas PO resmi</div>
           </div>
-          <h1 class="h4 mb-0 fw-bold" style="color: var(--dd-text-primary, #384d42); letter-spacing: -0.015em;">
-            Purchase Order (PO) Pengadaan
-          </h1>
+          <div class="kov-kpi-cell" onclick="quickFilterPO('Pending')" role="button" tabindex="0" title="Filter PO Pending">
+            <div class="kov-kpi-cell-label">PO pending</div>
+            <div class="kov-kpi-cell-val" style="color: #b45309 !important;"><%= records.filter(r => (r.status_po || '').includes('Pending')).length %></div>
+            <div class="kov-kpi-cell-sub">Menunggu verifikasi direksi</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="quickFilterPO('Approved')" role="button" tabindex="0" title="Filter PO Approved">
+            <div class="kov-kpi-cell-label">PO disetujui</div>
+            <div class="kov-kpi-cell-val" style="color: #166534 !important;"><%= records.filter(r => (r.status_po || '').includes('Approved')).length %></div>
+            <div class="kov-kpi-cell-sub">Siap diteruskan ke supplier</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="quickFilterPO('')" role="button" tabindex="0" title="Total Nilai Netto PO">
+            <div class="kov-kpi-cell-label">Total nilai netto</div>
+            <div class="kov-kpi-cell-val">Rp <%= (Math.round(records.reduce((acc, r) => acc + (r.total_netto || 0), 0) / 1000000)).toLocaleString('id-ID') %> <span style="font-size: 0.875rem; font-weight: 500; color: #64748b;">Jt</span></div>
+            <div class="kov-kpi-cell-sub">Akumulasi pengadaan barang</div>
+          </div>
         </div>
-
-        <div class="d-flex align-items-center gap-2">
-          <a href="/api/operasional/po/export/excel" class="btn-kov-outline" title="Export Rekap PO ke Excel">
-            <i class="fas fa-file-excel text-success"></i>
-            <span>Export Excel</span>
-          </a>
-          <a href="/admin/operasional/po/create" class="btn-dd-hero" title="Buat Purchase Order Baru">
-            <i class="fas fa-plus"></i>
-            <span>Buat PO Baru</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Executive KPI Metric Strip as Primary Interactive Filters -->
-      <div class="kov-kpi-strip mb-3">
-        <div class="kov-kpi-cell" onclick="quickFilterPO('')" role="button" title="Tampilkan semua PO">
-          <div class="kov-kpi-cell-label">Total Dokumen PO <i class="fas fa-file-invoice-dollar opacity-50"></i></div>
-          <div class="kov-kpi-cell-val text-primary"><%= records.length %></div>
-          <div class="kov-kpi-cell-sub">Semua berkas PO resmi</div>
-        </div>
-        <div class="kov-kpi-cell" onclick="quickFilterPO('Pending')" role="button" title="Filter PO Pending">
-          <div class="kov-kpi-cell-label">PO Pending <i class="fas fa-clock opacity-50"></i></div>
-          <div class="kov-kpi-cell-val text-warning"><%= records.filter(r => (r.status_po || '').includes('Pending')).length %></div>
-          <div class="kov-kpi-cell-sub">Menunggu verifikasi direksi</div>
-        </div>
-        <div class="kov-kpi-cell" onclick="quickFilterPO('Approved')" role="button" title="Filter PO Approved">
-          <div class="kov-kpi-cell-label">PO Disetujui <i class="fas fa-circle-check opacity-50"></i></div>
-          <div class="kov-kpi-cell-val" style="color: var(--dd-primary, #166534);"><%= records.filter(r => (r.status_po || '').includes('Approved')).length %></div>
-          <div class="kov-kpi-cell-sub">Siap diteruskan ke supplier</div>
-        </div>
-        <div class="kov-kpi-cell" onclick="quickFilterPO('')" role="button" title="Total Nilai Netto PO">
-          <div class="kov-kpi-cell-label">Total Nilai Netto <i class="fas fa-wallet opacity-50"></i></div>
-          <div class="kov-kpi-cell-val">Rp <%= (Math.round(records.reduce((acc, r) => acc + (r.total_netto || 0), 0) / 1000000)).toLocaleString('id-ID') %> <span style="font-size: 0.95rem; font-weight: 500; color: #64748b;">Jt</span></div>
-          <div class="kov-kpi-cell-sub">Akumulasi pengadaan barang</div>
-        </div>
-      </div>
 
     <!-- Main Table Card -->
     <div class="kov-card">
       <div class="kov-card-header">
         <div class="d-flex flex-wrap align-items-center gap-2 mobile-w-100">
-          <div class="input-group input-group-sm" style="min-width: 280px;">
+          <div class="input-group input-group-sm" style="max-width: 360px;">
             <span class="input-group-text bg-light"><i class="fas fa-search text-secondary"></i></span>
             <input type="text" id="tableSearchInput" class="form-control" placeholder="Cari No PO, Nama Vendor, Perihal, Unit Kerja...">
           </div>
-        </div>
-
-        <div class="d-flex align-items-center gap-2">
-          <a href="/admin/operasional/po/create" class="btn-kov-primary btn-kov-sm">
-            <i class="fas fa-plus"></i> Buat PO Baru
-          </a>
         </div>
       </div>
 
@@ -211,6 +179,7 @@
           </tbody>
         </table>
       </div>
+    </div>
     </div>
   </main>
 </div>

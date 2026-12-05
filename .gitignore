@@ -25,4 +25,13 @@ scripts/install-mailcow.js
 scripts/obtain-ssl*.js
 scripts/start-mailcow*.js
 scripts/verify-mailcow.js
+.ua/
+scratch/
+tests/screenshots/
+scripts/logs/
+scripts/outlets-config.json
+scripts/outlet-connector.js
+scripts/configure-direct-ip.js
+scripts/run-outlet-connector.bat
+docs/RUIJIE_ABSENSI_REFERENCE.md
 

@@ -11,136 +11,108 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261029_kov_v11" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
 </head>
 <body>
-
-  <div class="dd-layout-root kov-app-shell">
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
     <%- include('partials/sidebar', { active: 'surat_tugas', user: typeof user !== 'undefined' ? user : null }) %>
 
-    <main class="dd-main-canvas kov-main-content dd-theme">
-      <!-- Top Search & View Action Bar (Dribbble Signature - Symmetrical 46px Row) -->
-      <div class="dd-topbar kov-topbar">
-        <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
           <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
-            <i class="fas fa-bars"></i>
+            <i class="fas fa-bars" aria-hidden="true"></i>
           </button>
-          <div class="dd-search-container">
-            <i class="fas fa-magnifying-glass dd-search-icon"></i>
-            <input type="text" class="dd-search-input" id="searchInput" placeholder="Cari nomor surat, penerima tugas, tujuan dinas..." aria-label="Cari Surat Tugas">
-          </div>
+          <% const stRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : ''; %>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;"><%= stRole === 'superadmin' ? 'Super Admin' : (stRole === 'admin' ? 'Admin' : 'Operasional') %></span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Surat Tugas &amp; LPJ</span>
         </div>
 
-        <div class="dd-topbar-actions">
-          <button type="button" class="btn-topbar-action d-none d-sm-inline-flex" onclick="copyShareUrl()" title="Salin Link Form Surat Tugas">
-            <i class="fas fa-copy" style="color: var(--dd-primary, #059669);"></i>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <div class="atelier-search-box">
+            <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
+            <input type="text" class="atelier-search-input" id="searchInput" placeholder="Cari nomor surat, penerima, tujuan..." aria-label="Cari Surat Tugas">
+          </div>
+          <button type="button" class="btn-kov-outline d-none d-sm-inline-flex" onclick="copyShareUrl()" title="Salin Link Form Surat Tugas">
+            <i class="fas fa-link" aria-hidden="true"></i>
             <span>Salin Link Form</span>
           </button>
-          <a href="/surat-tugas" target="_blank" rel="noopener noreferrer" class="btn-topbar-action d-none d-md-inline-flex" title="Buka Form Publik Surat Tugas">
-            <i class="fas fa-arrow-up-right-from-square" style="color: var(--dd-primary, #059669);"></i>
-            <span>Buka Form</span>
+          <a href="/surat-tugas" target="_blank" rel="noopener noreferrer" class="btn-kov-outline d-none d-md-inline-flex" title="Buka Form Publik Surat Tugas">
+            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            <span>Form Publik</span>
           </a>
-          <a href="/api/operasional/surat-tugas/export/excel" class="btn-topbar-action d-none d-sm-inline-flex" title="Export Rekap Surat Tugas ke Excel">
-            <i class="fas fa-file-excel text-success"></i>
-            <span>Export Excel</span>
+          <a href="/api/operasional/surat-tugas/export/excel" class="btn-kov-outline d-none d-sm-inline-flex" title="Export Rekap Surat Tugas ke Excel">
+            <i class="fas fa-file-excel" style="color: #166534;" aria-hidden="true"></i>
+            <span>Excel</span>
           </a>
-          <a href="/admin/operasional/surat-tugas/create" class="btn-drive-upload" title="Buat Surat Tugas Baru">
-            <i class="fas fa-plus"></i>
+          <a href="/admin/operasional/surat-tugas/create" class="btn-kov-primary" title="Buat Surat Tugas Baru">
+            <i class="fas fa-plus" aria-hidden="true"></i>
             <span>Buat Surat Tugas</span>
           </a>
           <span id="shareUrl" class="d-none"><%= typeof baseUrl !== 'undefined' ? baseUrl : '' %>/surat-tugas</span>
         </div>
-      </div>
+      </header>
 
-      <!-- Sub-menu Navigation Tabs -->
-      <div class="d-flex gap-2 overflow-x-auto pb-1 mt-2 mb-2">
-        <a class="nav-link-modern" href="/admin/operasional">
-          <i class="fas fa-boxes-packing"></i> Berita Acara Pengajuan Barang
-        </a>
-        <a class="nav-link-modern" href="/admin/operasional/po">
-          <i class="fas fa-file-invoice-dollar"></i> Purchase Order (PO)
-        </a>
-        <a class="nav-link-modern active" href="/admin/operasional/surat-tugas">
-          <i class="fas fa-file-signature text-primary"></i> Surat Tugas &amp; Perjalanan Dinas
-        </a>
-      </div>
+      <div class="kov-portal-body">
+        <nav class="kov-subnav-tabs" aria-label="Navigasi Modul Operasional">
+          <a class="nav-link-modern" href="/admin/operasional">Berita Acara Pengajuan Barang</a>
+          <a class="nav-link-modern" href="/admin/operasional/po">Purchase Order (PO)</a>
+          <a class="nav-link-modern active" href="/admin/operasional/surat-tugas">Surat Tugas &amp; Perjalanan Dinas</a>
+        </nav>
 
-      <!-- Executive Header (Anti-Slop Framed Sheet) -->
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pt-1">
-        <div>
-          <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="badge py-1 px-2" style="background: rgba(22, 101, 52, 0.08); color: #166534; border: 1px solid rgba(22, 101, 52, 0.2); border-radius: 4px; font-weight: 700; font-size: 10.5px; letter-spacing: 0.04em;">
-              ADMINISTRASI OPERASIONAL
-            </span>
-            <span class="text-muted" style="font-size: 12px;">&bull;</span>
-            <span class="text-muted" style="font-size: 12px;"><%= records.length %> Surat Tugas Resmi</span>
+        <div class="mb-3">
+          <h1 class="kov-page-title">Surat Tugas &amp; Perjalanan Dinas</h1>
+          <p class="kov-page-sub mb-0">Administrasi operasional &bull; <%= records.length %> surat tugas resmi</p>
+        </div>
+
+        <div class="kov-kpi-strip mb-3">
+          <div class="kov-kpi-cell" onclick="quickFilterSurat('')" role="button" tabindex="0" title="Tampilkan semua surat tugas">
+            <div class="kov-kpi-cell-label">Total surat tugas</div>
+            <div class="kov-kpi-cell-val"><%= records.length %></div>
+            <div class="kov-kpi-cell-sub">Diterbitkan KA Outlet / Staf</div>
           </div>
-          <h1 class="h4 mb-0 fw-bold" style="color: var(--dd-text-primary, #384d42); letter-spacing: -0.015em;">
-            Surat Tugas &amp; Perjalanan Dinas
-          </h1>
+          <div class="kov-kpi-cell" onclick="quickFilterSurat('Menunggu Approval')" role="button" tabindex="0" title="Filter Menunggu Approval">
+            <div class="kov-kpi-cell-label">Menunggu approval</div>
+            <div class="kov-kpi-cell-val" style="color: #b45309 !important;"><%= records.filter(r => (r.status_surat || '').includes('Menunggu')).length %></div>
+            <div class="kov-kpi-cell-sub">Persetujuan KA Divisi &amp; GM</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="quickFilterSurat('Disetujui')" role="button" tabindex="0" title="Filter Surat Disetujui">
+            <div class="kov-kpi-cell-label">Surat disetujui</div>
+            <div class="kov-kpi-cell-val" style="color: #166534 !important;"><%= records.filter(r => (r.status_surat || '').includes('Disetujui')).length %></div>
+            <div class="kov-kpi-cell-sub">Otorisasi dinas sah</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="quickFilterSurat('LPJ')" role="button" tabindex="0" title="Filter LPJ Terlapor">
+            <div class="kov-kpi-cell-label">LPJ terlapor</div>
+            <div class="kov-kpi-cell-val"><%= records.filter(r => r.lpj_diisi === 1).length %> <span style="font-size: 0.875rem; font-weight: 500; color: #64748b;">Berkas</span></div>
+            <div class="kov-kpi-cell-sub">Realisasi anggaran dilaporkan</div>
+          </div>
         </div>
-
-        <div class="d-flex align-items-center gap-2">
-          <button type="button" class="btn-kov-outline" onclick="copyShareUrl()" title="Salin tautan formulir dinas">
-            <i class="fas fa-link" style="color: var(--dd-primary, #166534);"></i>
-            <span>Salin Link Form</span>
-          </button>
-          <a href="/api/operasional/surat-tugas/export/excel" class="btn-kov-outline" title="Export Rekap Surat Tugas ke Excel">
-            <i class="fas fa-file-excel text-success"></i>
-            <span>Export Excel</span>
-          </a>
-          <a href="/admin/operasional/surat-tugas/create" class="btn-dd-hero" title="Buat Surat Tugas Baru">
-            <i class="fas fa-plus"></i>
-            <span>Buat Surat Tugas</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Executive KPI Metric Strip as Primary Interactive Filters -->
-      <div class="kov-kpi-strip mb-3">
-        <div class="kov-kpi-cell" onclick="quickFilterSurat('')" role="button" title="Tampilkan semua surat tugas">
-          <div class="kov-kpi-cell-label">Total Surat Tugas <i class="fas fa-file-signature opacity-50"></i></div>
-          <div class="kov-kpi-cell-val text-primary"><%= records.length %></div>
-          <div class="kov-kpi-cell-sub">Diterbitkan KA Outlet / Staf</div>
-        </div>
-        <div class="kov-kpi-cell" onclick="quickFilterSurat('Menunggu Approval')" role="button" title="Filter Menunggu Approval">
-          <div class="kov-kpi-cell-label">Menunggu Approval <i class="fas fa-clock opacity-50"></i></div>
-          <div class="kov-kpi-cell-val text-warning"><%= records.filter(r => (r.status_surat || '').includes('Menunggu')).length %></div>
-          <div class="kov-kpi-cell-sub">Persetujuan KA Divisi &amp; GM</div>
-        </div>
-        <div class="kov-kpi-cell" onclick="quickFilterSurat('Disetujui')" role="button" title="Filter Surat Disetujui">
-          <div class="kov-kpi-cell-label">Surat Disetujui <i class="fas fa-circle-check opacity-50"></i></div>
-          <div class="kov-kpi-cell-val" style="color: var(--dd-primary, #166534);"><%= records.filter(r => (r.status_surat || '').includes('Disetujui')).length %></div>
-          <div class="kov-kpi-cell-sub">Otorisasi dinas sah</div>
-        </div>
-        <div class="kov-kpi-cell" onclick="quickFilterSurat('LPJ')" role="button" title="Filter LPJ Terlapor">
-          <div class="kov-kpi-cell-label">LPJ Terlapor <i class="fas fa-receipt opacity-50"></i></div>
-          <div class="kov-kpi-cell-val"><%= records.filter(r => r.lpj_diisi === 1).length %> <span style="font-size: 0.95rem; font-weight: 500; color: #64748b;">Berkas</span></div>
-          <div class="kov-kpi-cell-sub">Realisasi anggaran dilaporkan</div>
-        </div>
-      </div>
 
     <!-- Main Table Card -->
     <div class="kov-card">
       <div class="kov-card-header">
-        <div class="d-flex flex-wrap align-items-center gap-2 mobile-w-100">
-          <div class="input-group input-group-sm" style="min-width: 240px;">
+        <div class="d-flex flex-wrap align-items-center gap-2 w-100">
+          <div class="input-group input-group-sm" style="width: 240px; flex: 1 1 220px; max-width: 300px;">
             <span class="input-group-text bg-light"><i class="fas fa-search text-secondary"></i></span>
             <input type="text" id="tableSearchInput" class="form-control" placeholder="Cari No Surat, Pembuat, Divisi, Tujuan...">
           </div>
 
-          <select id="filterDivisi" class="form-select form-select-sm" style="min-width: 150px;">
+          <select id="filterDivisi" class="form-select form-select-sm" style="width: auto; min-width: 140px;">
             <option value="">Semua Divisi</option>
             <option value="Barista">Barista</option>
             <option value="Kitchen">Kitchen</option>
             <option value="Pastry">Pastry</option>
             <option value="Operasional">Operasional</option>
             <option value="ME">ME / Proyek</option>
+            <option value="IT">IT</option>
             <option value="HRD">HRD / Marketing</option>
             <option value="Finance">Finance / FAT</option>
           </select>
 
-          <select id="filterStatus" class="form-select form-select-sm" style="min-width: 160px;">
+          <select id="filterStatus" class="form-select form-select-sm" style="width: auto; min-width: 155px;">
             <option value="">Semua Status Approval</option>
             <option value="Menunggu">Menunggu Approval</option>
             <option value="Disetujui">Disetujui</option>
@@ -151,19 +123,13 @@
             <i class="fas fa-rotate-right"></i> Reset
           </button>
         </div>
-
-        <div class="d-flex align-items-center gap-2">
-          <a href="/admin/operasional/surat-tugas/create" class="btn-kov-primary btn-kov-sm">
-            <i class="fas fa-plus"></i> Buat Surat Tugas
-          </a>
-        </div>
       </div>
 
       <div class="table-responsive-modern">
         <table class="kov-table" id="recordsTable">
           <thead>
             <tr>
-              <th class="ps-3" style="width: 140px;">No. Surat</th>
+              <th class="ps-3" style="width: 115px;">No. Surat</th>
               <th>Tanggal</th>
               <th>Pembuat (KA Outlet)</th>
               <th>Divisi &amp; Menyetujui</th>
@@ -171,13 +137,13 @@
               <th>Jadwal Dinas</th>
               <th>Status Surat</th>
               <th>LPJ &amp; Biaya</th>
-              <th class="text-center pe-3" style="width: 130px;">Aksi</th>
+              <th class="text-center pe-3" style="width: 112px;">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <% if (records && records.length > 0) { %>
               <% records.forEach(st => { %>
-                <tr>
+                <tr data-divisi="<%= (st.divisi_terkait || 'Operasional').toLowerCase() %>">
                   <td class="ps-3">
                     <a href="/admin/operasional/surat-tugas/detail/<%= st.id %>" class="fw-bold text-success text-decoration-none">
                       <%= st.no_surat || ('ST/KOV/' + st.id) %>
@@ -258,6 +224,7 @@
         </table>
       </div>
     </div>
+    </div>
   </main>
 </div>
 
@@ -306,8 +273,9 @@
 
       rows.forEach(row => {
         const text = row.innerText.toLowerCase();
+        const rowDiv = (row.dataset.divisi || '').toLowerCase();
         const matchSearch = !search || text.includes(search);
-        const matchDiv = !divVal || text.includes(divVal);
+        const matchDiv = !divVal || (divVal === 'it' ? rowDiv === 'it' : rowDiv.includes(divVal));
         const matchStat = !statVal || text.includes(statVal);
         row.style.display = (matchSearch && matchDiv && matchStat) ? '' : 'none';
       });

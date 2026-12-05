@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { isSafeImg, safeHttpUrl } = require('./securityHelpers');
 
 async function generateOperasionalPDF(baData) {
   const templatePath = path.join(__dirname, '..', 'views', 'operasional_ba_pdf.ejs');
@@ -18,7 +19,7 @@ async function generateOperasionalPDF(baData) {
     logoBase64 = `data:${mime};base64,` + fs.readFileSync(targetLogo).toString('base64');
   }
 
-  const html = await ejs.renderFile(templatePath, { ba: baData, logoBase64, formatDate, formatDateTime });
+  const html = await ejs.renderFile(templatePath, { ba: baData, logoBase64, formatDate, formatDateTime, isSafeImg, safeHttpUrl });
 
   let launchOptions = {
     headless: true,
@@ -58,22 +59,25 @@ async function generateOperasionalPDF(baData) {
     browser = await puppeteer.launch(launchOptions);
   }
 
-  const page = await browser.newPage();
-  await page.setContent(html, { waitUntil: 'networkidle0' });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0' });
 
-  const pdfBuffer = await page.pdf({
-    format: 'A4',
-    printBackground: true,
-    margin: {
-      top: '10mm',
-      bottom: '10mm',
-      left: '12mm',
-      right: '12mm'
-    }
-  });
+    const pdfBuffer = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: {
+        top: '10mm',
+        bottom: '10mm',
+        left: '12mm',
+        right: '12mm'
+      }
+    });
 
-  await browser.close();
-  return pdfBuffer;
+    return pdfBuffer;
+  } finally {
+    if (browser) await browser.close();
+  }
 }
 
 module.exports = { generateOperasionalPDF };

@@ -5,6 +5,7 @@ const fs = require('fs');
 const db = require('../db');
 
 const { formatDate, formatDateTime } = require('./dateFormatter');
+const { safeJsonParse, isSafeImg, safeHttpUrl } = require('./securityHelpers');
 
 async function generatePOPDF(poData) {
   const templatePath = path.join(__dirname, '..', 'views', 'po_pdf_template.ejs');
@@ -28,8 +29,9 @@ async function generatePOPDF(poData) {
   let logoBase64 = '';
   let customLogoPath = null;
   if (companyInfo && companyInfo.logo_url) {
-    const candidatePath = path.join(__dirname, '..', 'public', companyInfo.logo_url.replace(/^\//, ''));
-    if (fs.existsSync(candidatePath)) {
+    const publicDir = path.resolve(__dirname, '..', 'public');
+    const candidatePath = path.resolve(publicDir, String(companyInfo.logo_url).replace(/^\/+/, ''));
+    if (candidatePath.startsWith(publicDir + path.sep) && fs.existsSync(candidatePath)) {
       customLogoPath = candidatePath;
     }
   }
@@ -47,10 +49,10 @@ async function generatePOPDF(poData) {
   const po = {
     ...poData,
     company_addr: companyInfo ? (companyInfo.alamat + (companyInfo.telepon ? ` | Telp: ${companyInfo.telepon}` : '')) : null,
-    items: typeof poData.items_json === 'string' ? JSON.parse(poData.items_json || '[]') : (poData.items || [])
+    items: safeJsonParse(poData.items_json, [])
   };
 
-  const html = await ejs.renderFile(templatePath, { po, logoBase64, formatDate, formatDateTime });
+  const html = await ejs.renderFile(templatePath, { po, logoBase64, formatDate, formatDateTime, isSafeImg, safeHttpUrl });
 
   let launchOptions = {
     headless: true,
@@ -90,22 +92,25 @@ async function generatePOPDF(poData) {
     browser = await puppeteer.launch(launchOptions);
   }
 
-  const page = await browser.newPage();
-  await page.setContent(html, { waitUntil: 'networkidle0' });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0' });
 
-  const pdfBuffer = await page.pdf({
-    format: 'A4',
-    printBackground: true,
-    margin: {
-      top: '10mm',
-      bottom: '10mm',
-      left: '12mm',
-      right: '12mm'
-    }
-  });
+    const pdfBuffer = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: {
+        top: '10mm',
+        bottom: '10mm',
+        left: '12mm',
+        right: '12mm'
+      }
+    });
 
-  await browser.close();
-  return pdfBuffer;
+    return pdfBuffer;
+  } finally {
+    if (browser) await browser.close();
+  }
 }
 
 module.exports = { generatePOPDF };

@@ -4,13 +4,21 @@
 <!-- Top Laser Loading Bar -->
 <div class="kov-laser-bar" id="topLaserBar"></div>
 
+<!-- =======================================================================
+     LEFT SIDEBAR (PEBBLE SAGE #E6EFE9 + BESPOKE HAND-DRAWN SVG ICONS)
+     ======================================================================= -->
 <aside class="atelier-sidebar dd-sidebar kov-sidebar dd-theme" id="appSidebar">
   <script>
     (function() {
       try {
-        localStorage.setItem('kov_theme', 'light');
-        document.documentElement.removeAttribute('data-theme');
-        if (document.body) document.body.classList.remove('theme-dark');
+        if (localStorage.getItem('kov_theme') === 'dark') {
+          localStorage.setItem('kov_theme', 'light');
+        }
+        if (localStorage.getItem('kov_theme') === 'pastel-sage') {
+          document.documentElement.setAttribute('data-theme', 'pastel-sage');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
         if (localStorage.getItem('kov_sidebar_collapsed') === 'true' && window.innerWidth >= 992) {
           document.getElementById('appSidebar').classList.add('collapsed');
         }
@@ -20,21 +28,25 @@
 
   <!-- Brand Header -->
   <div class="atelier-brand-header dd-sidebar-brand kov-sidebar-brand">
-    <a href="/admin" class="atelier-brand-link dd-brand-logo kov-brand-info" title="KOV Koffie Portal">
+    <a href="/admin" class="atelier-brand-link dd-brand-logo kov-brand-info" title="KOV Koffie Portal Internal">
       <img src="/logo_kov_2.jpg" alt="KOV Logo" class="atelier-brand-logo-img">
       <div class="hide-on-collapse atelier-brand-text-wrap dd-brand-text">
-        <div class="atelier-brand-title">KOV Koffie<span style="color: #3b634e;">.</span></div>
+        <div class="atelier-brand-title">KOV Koffie<span style="color: var(--celadon-stroke);">.</span></div>
         <div class="atelier-brand-sub">Portal Internal</div>
       </div>
     </a>
 
+    <!-- Mobile close button -->
     <button type="button" class="atelier-collapse-btn d-lg-none" id="sidebarCloseBtn" aria-label="Tutup Navigasi">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
     </button>
 
+    <!-- Desktop collapse chevron (Hand-Drawn SVG) -->
     <button type="button" class="atelier-collapse-btn kov-sidebar-collapse-btn d-none d-lg-inline-flex" id="sidebarCollapseBtn" onclick="toggleSidebarCollapse()" title="Lipat Navigasi" aria-label="Lipat Navigasi">
-      <svg width="14" height="14" id="sidebarCollapseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14.5 6.5L8.5 12L14.5 17.5"/>
+      <svg width="14" height="14" id="sidebarCollapseIcon" viewBox="0 0 24 24" fill="none">
+        <path d="M14.5 6.5C12.2 8.8 9.8 10.6 8 12.2C10.1 13.9 12.4 15.6 14.8 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </button>
   </div>
@@ -49,86 +61,117 @@
     const canUsers = isSuperOrAdmin;
   %>
 
-  <!-- Simplified Minimalist Navigation Menu (Form buttons live inside each module page) -->
+  <!-- Hand-Crafted Navigation Menu -->
   <nav class="atelier-nav dd-sidebar-nav kov-sidebar-nav" id="sidebarNav">
     <% if (canHR || canReviewer) { %>
       <div class="nav-group-heading dd-nav-group-title kov-nav-group-title hide-on-collapse">Rekrutmen &amp; HR</div>
       <% if (canHR) { %>
         <a href="/admin" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'hr') ? 'active' : '' %>" title="Direktori Kandidat">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="8.5" r="3.8"/><path d="M5.5 19.5c1.2-3.1 3.6-4.5 6.5-4.5s5.3 1.4 6.5 4.5"/>
+          <!-- Hand-Crafted Candidates SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M7.5 9.2C7.5 6.8 9.4 5 11.8 5.2C14.2 5.4 15.8 7.3 15.6 9.7C15.4 12.1 13.5 13.8 11.1 13.6C8.8 13.4 7.5 11.5 7.5 9.2Z" fill="none"/>
+            <path d="M11.2 4.8C13.6 4.7 15.6 6.6 15.5 9C15.4 11.4 13.4 13.2 11 13.2C8.6 13.2 6.8 11.3 6.9 8.9C7 6.6 8.9 4.9 11.2 4.8Z" stroke="#3f6f56" stroke-width="1.85" stroke-linecap="round"/>
+            <path d="M4.2 19.6C4.8 16.5 7.6 15.1 11.2 15.1C14.8 15.1 17.5 16.7 18.2 19.7" stroke="#3f6f56" stroke-width="2.05" stroke-linecap="round"/>
           </svg>
           <span class="hide-on-collapse">Direktori Kandidat</span>
         </a>
       <% } %>
       <% if (canReviewer) { %>
         <a href="/reviewer" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'reviewer') ? 'active' : '' %>" title="Evaluasi Divisi">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 11.5l2 2 4.5-4.5"/><rect x="4.5" y="4.5" width="15" height="15" rx="3.5"/>
+          <!-- Hand-Crafted Reviewer Star SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M12.4 4.5L14.6 9.1L19.6 9.7L15.9 13.1L16.9 18.1L12.3 15.6L7.8 18.2L8.8 13.2L5.1 9.8L10.1 9.1L12.4 4.5Z" fill="none"/>
+            <path d="M11.9 4.2L14.1 8.8L19.1 9.4L15.4 12.8L16.4 17.8L11.8 15.3L7.3 17.9L8.3 12.9L4.6 9.5L9.6 8.8L11.9 4.2Z" stroke="#9c782b" stroke-width="1.8" stroke-linejoin="round"/>
           </svg>
           <span class="hide-on-collapse">Evaluasi Divisi</span>
+        </a>
+      <% } %>
+      <% if (canHR || canOperasional || canIT) { %>
+        <a href="/admin/absensi" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'absensi') ? 'active' : '' %>" title="Alat & Data Absen">
+          <!-- Hand-Crafted Attendance Clock SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="7.5" stroke="#3f6f56" stroke-width="1.8"/>
+            <path d="M12 8V12.2L14.8 14" stroke="#3f6f56" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="hide-on-collapse">Alat &amp; Data Absen</span>
         </a>
       <% } %>
     <% } %>
 
     <% if (canOperasional || canIT) { %>
-      <div class="nav-group-heading dd-nav-group-title kov-nav-group-title hide-on-collapse">Operasional &amp; Pengadaan</div>
+      <div class="nav-group-heading dd-nav-group-title kov-nav-group-title hide-on-collapse">Operasional &amp; IT</div>
       <% if (canOperasional) { %>
         <a href="/admin/operasional" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'operasional') ? 'active' : '' %>" title="Berita Acara (BA)">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="5" y="4.5" width="14" height="15.5" rx="2"/><path d="M8.5 9h7M8.5 13h7M8.5 16.5h4"/>
+          <!-- Hand-Crafted BA SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M5.8 5.5H17.6C18.5 5.5 19.2 6.2 19.2 7.1V18.5C19.2 19.4 18.5 20.1 17.6 20.1H5.8C4.9 20.1 4.2 19.4 4.2 18.5V7.1C4.2 6.2 4.9 5.5 5.8 5.5Z" fill="none"/>
+            <path d="M5.4 4.8H17.2C18.1 4.8 18.8 5.5 18.8 6.4V17.8C18.8 18.7 18.1 19.4 17.2 19.4H5.4C4.5 19.4 3.8 18.7 3.8 17.8V6.4C3.8 5.5 4.5 4.8 5.4 4.8Z" stroke="#a65d37" stroke-width="1.8"/>
+            <path d="M7.8 9.4H14.8M7.8 13H15.2M7.8 16.2H11.5" stroke="#a65d37" stroke-width="1.95" stroke-linecap="round"/>
           </svg>
           <span class="hide-on-collapse">Berita Acara (BA)</span>
         </a>
-        <a href="/admin/operasional/po" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'po') ? 'active' : '' %>" title="Purchase Order (PO)">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 5.5h2.2l1.8 9.2h8.8l1.7-6.7H6.8"/><circle cx="9.2" cy="18.5" r="1.2"/><circle cx="15.8" cy="18.5" r="1.2"/>
+        <a href="/admin/operasional/po" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'po') ? 'active' : '' %>" title="Purchase Order">
+          <!-- Hand-Crafted PO SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M6.4 8.2H19.2L17.4 16.2H8L6.4 8.2Z" fill="none"/>
+            <path d="M3.6 5.2H5.8L7.8 15.6H17.2L19 7.8H6.4" stroke="#8c4a5b" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="9.2" cy="19.2" r="1.5" fill="#8c4a5b"/>
+            <circle cx="16.2" cy="19.2" r="1.5" fill="#8c4a5b"/>
           </svg>
-          <span class="hide-on-collapse">Purchase Order (PO)</span>
+          <span class="hide-on-collapse">Purchase Order</span>
         </a>
         <a href="/admin/operasional/surat-tugas" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'surat_tugas') ? 'active' : '' %>" title="Surat Tugas & LPJ">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.5 11.2L19 5l-4.2 14-3.6-5.2-6.7-2.6z"/>
+          <!-- Hand-Crafted Surat Tugas SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M4.6 11.8L19.4 5.4L15.2 19.2L11.4 13.8L4.6 11.8Z" fill="none"/>
+            <path d="M4.2 11.4L19 5L14.8 18.8L11 13.4L4.2 11.4Z" stroke="#9c782b" stroke-width="1.8" stroke-linejoin="round"/>
           </svg>
           <span class="hide-on-collapse">Surat Tugas &amp; LPJ</span>
         </a>
       <% } %>
-    <% } %>
-
-    <% if (canIT || canUsers) { %>
-      <div class="nav-group-heading dd-nav-group-title kov-nav-group-title hide-on-collapse">Infrastruktur &amp; Sistem</div>
       <% if (canIT) { %>
         <a href="/admin/it" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'it') ? 'active' : '' %>" title="Rekap Belanja IT">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8.5 19.5h7M12 16v3.5"/>
+          <!-- Hand-Crafted IT Monitor SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <rect x="4.6" y="5.4" width="15.6" height="10.8" rx="2.2" fill="none"/>
+            <rect x="4" y="4.8" width="15.6" height="10.8" rx="2.2" stroke="#54638f" stroke-width="1.8"/>
+            <path d="M8.2 19.4H15.4M11.8 15.8V19.4" stroke="#54638f" stroke-width="2" stroke-linecap="round"/>
           </svg>
           <span class="hide-on-collapse">Rekap Belanja IT</span>
         </a>
       <% } %>
-      <% if (canUsers) { %>
-        <a href="/admin/companies" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'companies') ? 'active' : '' %>" title="Master Outlet & PT">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.5 9.5L6.2 5h11.6l1.7 4.5H4.5z"/><path d="M5.5 9.5V19h13V9.5M10 19v-4.5h4V19"/>
-          </svg>
-          <span class="hide-on-collapse">Master Outlet &amp; PT</span>
-        </a>
-        <a href="/admin/users" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'users') ? 'active' : '' %>" title="Kelola Akun RBAC">
-          <svg class="hand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 4l6.5 2.6v5.2c0 4-2.8 6.9-6.5 8.2-3.7-1.3-6.5-4.2-6.5-8.2V6.6L12 4z"/><path d="M9.5 12l1.8 1.8 3.5-3.6"/>
-          </svg>
-          <span class="hide-on-collapse">Kelola Akun RBAC</span>
-        </a>
-      <% } %>
+    <% } %>
+
+    <% if (canUsers) { %>
+      <div class="nav-group-heading dd-nav-group-title kov-nav-group-title hide-on-collapse">Master Sistem</div>
+      <a href="/admin/companies" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'companies') ? 'active' : '' %>" title="Master Outlet">
+        <!-- Hand-Crafted Outlet Storefront SVG -->
+        <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+          <path d="M5.2 10.2H18.8V19.4H5.2V10.2Z" fill="none"/>
+          <path d="M4.4 9.6L6.2 4.8H17.8L19.6 9.6H4.4Z" fill="none" stroke="#3f6f56" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M5.4 9.8V19.2H18.6V9.8M10.2 19.2V14.2H13.8V19.2" stroke="#3f6f56" stroke-width="1.85" stroke-linecap="round"/>
+        </svg>
+        <span class="hide-on-collapse">Master Outlet</span>
+      </a>
+      <a href="/admin/users" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'users') ? 'active' : '' %>" title="Kelola Akun RBAC">
+        <!-- Hand-Crafted Users Shield SVG -->
+        <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+          <path d="M12.4 4.4L19.2 7.2V12.4C19.2 16.6 16.3 19.6 12.4 20.8C8.5 19.6 5.6 16.6 5.6 12.4V7.2L12.4 4.4Z" fill="none"/>
+          <path d="M12 3.8L18.8 6.6V11.8C18.8 16 15.9 19 12 20.2C8.1 19 5.2 16 5.2 11.8V6.6L12 3.8Z" stroke="#8c4a5b" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M9.4 11.8L11.3 13.7L14.8 9.8" stroke="#8c4a5b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="hide-on-collapse">Kelola Akun RBAC</span>
+      </a>
     <% } %>
   </nav>
 
-  <!-- Bottom Role Switcher & Session Footer -->
+  <!-- Bottom Role Switcher & Pastel Theme Toggle -->
   <div class="atelier-sidebar-footer dd-sidebar-footer kov-sidebar-footer">
     <div class="atelier-rbac-card hide-on-collapse">
       <div class="atelier-rbac-label">Peran Aktif (RBAC)</div>
       <select class="atelier-rbac-select" aria-label="Pilih Peran / Modul" onchange="if(this.value) window.location.href=this.value;">
         <% if (canHR) { %>
-          <option value="/admin" <%= (typeof active !== 'undefined' && active === 'hr') ? 'selected' : '' %>>Super Admin HR</option>
+          <option value="/admin" <%= (typeof active !== 'undefined' && active === 'hr') ? 'selected' : '' %>><%= isSuperOrAdmin ? 'Super Admin — HR' : 'Admin HR' %></option>
         <% } %>
         <% if (canReviewer) { %>
           <option value="/reviewer" <%= (typeof active !== 'undefined' && active === 'reviewer') ? 'selected' : '' %>>Reviewer Divisi</option>
@@ -136,19 +179,32 @@
         <% if (canOperasional) { %>
           <option value="/admin/operasional" <%= (typeof active !== 'undefined' && ['operasional','po','surat_tugas'].includes(active)) ? 'selected' : '' %>>Manajer Operasional</option>
         <% } %>
-        <% if (canIT && !canHR && !canOperasional) { %>
-          <option value="/admin/it" selected>Staff IT</option>
+        <% if (canIT) { %>
+          <option value="/admin/it" <%= (typeof active !== 'undefined' && active === 'it') ? 'selected' : '' %>>Staff IT</option>
+        <% } %>
+        <% if (canUsers) { %>
+          <option value="/admin/companies" <%= (typeof active !== 'undefined' && active === 'companies') ? 'selected' : '' %>>Master Outlet</option>
+          <option value="/admin/users" <%= (typeof active !== 'undefined' && active === 'users') ? 'selected' : '' %>>Kelola Akun RBAC</option>
         <% } %>
       </select>
-      <div class="d-flex align-items-center justify-content-between mt-2 pt-1.5" style="border-top: 1px solid #efede7; font-size: 11px;">
-        <span class="text-truncate fw-semibold" style="color: #2c3a32; max-width: 110px;">
+      <div class="d-flex align-items-center justify-content-between mt-1.5 pt-1.5" style="border-top: 1px solid var(--border-subtle); font-size: 10.5px;">
+        <span class="text-truncate fw-bold" style="color: var(--ink-body); max-width: 105px;">
           <%= (typeof user !== 'undefined' && user && user.nama) ? user.nama : ((typeof user !== 'undefined' && user && user.username) ? user.username : 'Admin HR') %>
         </span>
-        <a href="/admin/logout" onclick="sessionStorage.clear();" style="color: #844858; font-weight: 600; text-decoration: none;" title="Keluar (Logout)">Keluar</a>
+        <a href="/admin/logout" onclick="sessionStorage.clear();" style="color: var(--mauve-stroke); font-weight: 700; text-decoration: none;" title="Keluar (Logout)">Keluar</a>
       </div>
     </div>
+
+    <button type="button" class="atelier-theme-btn dd-theme-toggle-btn kov-theme-toggle-sidebar" onclick="toggleKovTheme()" id="themeToggleSidebarBtn" title="Ganti Nuansa Pastel" aria-label="Ganti Nuansa Pastel">
+      <!-- Hand-drawn Crescent Moon & Leaf SVG -->
+      <svg class="hand-icon" style="width: 16px; height: 16px;" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M19.5 14.8C17.8 15.6 15.8 15.9 13.7 15.3C9.8 14.2 7.5 10.1 8.6 6.2C8.9 5.1 9.5 4.2 10.3 3.5C6.4 4.2 3.5 7.6 3.5 11.8C3.5 16.6 7.4 20.5 12.2 20.5C15.6 20.5 18.4 18.1 19.5 14.8Z" fill="none" stroke="#9c782b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="hide-on-collapse" id="themeSidebarText">Nuansa Pastel</span>
+    </button>
   </div>
 </aside>
+<script src="/assets/js/kov-motion.js" defer></script>
 
 <script>
   (function() {
@@ -158,27 +214,58 @@
     const appShell = document.querySelector('.kov-app-shell');
     const mainContent = document.querySelector('.kov-main-content');
 
+    function applySavedCollapseState() {
+      try {
+        const isCollapsed = localStorage.getItem('kov_sidebar_collapsed') === 'true';
+        if (isCollapsed && window.innerWidth >= 992) {
+          if (sidebar) sidebar.classList.add('collapsed');
+          if (mainContent) mainContent.classList.add('collapsed');
+          if (appShell) appShell.classList.add('sidebar-collapsed');
+        }
+      } catch (e) {}
+    }
+
+    applySavedCollapseState();
+
     window.toggleSidebarCollapse = function() {
       if (!sidebar) return;
       const willCollapse = !sidebar.classList.contains('collapsed');
       sidebar.classList.toggle('collapsed', willCollapse);
       if (mainContent) mainContent.classList.toggle('collapsed', willCollapse);
       if (appShell) appShell.classList.toggle('sidebar-collapsed', willCollapse);
-      try { localStorage.setItem('kov_sidebar_collapsed', willCollapse ? 'true' : 'false'); } catch (e) {}
+      try {
+        localStorage.setItem('kov_sidebar_collapsed', willCollapse ? 'true' : 'false');
+      } catch (e) {}
     };
 
     window.toggleKovSidebar = function() {
       if (window.innerWidth >= 992) {
         window.toggleSidebarCollapse();
-      } else if (sidebar && backdrop) {
-        sidebar.classList.toggle('show');
-        backdrop.classList.toggle('show');
+      } else {
+        if (sidebar && backdrop) {
+          sidebar.classList.toggle('show');
+          backdrop.classList.toggle('show');
+        }
       }
     };
 
-    if (backdrop) backdrop.addEventListener('click', function() { sidebar.classList.remove('show'); backdrop.classList.remove('show'); });
-    if (closeBtn) closeBtn.addEventListener('click', function() { sidebar.classList.remove('show'); backdrop.classList.remove('show'); });
+    if (backdrop) {
+      backdrop.addEventListener('click', function() {
+        if (sidebar) sidebar.classList.remove('show');
+        backdrop.classList.remove('show');
+      });
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function() {
+        if (sidebar) sidebar.classList.remove('show');
+        if (backdrop) backdrop.classList.remove('show');
+      });
+    }
   })();
 </script>
+
+<!-- Human-Crafted Toast & Micro-Interaction System -->
 <script src="/assets/js/kov-toast.js"></script>
+<!-- Pastel Theme Engine -->
 <script src="/assets/js/kov-theme.js"></script>
