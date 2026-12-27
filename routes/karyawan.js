@@ -37,8 +37,21 @@ function matchEmployeeRows(rows, emp) {
 
 function getAllEmployees() {
   return db.sqlite.prepare(`
-    SELECT * FROM attendance_employees
-    ORDER BY nama_outlet ASC, CAST(employee_no AS INTEGER) ASC, nama_resmi ASC
+    SELECT
+      e.*,
+      c.nama_perusahaan AS company_legal_name,
+      c.nama_outlet AS company_outlet_name,
+      c.alamat AS company_address,
+      cand.nama_lengkap AS linked_candidate_name,
+      cand.kesimpulan_status AS linked_candidate_status,
+      (SELECT COUNT(*) FROM attendance_logs l WHERE l.employee_id = e.id) AS tap_count,
+      (SELECT MAX(l.waktu_absen) FROM attendance_logs l WHERE l.employee_id = e.id) AS last_tap_at,
+      (SELECT u.account_status FROM users u WHERE u.role = 'karyawan' AND (u.employee_id = e.id OR (u.employee_no = e.employee_no AND (u.nama_outlet = '' OR u.nama_outlet = e.nama_outlet))) LIMIT 1) AS portal_account_status,
+      (SELECT u.username FROM users u WHERE u.role = 'karyawan' AND (u.employee_id = e.id OR (u.employee_no = e.employee_no AND (u.nama_outlet = '' OR u.nama_outlet = e.nama_outlet))) LIMIT 1) AS portal_username
+    FROM attendance_employees e
+    LEFT JOIN companies c ON c.id = e.company_id
+    LEFT JOIN candidates cand ON cand.id = e.candidate_id
+    ORDER BY e.nama_outlet ASC, CAST(e.employee_no AS INTEGER) ASC, e.nama_resmi ASC
   `).all();
 }
 
@@ -140,11 +153,16 @@ module.exports = function ({ loginLimiter } = {}) {
     const accountStatus = isSuper ? 'active' : 'pending';
     const approvedBy = isSuper ? req.session.user.username : '';
     const hash = await bcrypt.hash(password, 10);
+    const matchedEmp = db.sqlite.prepare(`
+      SELECT id, company_id FROM attendance_employees
+      WHERE employee_no = ? AND (? = '' OR LOWER(nama_outlet) = LOWER(?))
+      LIMIT 1
+    `).get(employeeNo, namaOutlet, namaOutlet);
 
     db.sqlite.prepare(`
-      INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, approved_by, approved_at)
-      VALUES (?, ?, ?, 'karyawan', '', ?, ?, ?, ?, ${isSuper ? 'CURRENT_TIMESTAMP' : 'NULL'})
-    `).run(username, hash, nama, accountStatus, employeeNo, namaOutlet, approvedBy);
+      INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, employee_id, company_id, approved_by, approved_at)
+      VALUES (?, ?, ?, 'karyawan', '', ?, ?, ?, ?, ?, ?, ${isSuper ? 'CURRENT_TIMESTAMP' : 'NULL'})
+    `).run(username, hash, nama, accountStatus, employeeNo, namaOutlet, matchedEmp ? matchedEmp.id : null, matchedEmp ? matchedEmp.company_id : null, approvedBy);
 
     const msg = isSuper
       ? `Akun karyawan @${username} langsung aktif (di-ACC oleh Super Admin).`
@@ -217,10 +235,16 @@ module.exports = function ({ loginLimiter } = {}) {
     }
 
     const hash = await bcrypt.hash(password, 10);
+    const matchedEmp = db.sqlite.prepare(`
+      SELECT id, company_id FROM attendance_employees
+      WHERE employee_no = ? AND (? = '' OR LOWER(nama_outlet) = LOWER(?))
+      LIMIT 1
+    `).get(employeeNo, namaOutlet, namaOutlet);
+
     db.sqlite.prepare(`
-      INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet)
-      VALUES (?, ?, ?, 'karyawan', '', 'pending', ?, ?)
-    `).run(username, hash, nama, employeeNo, namaOutlet);
+      INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, employee_id, company_id)
+      VALUES (?, ?, ?, 'karyawan', '', 'pending', ?, ?, ?, ?)
+    `).run(username, hash, nama, employeeNo, namaOutlet, matchedEmp ? matchedEmp.id : null, matchedEmp ? matchedEmp.company_id : null);
 
     res.redirect('/karyawan/daftar?success=' + encodeURIComponent('Pengajuan akun berhasil dikirim! Akun Anda dapat digunakan setelah di-ACC oleh Super Admin.'));
   });
@@ -232,6 +256,7 @@ module.exports = function ({ loginLimiter } = {}) {
     const role = getSessionRole(req);
     const isAdminViewer = ['superadmin', 'admin', 'hr'].includes(role);
     const allEmployees = getAllEmployees();
+    const selectedOutlet = String(req.query.outlet || '').trim();
 
     let currentEmp = null;
     if (isAdminViewer && req.query.emp_id) {
@@ -240,19 +265,31 @@ module.exports = function ({ loginLimiter } = {}) {
     }
 
     if (!currentEmp && !isAdminViewer) {
+      const userEmpId = req.session.user.employee_id ? Number(req.session.user.employee_id) : null;
       const empNo = String(req.session.user.employee_no || '').trim();
       const outlet = String(req.session.user.nama_outlet || '').trim();
       const uName = normName(req.session.user.nama);
-      currentEmp = allEmployees.find((e) =>
-        (empNo && e.employee_no === empNo && (!outlet || e.nama_outlet === outlet))
-      ) || allEmployees.find((e) => empNo && e.employee_no === empNo)
+      currentEmp = (userEmpId ? allEmployees.find((e) => e.id === userEmpId) : null)
+        || allEmployees.find((e) => (empNo && e.employee_no === empNo && (!outlet || e.nama_outlet === outlet)))
+        || allEmployees.find((e) => empNo && e.employee_no === empNo)
         || allEmployees.find((e) => uName && normName(e.nama_resmi) === uName)
         || null;
     }
 
-    if (!currentEmp && isAdminViewer) {
-      currentEmp = allEmployees[0] || null;
+    const viewMode = (!currentEmp && isAdminViewer) ? 'directory' : 'summary';
+
+    const outletCounts = {};
+    for (const e of allEmployees) {
+      const key = e.nama_outlet || 'Lainnya';
+      outletCounts[key] = (outletCounts[key] || 0) + 1;
     }
+    const outletsSummary = Object.entries(outletCounts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    const filteredEmployees = selectedOutlet
+      ? allEmployees.filter((e) => (e.nama_outlet || '') === selectedOutlet)
+      : allEmployees;
 
     const schedulesSnap = getSnapshot('schedules');
     const workingHoursSnap = getSnapshot('working_hour');
@@ -264,29 +301,35 @@ module.exports = function ({ loginLimiter } = {}) {
     const bonusSnap = getSnapshot('rekap_bonus');
     const syncStatus = getSyncStatus();
 
-    const mySchedules = matchEmployeeRows(schedulesSnap.rows, currentEmp);
-    const myDailyAtt = matchEmployeeRows(dailyAttSnap.rows, currentEmp);
-    const myRekapAbs = matchEmployeeRows(rekapAbsSnap.rows, currentEmp);
-    const myOvertimes = matchEmployeeRows(overtimesSnap.rows, currentEmp);
-    const myCuti = matchEmployeeRows(cutiSnap.rows, currentEmp);
-    const myEvaluasi = matchEmployeeRows(evaluasiSnap.rows, currentEmp);
-    const myBonus = matchEmployeeRows(bonusSnap.rows, currentEmp);
+    const mySchedules = currentEmp ? matchEmployeeRows(schedulesSnap.rows, currentEmp) : [];
+    const myDailyAtt = currentEmp ? matchEmployeeRows(dailyAttSnap.rows, currentEmp) : [];
+    const myRekapAbs = currentEmp ? matchEmployeeRows(rekapAbsSnap.rows, currentEmp) : [];
+    const myOvertimes = currentEmp ? matchEmployeeRows(overtimesSnap.rows, currentEmp) : [];
+    const myCuti = currentEmp ? matchEmployeeRows(cutiSnap.rows, currentEmp) : [];
+    const myEvaluasi = currentEmp ? matchEmployeeRows(evaluasiSnap.rows, currentEmp) : [];
+    const myBonus = currentEmp ? matchEmployeeRows(bonusSnap.rows, currentEmp) : [];
 
     let myTapLogs = [];
     if (currentEmp) {
       myTapLogs = db.sqlite.prepare(`
-        SELECT waktu_absen, status_absen, verify_mode, nama_outlet, merk
-        FROM attendance_logs
-        WHERE employee_no = ? AND (? = '' OR nama_outlet = ?)
-        ORDER BY waktu_absen DESC LIMIT 40
-      `).all(currentEmp.employee_no, currentEmp.nama_outlet || '', currentEmp.nama_outlet || '');
+        SELECT l.waktu_absen, l.status_absen, l.verify_mode, l.nama_outlet, l.merk, d.nama_alat
+        FROM attendance_logs l
+        LEFT JOIN attendance_devices d ON d.id = l.device_id
+        WHERE l.employee_id = ?
+           OR (l.employee_id IS NULL AND l.employee_no = ? AND (? = '' OR LOWER(l.nama_outlet) = LOWER(?)))
+        ORDER BY l.waktu_absen DESC LIMIT 40
+      `).all(currentEmp.id, currentEmp.employee_no, currentEmp.nama_outlet || '', currentEmp.nama_outlet || '');
     }
 
     res.render('karyawan_portal', {
       user: req.session.user,
       active: 'karyawan_portal',
+      viewMode,
       isAdminViewer,
       allEmployees: isAdminViewer ? allEmployees : [],
+      filteredEmployees: isAdminViewer ? filteredEmployees : [],
+      outletsSummary,
+      selectedOutlet,
       currentEmp,
       scheduleHeaders: schedulesSnap.headers || [],
       mySchedules,

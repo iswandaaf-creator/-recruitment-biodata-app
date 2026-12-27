@@ -9,7 +9,7 @@ const db = require('../db');
 const { safeJsonParse } = require('../utils/securityHelpers');
 
 const ATTENDAPP_ENDPOINTS = [
-  { key: 'karyawan', path: '/employe' },
+  { key: 'karyawan', path: '/employe?company_id=' },
   { key: 'company', path: '/company' },
   { key: 'locations', path: '/locations' },
   { key: 'division', path: '/division' },
@@ -86,34 +86,80 @@ function extractFirstTable(html) {
   const thead = (tbl.match(/<thead[^>]*>([\s\S]*?)<\/thead>/i) || [])[1] || '';
   const headers = [...thead.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((m) => cleanText(m[1]));
   const tbody = (tbl.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i) || [])[1] || '';
-  const rows = [...tbody.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((tr) =>
-    [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((td) => cleanText(td[1]))
-  ).filter((r) => r.length > 0);
+  const trMatches = [...tbody.matchAll(/<tr([^>]*)>([\s\S]*?)<\/tr>/gi)];
+  const rows = [];
+  const rowMetas = [];
+  for (const tr of trMatches) {
+    const attrs = tr[1] || '';
+    const cells = [...tr[2].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((td) => cleanText(td[1]));
+    if (!cells.length) continue;
+    rows.push(cells);
+    let meta = null;
+    const dm = attrs.match(/data-employe=(?:'([^']*)'|"([^"]*)")/i);
+    if (dm) {
+      const decoded = (dm[1] || dm[2] || '')
+        .replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;|&#39;/g, "'");
+      meta = safeJsonParse(decoded, null);
+    }
+    rowMetas.push(meta);
+  }
 
   const actionIdx = headers.findIndex((h) => /^aksi$/i.test(h));
   const cleanHeaders = actionIdx >= 0 ? headers.filter((_, i) => i !== actionIdx) : headers;
   const cleanRows = actionIdx >= 0 ? rows.map((r) => r.filter((_, i) => i !== actionIdx)) : rows;
-  const objects = cleanRows.map((r) => {
+  const objects = cleanRows.map((r, rIdx) => {
     const obj = {};
     cleanHeaders.forEach((h, i) => { obj[h || `col_${i + 1}`] = r[i] ?? ''; });
+    if (rowMetas[rIdx]) obj._meta = rowMetas[rIdx];
     return obj;
   });
   return { headers: cleanHeaders, rows: objects };
 }
 
+function resolveCompanyIdForOutlet(outletName, companiesList) {
+  const n = String(outletName || '').toLowerCase().trim();
+  if (!n || !Array.isArray(companiesList)) return null;
+  const aliases = [
+    { match: /whims\s*(sula|sultan\s*agung)/i, target: /whims\s*sula/i },
+    { match: /whims\s*solo/i, target: /whims\s*solo/i },
+    { match: /kov\s*(sultan\s*agung|sula|holding)/i, target: /kov\s*koffie\s*sula/i },
+    { match: /kov\s*heritage/i, target: /heritage/i },
+    { match: /kov\s*motion/i, target: /motion/i },
+    { match: /kov\s*factory|rinjani/i, target: /factory|rinjani/i },
+    { match: /kov\s*lab|ngaliyan/i, target: /lab|ngaliyan/i },
+    { match: /kov\s*montre|salatiga/i, target: /montre|salatiga/i }
+  ];
+  for (const a of aliases) {
+    if (a.match.test(n)) {
+      const hit = companiesList.find((c) => a.target.test(c.nama_outlet || ''));
+      if (hit) return hit.id;
+    }
+  }
+  const direct = companiesList.find((c) =>
+    n.includes((c.nama_outlet || '').toLowerCase()) || (c.nama_outlet || '').toLowerCase().includes(n)
+  );
+  return direct ? direct.id : null;
+}
+
 function upsertEmployeesFromRows(rows) {
   if (!Array.isArray(rows) || !rows.length) return { inserted: 0, updated: 0 };
+  const companiesList = db.sqlite.prepare('SELECT id, nama_outlet FROM companies').all();
   const checkEmp = db.sqlite.prepare('SELECT id FROM attendance_employees WHERE employee_no = ? AND nama_outlet = ?');
   const insEmp = db.sqlite.prepare(`
     INSERT INTO attendance_employees (
       nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan,
-      email, nik, jenis_kelamin, lama_bekerja, bank, no_rekening, nama_rekening, bpjs_kesehatan, bpjs_tk, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      email, nik, jenis_kelamin, lama_bekerja, bank, no_rekening, nama_rekening, bpjs_kesehatan, bpjs_tk,
+      attendapp_id, company_id, hired_date, address, tgl_gajian, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
   `);
   const updEmp = db.sqlite.prepare(`
     UPDATE attendance_employees SET
       raw_name = ?, nama_resmi = ?, divisi = ?, jabatan = ?,
       email = ?, nik = ?, jenis_kelamin = ?, lama_bekerja = ?, bank = ?, no_rekening = ?, nama_rekening = ?, bpjs_kesehatan = ?, bpjs_tk = ?,
+      attendapp_id = COALESCE(?, attendapp_id), company_id = COALESCE(?, company_id),
+      hired_date = CASE WHEN ? != '' THEN ? ELSE hired_date END,
+      address = CASE WHEN ? != '' THEN ? ELSE address END,
+      tgl_gajian = COALESCE(?, tgl_gajian),
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
   `);
@@ -121,33 +167,120 @@ function upsertEmployeesFromRows(rows) {
   let inserted = 0;
   let updated = 0;
   for (const k of rows) {
-    const empNo = String(k['ID'] || '').trim();
-    const nama = String(k['Nama'] || '').trim();
+    const meta = k._meta || {};
+    const empNo = String(k['ID'] || meta.id_on_company || '').trim();
+    const nama = String(k['Nama'] || meta.name || '').trim();
     const posisi = String(k['Posisi'] || '').trim();
     const divisi = String(k['Divisi'] || '').trim() || 'Operasional';
     const outlet = String(k['Badan Usaha'] || '').trim() || 'KOV Group';
     if (!empNo && !nama) continue;
 
-    const email = String(k['Email'] || '').trim();
-    const nik = String(k['NIK'] || '').trim();
-    const gender = String(k['Jenis Kelamin'] || '').trim();
+    const email = String(k['Email'] || meta.email || '').trim();
+    const nik = String(k['NIK'] || meta.nik || '').trim();
+    const gender = String(k['Jenis Kelamin'] || (meta.gender === 'L' ? 'Laki-laki' : meta.gender === 'P' ? 'Perempuan' : '')).trim();
     const lama = String(k['Lama Bekerja'] || '').trim();
-    const bank = String(k['Bank'] || '').trim();
-    const noRek = String(k['No Rekening'] || '').trim();
-    const namaRek = String(k['Nama Rekening'] || '').trim();
+    const bank = String(k['Bank'] || meta.bank || '').trim();
+    const noRek = String(k['No Rekening'] || meta.no_rekening || '').trim();
+    const namaRek = String(k['Nama Rekening'] || meta.nama_rekening || '').trim();
     const bpjsKes = String(k['BPJS Kesehatan'] || '').trim();
     const bpjsTk = String(k['BPJS TK'] || '').trim();
+    const attendappId = meta.id ? Number(meta.id) : null;
+    const companyId = resolveCompanyIdForOutlet(outlet, companiesList);
+    const hiredDate = String(meta.hired || '').trim();
+    const address = String(meta.address || '').trim();
+    const tglGajian = meta.tgl_gajian ? Number(meta.tgl_gajian) : 25;
 
     const ex = checkEmp.get(empNo, outlet);
     if (ex) {
-      updEmp.run(nama, nama, divisi, posisi, email, nik, gender, lama, bank, noRek, namaRek, bpjsKes, bpjsTk, ex.id);
+      updEmp.run(
+        nama, nama, divisi, posisi, email, nik, gender, lama, bank, noRek, namaRek, bpjsKes, bpjsTk,
+        attendappId, companyId, hiredDate, hiredDate, address, address, tglGajian, ex.id
+      );
       updated++;
     } else {
-      insEmp.run(outlet, empNo, nama, nama, divisi, posisi, email, nik, gender, lama, bank, noRek, namaRek, bpjsKes, bpjsTk);
+      insEmp.run(
+        outlet, empNo, nama, nama, divisi, posisi, email, nik, gender, lama, bank, noRek, namaRek, bpjsKes, bpjsTk,
+        attendappId, companyId, hiredDate, address, tglGajian
+      );
       inserted++;
     }
   }
   return { inserted, updated };
+}
+
+function reconcileRelations() {
+  const companiesList = db.sqlite.prepare('SELECT id, nama_outlet FROM companies').all();
+  const devices = db.sqlite.prepare('SELECT id, nama_outlet, nama_alat, company_id FROM attendance_devices').all();
+  const updDevComp = db.sqlite.prepare('UPDATE attendance_devices SET company_id = ? WHERE id = ?');
+  for (const d of devices) {
+    const cid = resolveCompanyIdForOutlet(d.nama_outlet, companiesList);
+    if (cid && d.company_id !== cid) updDevComp.run(cid, d.id);
+  }
+
+  const emps = db.sqlite.prepare('SELECT id, nama_outlet, employee_no, nama_resmi, nik, company_id, candidate_id FROM attendance_employees').all();
+  const updEmpComp = db.sqlite.prepare('UPDATE attendance_employees SET company_id = COALESCE(?, company_id), candidate_id = COALESCE(?, candidate_id) WHERE id = ?');
+  const findCandByNik = db.sqlite.prepare("SELECT id FROM candidates WHERE nomor_ktp = ? AND ? != '' LIMIT 1");
+  for (const e of emps) {
+    const cid = e.company_id || resolveCompanyIdForOutlet(e.nama_outlet, companiesList);
+    const cand = (!e.candidate_id && e.nik) ? findCandByNik.get(e.nik, e.nik) : null;
+    if ((cid && cid !== e.company_id) || cand) {
+      updEmpComp.run(cid, cand ? cand.id : null, e.id);
+    }
+  }
+
+  // Link attendance_logs.device_id & normalize nama_outlet when log stored device name (e.g. 'Absen Whims Sula')
+  db.sqlite.exec(`
+    UPDATE attendance_logs
+    SET device_id = (SELECT d.id FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1),
+        nama_outlet = COALESCE((SELECT d.nama_outlet FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1), nama_outlet)
+    WHERE (device_id = 0 OR device_id IS NULL)
+      AND EXISTS (SELECT 1 FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet));
+  `);
+
+  // Set attendance_logs.company_id from attendance_devices
+  db.sqlite.exec(`
+    UPDATE attendance_logs
+    SET company_id = COALESCE(
+      (SELECT d.company_id FROM attendance_devices d WHERE d.id = attendance_logs.device_id AND d.company_id IS NOT NULL LIMIT 1),
+      (SELECT d.company_id FROM attendance_devices d WHERE LOWER(d.nama_outlet) = LOWER(attendance_logs.nama_outlet) AND d.company_id IS NOT NULL LIMIT 1)
+    )
+    WHERE company_id IS NULL;
+  `);
+
+  // Link attendance_logs.employee_id & hydrate nama_karyawan where missing
+  db.sqlite.exec(`
+    UPDATE attendance_logs
+    SET employee_id = (
+      SELECT e.id FROM attendance_employees e
+      WHERE e.employee_no = attendance_logs.employee_no
+        AND (LOWER(e.nama_outlet) = LOWER(attendance_logs.nama_outlet) OR (e.company_id IS NOT NULL AND e.company_id = attendance_logs.company_id))
+      LIMIT 1
+    )
+    WHERE employee_id IS NULL;
+  `);
+
+  db.sqlite.exec(`
+    UPDATE attendance_logs
+    SET nama_karyawan = (SELECT e.nama_resmi FROM attendance_employees e WHERE e.id = attendance_logs.employee_id)
+    WHERE employee_id IS NOT NULL
+      AND (nama_karyawan IS NULL OR nama_karyawan = '' OR nama_karyawan LIKE '%Tanpa Relasi%');
+  `);
+
+  // Link users (role='karyawan') -> attendance_employees.id & company_id
+  db.sqlite.exec(`
+    UPDATE users
+    SET employee_id = (
+          SELECT e.id FROM attendance_employees e
+          WHERE e.employee_no = users.employee_no AND (users.nama_outlet = '' OR LOWER(e.nama_outlet) = LOWER(users.nama_outlet))
+          LIMIT 1
+        ),
+        company_id = (
+          SELECT e.company_id FROM attendance_employees e
+          WHERE e.employee_no = users.employee_no AND (users.nama_outlet = '' OR LOWER(e.nama_outlet) = LOWER(users.nama_outlet))
+          LIMIT 1
+        )
+    WHERE role = 'karyawan' AND employee_no != '' AND employee_id IS NULL;
+  `);
 }
 
 function syncDevicesAndEvents(alatHtml, eventRows) {
@@ -262,6 +395,7 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
 
     const empResult = upsertEmployeesFromRows(empRows);
     const devResult = syncDevicesAndEvents(alatHtml, eventRows);
+    reconcileRelations();
     const summary = `Karyawan: ${empRows.length} (+${empResult.inserted}/${empResult.updated} upd), Alat: ${devResult.devices}, Log Baru: ${devResult.logsInserted}`;
 
     db.sqlite.prepare('INSERT INTO attendapp_sync_log (trigger_type, status, summary) VALUES (?, ?, ?)').run(trigger, 'success', summary);
@@ -314,6 +448,7 @@ function startAutoSyncLoop(intervalMs = 2 * 60 * 1000) {
 module.exports = {
   ATTENDAPP_ENDPOINTS,
   syncAllFromAttendApp,
+  reconcileRelations,
   getSnapshot,
   getSyncStatus,
   startAutoSyncLoop

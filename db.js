@@ -479,6 +479,8 @@ db.serialize(() => {
       account_status TEXT DEFAULT 'active',
       employee_no TEXT DEFAULT '',
       nama_outlet TEXT DEFAULT '',
+      employee_id INTEGER DEFAULT NULL,
+      company_id INTEGER DEFAULT NULL,
       approved_by TEXT DEFAULT '',
       approved_at DATETIME DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -489,6 +491,8 @@ db.serialize(() => {
       `ALTER TABLE users ADD COLUMN account_status TEXT DEFAULT 'active'`,
       `ALTER TABLE users ADD COLUMN employee_no TEXT DEFAULT ''`,
       `ALTER TABLE users ADD COLUMN nama_outlet TEXT DEFAULT ''`,
+      `ALTER TABLE users ADD COLUMN employee_id INTEGER DEFAULT NULL`,
+      `ALTER TABLE users ADD COLUMN company_id INTEGER DEFAULT NULL`,
       `ALTER TABLE users ADD COLUMN approved_by TEXT DEFAULT ''`,
       `ALTER TABLE users ADD COLUMN approved_at DATETIME DEFAULT NULL`
     ];
@@ -818,6 +822,11 @@ db.serialize(() => {
       nama_rekening TEXT DEFAULT '',
       bpjs_kesehatan TEXT DEFAULT '',
       bpjs_tk TEXT DEFAULT '',
+      attendapp_id INTEGER DEFAULT NULL,
+      company_id INTEGER DEFAULT NULL,
+      hired_date TEXT DEFAULT '',
+      address TEXT DEFAULT '',
+      tgl_gajian INTEGER DEFAULT 25,
       candidate_id INTEGER DEFAULT NULL,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(nama_outlet, employee_no)
@@ -832,11 +841,25 @@ db.serialize(() => {
       `ALTER TABLE attendance_employees ADD COLUMN no_rekening TEXT DEFAULT ''`,
       `ALTER TABLE attendance_employees ADD COLUMN nama_rekening TEXT DEFAULT ''`,
       `ALTER TABLE attendance_employees ADD COLUMN bpjs_kesehatan TEXT DEFAULT ''`,
-      `ALTER TABLE attendance_employees ADD COLUMN bpjs_tk TEXT DEFAULT ''`
+      `ALTER TABLE attendance_employees ADD COLUMN bpjs_tk TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN attendapp_id INTEGER DEFAULT NULL`,
+      `ALTER TABLE attendance_employees ADD COLUMN company_id INTEGER DEFAULT NULL`,
+      `ALTER TABLE attendance_employees ADD COLUMN hired_date TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN address TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN tgl_gajian INTEGER DEFAULT 25`,
+      `ALTER TABLE attendance_devices ADD COLUMN company_id INTEGER DEFAULT NULL`,
+      `ALTER TABLE attendance_logs ADD COLUMN employee_id INTEGER DEFAULT NULL`,
+      `ALTER TABLE attendance_logs ADD COLUMN company_id INTEGER DEFAULT NULL`
     ];
     for (const sql of empMigrations) {
       try { sqlite.exec(sql); } catch (e) {}
     }
+    try {
+      sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_emp_company ON attendance_employees(company_id);');
+      sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_emp_no ON attendance_employees(employee_no);');
+      sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_logs_emp_id ON attendance_logs(employee_id);');
+      sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_logs_comp_id ON attendance_logs(company_id);');
+    } catch (e) {}
   });
 
   // Snapshot seluruh modul sinkronisasi realtime dari AttendApp (attd.kovcc.web.id)
