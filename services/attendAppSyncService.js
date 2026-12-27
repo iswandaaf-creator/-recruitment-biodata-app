@@ -91,7 +91,15 @@ function extractFirstTable(html) {
   const rowMetas = [];
   for (const tr of trMatches) {
     const attrs = tr[1] || '';
-    const cells = [...tr[2].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((td) => cleanText(td[1]));
+    const cells = [...tr[2].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((td) => {
+      const inner = td[1] || '';
+      if (/<select[\s>]/i.test(inner)) {
+        const selOpt = inner.match(/<option[^>]*selected[^>]*>([\s\S]*?)<\/option>/i);
+        const val = selOpt ? cleanText(selOpt[1]) : '';
+        return (!val || /^pilih/i.test(val)) ? '-' : val;
+      }
+      return cleanText(inner);
+    });
     if (!cells.length) continue;
     rows.push(cells);
     let meta = null;
@@ -208,6 +216,80 @@ function upsertEmployeesFromRows(rows) {
   return { inserted, updated };
 }
 
+function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows) {
+  const companiesList = db.sqlite.prepare('SELECT id, nama_outlet FROM companies').all();
+  if (Array.isArray(whRows) && whRows.length) {
+    const upsertWh = db.sqlite.prepare(`
+      INSERT INTO working_hours (nama_jadwal, kode, jam_masuk, jam_pulang, scope_level, terkait_dengan, nama_outlet, company_id, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(nama_jadwal, kode, jam_masuk, jam_pulang, terkait_dengan) DO UPDATE SET
+        scope_level = excluded.scope_level,
+        nama_outlet = excluded.nama_outlet,
+        company_id = COALESCE(excluded.company_id, working_hours.company_id),
+        updated_at = CURRENT_TIMESTAMP
+    `);
+    for (const r of whRows) {
+      const nama = String(r['Nama'] || '').trim();
+      const kode = String(r['Singkatan'] || '').trim();
+      const masuk = String(r['Jam Masuk'] || '').trim();
+      const pulang = String(r['Jam Keluar'] || '').trim();
+      const scope = String(r['Untuk'] || '').trim();
+      const terkait = String(r['Terkait dengan'] || '').trim();
+      if (!nama || !masuk) continue;
+      const outlet = terkait.split('->')[0].trim();
+      const compId = resolveCompanyIdForOutlet(outlet, companiesList);
+      upsertWh.run(nama, kode, masuk, pulang, scope, terkait, outlet, compId);
+    }
+  }
+
+  if (Array.isArray(schRows) && schRows.length) {
+    const dayKeys = (schHeaders || []).slice(2, 9);
+    const periodeLabel = dayKeys.length ? `${dayKeys[0]} - ${dayKeys[dayKeys.length - 1]}` : '';
+    const allEmps = db.sqlite.prepare('SELECT id, nama_resmi, raw_name, nama_outlet, company_id FROM attendance_employees').all();
+
+    const upsertSch = db.sqlite.prepare(`
+      INSERT INTO employee_schedules (
+        employee_id, employee_name_raw, nama_outlet, company_id, periode_label,
+        senin, selasa, rabu, kamis, jumat, sabtu, minggu, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(employee_name_raw) DO UPDATE SET
+        employee_id = COALESCE(excluded.employee_id, employee_schedules.employee_id),
+        nama_outlet = CASE WHEN excluded.nama_outlet != '' THEN excluded.nama_outlet ELSE employee_schedules.nama_outlet END,
+        company_id = COALESCE(excluded.company_id, employee_schedules.company_id),
+        periode_label = excluded.periode_label,
+        senin = excluded.senin, selasa = excluded.selasa, rabu = excluded.rabu,
+        kamis = excluded.kamis, jumat = excluded.jumat, sabtu = excluded.sabtu, minggu = excluded.minggu,
+        updated_at = CURRENT_TIMESTAMP
+    `);
+
+    const norm = (s) => String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    for (const r of schRows) {
+      const empRaw = String(r['Nama'] || '').trim();
+      if (!empRaw) continue;
+      const lowerRaw = empRaw.toLowerCase();
+      let matchedEmp = allEmps.find((e) => {
+        const b = norm(e.nama_resmi || e.raw_name);
+        return b && lowerRaw.startsWith(b + ' ');
+      });
+      if (!matchedEmp) {
+        matchedEmp = allEmps.find((e) => {
+          const b = norm(e.nama_resmi || e.raw_name);
+          return b && b.length >= 3 && lowerRaw.includes(b);
+        });
+      }
+      const compId = matchedEmp ? matchedEmp.company_id : resolveCompanyIdForOutlet(empRaw, companiesList);
+      const outlet = matchedEmp ? matchedEmp.nama_outlet : '';
+      const vals = dayKeys.map((k) => String(r[k] || '-').trim() || '-');
+      while (vals.length < 7) vals.push('-');
+      upsertSch.run(
+        matchedEmp ? matchedEmp.id : null,
+        empRaw, outlet, compId, periodeLabel,
+        vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], vals[6]
+      );
+    }
+  }
+}
+
 function reconcileRelations() {
   const companiesList = db.sqlite.prepare('SELECT id, nama_outlet FROM companies').all();
   const devices = db.sqlite.prepare('SELECT id, nama_outlet, nama_alat, company_id FROM attendance_devices').all();
@@ -230,9 +312,12 @@ function reconcileRelations() {
 
   // Link attendance_logs.device_id & normalize nama_outlet when log stored device name (e.g. 'Absen Whims Sula')
   db.sqlite.exec(`
-    UPDATE attendance_logs
+    UPDATE OR IGNORE attendance_logs
     SET device_id = (SELECT d.id FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1),
         nama_outlet = COALESCE((SELECT d.nama_outlet FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1), nama_outlet)
+    WHERE (device_id = 0 OR device_id IS NULL)
+      AND EXISTS (SELECT 1 FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet));
+    DELETE FROM attendance_logs
     WHERE (device_id = 0 OR device_id IS NULL)
       AND EXISTS (SELECT 1 FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet));
   `);
@@ -382,6 +467,9 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
     let alatHtml = '';
     let eventRows = [];
     let empRows = [];
+    let whRows = [];
+    let schHeaders = [];
+    let schRows = [];
 
     for (const ep of ATTENDAPP_ENDPOINTS) {
       const res = await httpReq(`${baseUrl}${ep.path}`, { headers: hdr });
@@ -389,6 +477,8 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
       const { headers, rows } = extractFirstTable(res.body);
       if (ep.key === 'karyawan') empRows = rows;
       if (ep.key === 'event_absensi') eventRows = rows;
+      if (ep.key === 'working_hour') whRows = rows;
+      if (ep.key === 'schedules') { schHeaders = headers; schRows = rows; }
       counts[ep.key] = rows.length;
       upsertSnap.run(ep.key, ep.path, rows.length, JSON.stringify(headers), JSON.stringify(rows));
     }
@@ -396,6 +486,7 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
     const empResult = upsertEmployeesFromRows(empRows);
     const devResult = syncDevicesAndEvents(alatHtml, eventRows);
     reconcileRelations();
+    syncWorkingHoursAndSchedules(whRows, schHeaders, schRows);
     const summary = `Karyawan: ${empRows.length} (+${empResult.inserted}/${empResult.updated} upd), Alat: ${devResult.devices}, Log Baru: ${devResult.logsInserted}`;
 
     db.sqlite.prepare('INSERT INTO attendapp_sync_log (trigger_type, status, summary) VALUES (?, ?, ?)').run(trigger, 'success', summary);

@@ -234,7 +234,37 @@
 
             <div class="kov-card mb-4">
               <div class="kov-card-header">
-                <h5 class="kov-card-title m-0">Master Jam Kerja / Shift (<%= (workingHours.rows || []).length %>)</h5>
+                <h5 class="kov-card-title m-0">Ringkasan Master Jam Kerja (<%= (workingHoursSummary || []).length %> Pola Shift Unik)</h5>
+              </div>
+              <div class="table-responsive">
+                <table class="table kov-table align-middle mb-0 searchable-table">
+                  <thead>
+                    <tr>
+                      <th class="ps-3">Nama Jadwal</th>
+                      <th>Kode</th>
+                      <th>Jam Masuk</th>
+                      <th>Jam Pulang</th>
+                      <th>Dipakai di Outlet</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% (workingHoursSummary || []).forEach(w => { %>
+                      <tr>
+                        <td class="ps-3 fw-bold"><%= w.nama_jadwal %></td>
+                        <td><span class="status-pill pill-emerald"><%= w.kode || '-' %></span></td>
+                        <td class="fw-semibold" style="font-variant-numeric: tabular-nums;"><%= w.jam_masuk %></td>
+                        <td class="fw-semibold" style="font-variant-numeric: tabular-nums;"><%= w.jam_pulang %></td>
+                        <td class="small text-muted"><%= w.outlets_label || '-' %> (<%= w.outlet_count %> outlet)</td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="kov-card mb-4">
+              <div class="kov-card-header">
+                <h5 class="kov-card-title m-0">Master Jam Kerja Detail per Outlet/Divisi (<%= (workingHours.rows || []).length %>)</h5>
               </div>
               <div class="table-responsive">
                 <table class="table kov-table align-middle mb-0 searchable-table">

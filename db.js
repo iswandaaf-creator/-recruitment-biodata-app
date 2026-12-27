@@ -884,6 +884,43 @@ db.serialize(() => {
       synced_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  // Master Jam Kerja (Working Hours) dari AttendApp
+  db.run(`
+    CREATE TABLE IF NOT EXISTS working_hours (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nama_jadwal TEXT NOT NULL,
+      kode TEXT DEFAULT '',
+      jam_masuk TEXT NOT NULL,
+      jam_pulang TEXT NOT NULL,
+      scope_level TEXT DEFAULT '',
+      terkait_dengan TEXT DEFAULT '',
+      nama_outlet TEXT DEFAULT '',
+      company_id INTEGER DEFAULT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(nama_jadwal, kode, jam_masuk, jam_pulang, terkait_dengan)
+    )
+  `);
+
+  // Jadwal Mingguan Karyawan terstruktur + relasi ke attendance_employees & companies
+  db.run(`
+    CREATE TABLE IF NOT EXISTS employee_schedules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER DEFAULT NULL,
+      employee_name_raw TEXT UNIQUE NOT NULL,
+      nama_outlet TEXT DEFAULT '',
+      company_id INTEGER DEFAULT NULL,
+      periode_label TEXT DEFAULT '',
+      senin TEXT DEFAULT '-',
+      selasa TEXT DEFAULT '-',
+      rabu TEXT DEFAULT '-',
+      kamis TEXT DEFAULT '-',
+      jumat TEXT DEFAULT '-',
+      sabtu TEXT DEFAULT '-',
+      minggu TEXT DEFAULT '-',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
 });
 
 // Expose raw handle for the SQLite session store (services/sqliteSessionStore.js).

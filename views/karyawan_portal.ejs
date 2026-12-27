@@ -186,17 +186,37 @@
               </div>
             </div>
 
-            <!-- Jadwal Mingguan -->
+            <!-- Jadwal Mingguan + Jam Masuk & Pulang -->
             <div class="kov-card mb-3">
-              <div class="kov-card-header"><h5 class="kov-card-title m-0">Jadwal Kerja Mingguan</h5></div>
+              <div class="kov-card-header d-flex justify-content-between align-items-center">
+                <h5 class="kov-card-title m-0">Jadwal Kerja Mingguan &amp; Jam Masuk/Pulang</h5>
+              </div>
               <div class="table-responsive">
                 <table class="table kov-table align-middle mb-0">
-                  <thead><tr><% scheduleHeaders.forEach(h => { %><th><%= h %></th><% }); %></tr></thead>
+                  <thead>
+                    <tr>
+                      <% if (myScheduleDays && myScheduleDays.length) { %>
+                        <% myScheduleDays.forEach(d => { %><th><%= d.dayLabel %></th><% }); %>
+                      <% } else { %>
+                        <% scheduleHeaders.slice(2).forEach(h => { %><th><%= h %></th><% }); %>
+                      <% } %>
+                    </tr>
+                  </thead>
                   <tbody>
-                    <% if (!mySchedules.length) { %><tr><td colspan="9" class="text-center py-3 text-muted">Belum ada jadwal mingguan yang cocok.</td></tr><% } %>
-                    <% mySchedules.forEach(row => { %>
-                      <tr><% scheduleHeaders.forEach(h => { %><td class="small fw-semibold"><%= row[h] || '-' %></td><% }); %></tr>
-                    <% }); %>
+                    <% if (!myScheduleDays || !myScheduleDays.length) { %>
+                      <tr><td colspan="7" class="text-center py-3 text-muted">Belum ada jadwal mingguan yang cocok.</td></tr>
+                    <% } else { %>
+                      <tr>
+                        <% myScheduleDays.forEach(d => { %>
+                          <td>
+                            <div class="fw-bold small <%= /^off$/i.test(d.shiftName) ? 'text-muted' : 'text-dark' %>"><%= d.shiftName %></div>
+                            <% if (d.hours) { %>
+                              <div class="small" style="color: #166534; font-variant-numeric: tabular-nums;"><%= d.hours %></div>
+                            <% } %>
+                          </td>
+                        <% }); %>
+                      </tr>
+                    <% } %>
                   </tbody>
                 </table>
               </div>

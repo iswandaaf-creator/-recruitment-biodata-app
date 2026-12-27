@@ -55,6 +55,63 @@ function getAllEmployees() {
   `).all();
 }
 
+function getWorkingHoursSummary() {
+  const rows = db.sqlite.prepare(`
+    SELECT nama_jadwal, kode, jam_masuk, jam_pulang, scope_level, terkait_dengan, nama_outlet, company_id
+    FROM working_hours
+    ORDER BY jam_masuk ASC, nama_jadwal ASC
+  `).all();
+  const dedupMap = new Map();
+  for (const r of rows) {
+    const key = `${r.nama_jadwal.toLowerCase()}|${r.jam_masuk}|${r.jam_pulang}`;
+    if (!dedupMap.has(key)) {
+      dedupMap.set(key, {
+        nama_jadwal: r.nama_jadwal,
+        kode: r.kode,
+        jam_masuk: r.jam_masuk,
+        jam_pulang: r.jam_pulang,
+        outlets: new Set([r.nama_outlet].filter(Boolean))
+      });
+    } else if (r.nama_outlet) {
+      dedupMap.get(key).outlets.add(r.nama_outlet);
+    }
+  }
+  const summary = [...dedupMap.values()].map((item) => ({
+    ...item,
+    outlet_count: item.outlets.size,
+    outlets_label: [...item.outlets].slice(0, 3).join(', ') + (item.outlets.size > 3 ? ` +${item.outlets.size - 3}` : '')
+  }));
+  return { all: rows, summary };
+}
+
+function resolveShiftHours(shiftName, emp, allWh) {
+  const s = String(shiftName || '').trim();
+  if (!s || s === '-' || /^pilih/i.test(s)) return '';
+  if (/^off$/i.test(s)) return 'Libur';
+  const sLow = s.toLowerCase();
+  const divLow = String((emp && emp.divisi) || '').toLowerCase().trim();
+  const outletLow = String((emp && emp.nama_outlet) || '').toLowerCase().trim();
+  const compId = emp && emp.company_id ? Number(emp.company_id) : null;
+
+  const candidates = (allWh || []).filter((w) =>
+    w.nama_jadwal.toLowerCase() === sLow || w.kode.toLowerCase() === sLow
+  );
+  if (!candidates.length) return '';
+
+  const scored = candidates.map((w) => {
+    let score = 0;
+    const tLow = (w.terkait_dengan || '').toLowerCase();
+    if (compId && w.company_id === compId) score += 4;
+    if (outletLow && (w.nama_outlet || '').toLowerCase() === outletLow) score += 4;
+    if (divLow && tLow.includes(divLow)) score += 3;
+    if (w.nama_jadwal.toLowerCase() === sLow) score += 2;
+    return { w, score };
+  }).sort((a, b) => b.score - a.score);
+
+  const best = scored[0].w;
+  return `${best.jam_masuk} - ${best.jam_pulang}`;
+}
+
 module.exports = function ({ loginLimiter } = {}) {
   const router = express.Router();
   const applyLimiter = loginLimiter || ((req, res, next) => next());
@@ -91,6 +148,9 @@ module.exports = function ({ loginLimiter } = {}) {
       }
     }
 
+    const { all: whAll, summary: workingHoursSummary } = getWorkingHoursSummary();
+    const dbSchedules = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
+
     res.render('karyawan_admin', {
       user: req.session.user,
       active: 'karyawan_admin',
@@ -100,7 +160,10 @@ module.exports = function ({ loginLimiter } = {}) {
       pendingCount,
       syncStatus,
       schedules,
+      dbSchedules,
       workingHours,
+      workingHoursSummary,
+      whAll,
       dailyAttendance,
       rekapAbsensi,
       overtimes,
@@ -301,7 +364,34 @@ module.exports = function ({ loginLimiter } = {}) {
     const bonusSnap = getSnapshot('rekap_bonus');
     const syncStatus = getSyncStatus();
 
-    const mySchedules = currentEmp ? matchEmployeeRows(schedulesSnap.rows, currentEmp) : [];
+    const { all: whAll, summary: workingHoursSummary } = getWorkingHoursSummary();
+    let mySchedules = currentEmp ? matchEmployeeRows(schedulesSnap.rows, currentEmp) : [];
+    let myDbSchedule = currentEmp ? db.sqlite.prepare('SELECT * FROM employee_schedules WHERE employee_id = ? LIMIT 1').get(currentEmp.id) : null;
+    if (currentEmp && !mySchedules.length && myDbSchedule) {
+      const h = schedulesSnap.headers || ['#', 'Nama', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+      mySchedules = [{
+        [h[0] || '#']: '1',
+        [h[1] || 'Nama']: myDbSchedule.employee_name_raw,
+        [h[2] || 'Senin']: myDbSchedule.senin,
+        [h[3] || 'Selasa']: myDbSchedule.selasa,
+        [h[4] || 'Rabu']: myDbSchedule.rabu,
+        [h[5] || 'Kamis']: myDbSchedule.kamis,
+        [h[6] || 'Jumat']: myDbSchedule.jumat,
+        [h[7] || 'Sabtu']: myDbSchedule.sabtu,
+        [h[8] || 'Minggu']: myDbSchedule.minggu
+      }];
+    }
+    const dayHeaders = (schedulesSnap.headers || []).slice(2);
+    const myScheduleDays = (mySchedules.length && currentEmp)
+      ? dayHeaders.map((dayLabel) => {
+          const shiftName = mySchedules[0][dayLabel] || '-';
+          return {
+            dayLabel,
+            shiftName,
+            hours: resolveShiftHours(shiftName, currentEmp, whAll)
+          };
+        })
+      : [];
     const myDailyAtt = currentEmp ? matchEmployeeRows(dailyAttSnap.rows, currentEmp) : [];
     const myRekapAbs = currentEmp ? matchEmployeeRows(rekapAbsSnap.rows, currentEmp) : [];
     const myOvertimes = currentEmp ? matchEmployeeRows(overtimesSnap.rows, currentEmp) : [];
@@ -333,7 +423,9 @@ module.exports = function ({ loginLimiter } = {}) {
       currentEmp,
       scheduleHeaders: schedulesSnap.headers || [],
       mySchedules,
+      myScheduleDays,
       workingHours: workingHoursSnap.rows || [],
+      workingHoursSummary,
       myDailyAtt,
       myRekapAbs,
       myOvertimes,
