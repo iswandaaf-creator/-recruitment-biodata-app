@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Portal Karyawan - KOV Management</title>
+  <title>Tim &amp; Jadwal Outlet - KOV Portal</title>
   <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,58 +13,99 @@
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
   <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <style>
-    .kov-outlet-rail {
+    .kov-portal-body .small { font-size: 13px !important; }
+    .kov-table th { font-size: 12.5px; }
+    .kov-table td { font-size: 13.5px; }
+    /* Editorial Outlet Grid — clean flat sheets, no KPI tile slop */
+    .outlet-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 1199.98px) {
+      .outlet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 639.98px) {
+      .outlet-grid { grid-template-columns: 1fr; }
+    }
+    .outlet-sheet-card {
       background: #ffffff;
       border: 1px solid #e4e2da;
       border-radius: 12px;
-      overflow: hidden;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 140ms ease, background-color 140ms ease;
     }
-    .kov-outlet-rail-head {
-      padding: 12px 16px;
-      border-bottom: 1px solid #e4e2da;
-      font-size: 12px;
+    .outlet-sheet-card:hover {
+      border-color: #166534;
+      background: #fbfcfa;
+    }
+    .outlet-card-title {
+      font-size: 15.5px;
       font-weight: 700;
       color: #1f2923;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
     }
-    .kov-outlet-item {
+    .outlet-card-legal {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .outlet-card-count {
+      font-size: 22px;
+      font-weight: 700;
+      color: #166534;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .outlet-card-divs {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.5;
+    }
+    .outlet-card-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 10px 14px;
-      font-size: 12.5px;
+      padding-top: 12px;
+      border-top: 1px solid #e4e2da;
+      font-size: 13px;
       font-weight: 600;
-      color: #334155;
-      text-decoration: none;
-      border-bottom: 1px solid #f1f0ea;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-    .kov-outlet-item:last-child { border-bottom: 0; }
-    .kov-outlet-item:hover {
-      background: #f6f8f6;
       color: #166534;
     }
-    .kov-outlet-item.active {
-      background: #166534;
-      color: #ffffff;
+
+    /* Editorial Division Tabs */
+    .div-underline-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid #e4e2da;
+      padding-bottom: 0;
     }
-    .kov-outlet-count {
-      font-size: 11.5px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      padding: 2px 8px;
-      border-radius: 9999px;
-      background: #f1f5f9;
-      color: #334155;
-      flex-shrink: 0;
+    .div-tab-btn {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      margin-bottom: -1px;
     }
-    .kov-outlet-item.active .kov-outlet-count {
-      background: rgba(255, 255, 255, 0.22);
-      color: #ffffff;
+    .div-tab-btn:hover { color: #1f2923; }
+    .div-tab-btn.active {
+      color: #166534;
+      border-bottom-color: #166534;
     }
+
+    /* 7-Day Schedule Grid */
     .kov-week-grid {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -83,24 +124,38 @@
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
+    }
+    .kov-day-cell.is-today {
+      background: #ffffff;
+      border-color: #166534;
+      border-top-width: 3px;
     }
     .kov-day-cell.is-off {
       background: #f4f4f1;
     }
     .kov-day-label {
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 700;
-      color: #475569;
+      color: #334155;
       text-transform: capitalize;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .kov-day-today-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: #166534;
     }
     .kov-day-shift {
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 700;
-      color: #1e293b;
+      color: #1f2923;
     }
     .kov-day-hours {
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 600;
       color: #166534;
       font-variant-numeric: tabular-nums;
@@ -109,6 +164,17 @@
     .kov-day-cell.is-off .kov-day-hours {
       color: #475569;
     }
+    .profile-kv-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid #f1f0ea;
+      font-size: 13px;
+    }
+    .profile-kv-row:last-child { border-bottom: 0; }
+    .profile-kv-label { color: #475569; font-weight: 500; }
+    .profile-kv-val { color: #1f2923; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -122,256 +188,284 @@
           <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
             <i class="fas fa-bars" aria-hidden="true"></i>
           </button>
-          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;">Portal Karyawan</span>
-          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
-          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">
-            <%= viewMode === 'directory' ? (selectedOutlet || 'Semua Outlet') : (currentEmp ? currentEmp.nama_resmi : (user ? user.nama : 'Karyawan')) %>
-          </span>
+          <a href="/karyawan" class="d-none d-sm-inline text-decoration-none" style="color: #475569; font-size: 12.5px; font-weight: 600;">Portal Karyawan</a>
+          <% if (viewMode === 'outlet_list') { %>
+            <span class="d-none d-sm-inline" style="color: #94a3b8;">/</span>
+            <span class="text-truncate" style="color: #1f2923; font-size: 13px; font-weight: 700;"><%= selectedOutlet === 'all' ? 'Semua Outlet' : selectedOutlet %></span>
+          <% } else if (viewMode === 'summary' && currentEmp) { %>
+            <% if (isAdminViewer) { %>
+              <span class="d-none d-sm-inline" style="color: #94a3b8;">/</span>
+              <a href="/karyawan?outlet=<%= encodeURIComponent(currentEmp.nama_outlet) %>" class="d-none d-md-inline text-decoration-none text-truncate" style="color: #475569; font-size: 12.5px; font-weight: 600;"><%= currentEmp.nama_outlet %></a>
+            <% } %>
+            <span class="d-none d-sm-inline" style="color: #94a3b8;">/</span>
+            <span class="text-truncate" style="color: #1f2923; font-size: 13px; font-weight: 700;"><%= currentEmp.nama_resmi %></span>
+          <% } %>
         </div>
 
         <div class="d-flex align-items-center gap-2 flex-shrink-0">
-          <% if (viewMode === 'directory') { %>
+          <% if (viewMode === 'outlet_picker') { %>
             <div class="atelier-search-box">
               <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
-              <input type="text" class="atelier-search-input" id="dirSearchInput" placeholder="Cari nama, ID, divisi..." aria-label="Cari Karyawan" onkeyup="applyDirectoryFilters()">
+              <input type="text" class="atelier-search-input" id="globalQuickSearch" placeholder="Cari langsung nama karyawan..." aria-label="Cari Nama Karyawan" onkeyup="filterGlobalQuickSearch()">
             </div>
-            <a href="/admin/karyawan" class="btn-kov-outline btn-kov-sm text-decoration-none">Kelola &amp; ACC</a>
-          <% } else if (isAdminViewer) { %>
-            <a href="/karyawan<%= selectedOutlet ? '?outlet=' + encodeURIComponent(selectedOutlet) : '' %>" class="btn-kov-outline btn-kov-sm text-decoration-none">
-              <i class="fas fa-arrow-left" aria-hidden="true"></i><span>Daftar Karyawan</span>
+            <a href="/karyawan?outlet=all" class="btn-kov-outline btn-kov-sm text-decoration-none d-none d-md-inline-flex">Lihat Semua (<%= allEmployees.length %>)</a>
+          <% } else if (viewMode === 'outlet_list') { %>
+            <a href="/karyawan" class="btn-kov-outline btn-kov-sm text-decoration-none">
+              <i class="fas fa-arrow-left" aria-hidden="true"></i><span>Semua Outlet</span>
             </a>
-            <select class="kov-pastel-input" style="height: 34px; font-size: 12px; border-radius: 8px; padding: 0 10px; max-width: 240px;" aria-label="Pilih Karyawan" onchange="window.location.href='/karyawan?emp_id='+this.value;">
-              <% allEmployees.forEach(e => { %>
-                <option value="<%= e.id %>" <%= (currentEmp && currentEmp.id === e.id) ? 'selected' : '' %>><%= e.nama_resmi %> (<%= e.nama_outlet %>)</option>
-              <% }); %>
-            </select>
+            <div class="atelier-search-box">
+              <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
+              <input type="text" class="atelier-search-input" id="outletEmpSearch" placeholder="Cari nama atau posisi..." aria-label="Cari Karyawan" onkeyup="applyOutletListFilters()">
+            </div>
+          <% } else if (isAdminViewer && currentEmp) { %>
+            <a href="/karyawan?outlet=<%= encodeURIComponent(selectedOutlet || currentEmp.nama_outlet || '') %>" class="btn-kov-outline btn-kov-sm text-decoration-none">
+              <i class="fas fa-arrow-left" aria-hidden="true"></i><span>Kembali ke Daftar</span>
+            </a>
           <% } %>
         </div>
       </header>
 
       <div class="kov-portal-body">
-        <% if (viewMode === 'directory') { %>
+        <% if (viewMode === 'outlet_picker') { %>
+          <!-- STEP 1: CLEAN OUTLET PICKER -->
+          <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-4">
+            <div>
+              <h1 class="kov-page-title">Tim &amp; Jadwal per Outlet</h1>
+              <p class="kov-page-sub mb-0">Pilih outlet untuk melihat daftar karyawan, jadwal shift hari ini, dan ringkasan kerja masing-masing.</p>
+            </div>
+            <a href="/admin/karyawan" class="btn-kov-outline btn-kov-sm text-decoration-none">Kelola Akun &amp; Master Jam Kerja</a>
+          </div>
+
+          <!-- Instant Cross-Outlet Search Results (hidden until user types) -->
+          <div class="kov-card mb-4 d-none" id="globalSearchCard">
+            <div class="kov-card-header d-flex justify-content-between align-items-center">
+              <h5 class="kov-card-title m-0" id="globalSearchTitle">Hasil Pencarian</h5>
+              <button type="button" class="btn-kov-outline btn-kov-sm" onclick="document.getElementById('globalQuickSearch').value=''; filterGlobalQuickSearch();">Tutup</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table kov-table align-middle mb-0" id="globalSearchTable">
+                <thead>
+                  <tr>
+                    <th class="ps-3">Nama</th>
+                    <th>Outlet</th>
+                    <th>Divisi &amp; Posisi</th>
+                    <th>Jadwal Hari Ini</th>
+                    <th class="text-end pe-3">Ringkasan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% filteredEmployees.forEach(emp => { %>
+                    <tr class="global-emp-row" style="display: none;">
+                      <td class="ps-3">
+                        <div class="fw-bold text-dark" style="font-size: 13px;"><%= emp.nama_resmi %></div>
+                        <div class="small text-muted">ID #<%= emp.employee_no %></div>
+                      </td>
+                      <td class="small fw-semibold"><%= emp.nama_outlet %></td>
+                      <td>
+                        <span class="small fw-semibold"><%= emp.divisi %></span>
+                        <span class="small text-muted"> &bull; <%= emp.jabatan || '-' %></span>
+                      </td>
+                      <td class="small">
+                        <% if (emp.todayShift) { %>
+                          <strong><%= emp.todayShift %></strong> <%= emp.todayHours ? '(' + emp.todayHours + ')' : '' %>
+                        <% } else { %>
+                          <span class="text-muted">&mdash;</span>
+                        <% } %>
+                      </td>
+                      <td class="text-end pe-3">
+                        <a href="/karyawan?emp_id=<%= emp.id %>&outlet=<%= encodeURIComponent(emp.nama_outlet) %>" class="btn-kov-outline btn-kov-sm text-decoration-none">Lihat Detail &rarr;</a>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Clean Outlet Grid -->
+          <div class="outlet-grid" id="outletPickerGrid">
+            <% outletsSummary.forEach(o => { %>
+              <a href="/karyawan?outlet=<%= encodeURIComponent(o.name) %>" class="outlet-sheet-card">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                  <div>
+                    <div class="outlet-card-title"><%= o.name %></div>
+                    <div class="outlet-card-legal"><%= o.legalName || 'KOV Group' %></div>
+                  </div>
+                  <div class="text-end flex-shrink-0">
+                    <div class="outlet-card-count"><%= o.count %></div>
+                    <div style="font-size: 11.5px; color: #475569;">orang</div>
+                  </div>
+                </div>
+                <div>
+                  <div class="outlet-card-divs mb-3">
+                    <%= o.divisionsList.length ? o.divisionsList.join(' · ') : 'Tim Operasional' %>
+                  </div>
+                  <div class="outlet-card-foot">
+                    <span>Buka Daftar Karyawan</span>
+                    <span>&rarr;</span>
+                  </div>
+                </div>
+              </a>
+            <% }); %>
+          </div>
+
+        <% } else if (viewMode === 'outlet_list') { %>
+          <!-- STEP 2: SELECTED OUTLET EMPLOYEE LIST -->
           <%
-            const linkedCompanyCount = allEmployees.filter(e => e.company_id).length;
-            const activePortalCount = allEmployees.filter(e => e.portal_account_status === 'active').length;
-            const uniqueDivs = [...new Set(allEmployees.map(e => (e.divisi || '').trim()).filter(Boolean))].sort();
-            const sortedOutlets = [...outletsSummary].sort((a, b) => b.count - a.count);
+            const currentOutletMeta = outletsSummary.find(o => o.name === selectedOutlet);
+            const divCounts = {};
+            for (const e of filteredEmployees) {
+              const d = (e.divisi || 'Lainnya').trim();
+              divCounts[d] = (divCounts[d] || 0) + 1;
+            }
+            const divList = Object.entries(divCounts).sort((a, b) => b[1] - a[1]);
           %>
 
           <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
             <div>
-              <h1 class="kov-page-title">Direktori &amp; Jadwal Karyawan</h1>
+              <h1 class="kov-page-title"><%= selectedOutlet === 'all' ? 'Semua Outlet' : selectedOutlet %></h1>
               <p class="kov-page-sub mb-0">
-                Pilih outlet di panel kiri lalu klik karyawan untuk melihat jadwal, absensi, dan ringkasan lengkap.
-                <% if (syncStatus && syncStatus.latest) { %>
-                  &bull; Sync: <%= syncStatus.latest.synced_at %>
-                <% } %>
+                <%= currentOutletMeta && currentOutletMeta.legalName ? currentOutletMeta.legalName + ' · ' : '' %>
+                <%= filteredEmployees.length %> karyawan
+                <%= currentOutletMeta && currentOutletMeta.address ? ' · ' + currentOutletMeta.address : '' %>
               </p>
             </div>
           </div>
 
-          <div class="kov-kpi-strip mb-3">
-            <div class="kov-kpi-cell">
-              <div class="kov-kpi-cell-label">Total karyawan</div>
-              <div class="kov-kpi-cell-val"><%= allEmployees.length %></div>
-              <div class="kov-kpi-cell-sub">Tersinkron lintas outlet</div>
-            </div>
-            <div class="kov-kpi-cell">
-              <div class="kov-kpi-cell-label">Outlet aktif</div>
-              <div class="kov-kpi-cell-val"><%= outletsSummary.length %></div>
-              <div class="kov-kpi-cell-sub">Unit operasional KOV</div>
-            </div>
-            <div class="kov-kpi-cell">
-              <div class="kov-kpi-cell-label">Terhubung master PT/CV</div>
-              <div class="kov-kpi-cell-val" style="color: #166534 !important;"><%= linkedCompanyCount %></div>
-              <div class="kov-kpi-cell-sub">Relasi badan hukum aktif</div>
-            </div>
-            <div class="kov-kpi-cell">
-              <div class="kov-kpi-cell-label">Akun portal aktif</div>
-              <div class="kov-kpi-cell-val"><%= activePortalCount %></div>
-              <div class="kov-kpi-cell-sub">Sudah di-ACC Superadmin</div>
-            </div>
-          </div>
-
-          <div class="row g-3 align-items-start">
-            <!-- Left Outlet Rail -->
-            <div class="col-lg-3">
-              <div class="kov-outlet-rail">
-                <div class="kov-outlet-rail-head">
-                  <span>Pilih Outlet / Unit</span>
-                  <span class="small text-muted fw-semibold"><%= outletsSummary.length %> unit</span>
-                </div>
-                <a href="/karyawan" class="kov-outlet-item <%= !selectedOutlet ? 'active' : '' %>">
-                  <span class="text-truncate">Semua Outlet</span>
-                  <span class="kov-outlet-count"><%= allEmployees.length %></span>
-                </a>
-                <% sortedOutlets.forEach(o => { %>
-                  <a href="/karyawan?outlet=<%= encodeURIComponent(o.name) %>" class="kov-outlet-item <%= selectedOutlet === o.name ? 'active' : '' %>">
-                    <span class="text-truncate"><%= o.name %></span>
-                    <span class="kov-outlet-count"><%= o.count %></span>
-                  </a>
+          <div class="kov-card mb-4">
+            <div class="px-3 pt-2">
+              <div class="div-underline-tabs" id="outletDivTabs">
+                <button type="button" class="div-tab-btn active" data-div="" onclick="selectDivTab(this)">Semua (<%= filteredEmployees.length %>)</button>
+                <% divList.forEach(([dName, dCount]) => { %>
+                  <button type="button" class="div-tab-btn" data-div="<%= dName.toLowerCase() %>" onclick="selectDivTab(this)"><%= dName %> (<%= dCount %>)</button>
                 <% }); %>
               </div>
             </div>
 
-            <!-- Right Employee Directory Table -->
-            <div class="col-lg-9">
-              <div class="kov-card mb-4">
-                <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                  <div>
-                    <h5 class="kov-card-title m-0"><%= selectedOutlet ? selectedOutlet : 'Semua Karyawan' %></h5>
-                    <div class="small text-muted mt-0.5" id="dirCountLabel">Menampilkan <%= filteredEmployees.length %> karyawan</div>
-                  </div>
-                  <div class="d-flex align-items-center gap-2">
-                    <select id="dirDivFilter" class="form-select form-select-sm" style="width: auto; font-size: 12px;" aria-label="Filter Divisi" onchange="applyDirectoryFilters()">
-                      <option value="">Semua Divisi</option>
-                      <% uniqueDivs.forEach(d => { %>
-                        <option value="<%= d.toLowerCase() %>"><%= d %></option>
-                      <% }); %>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="table-responsive">
-                  <table class="table kov-table align-middle mb-0" id="dirEmployeesTable">
-                    <thead>
-                      <tr>
-                        <th class="ps-3">Karyawan</th>
-                        <th>Outlet &amp; Badan Hukum</th>
-                        <th>Divisi &amp; Posisi</th>
-                        <th>Log Tap</th>
-                        <th>Portal</th>
-                        <th class="text-end pe-3">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <% if (!filteredEmployees.length) { %>
-                        <tr><td colspan="6" class="text-center py-4 text-muted">Belum ada data karyawan pada outlet ini.</td></tr>
+            <div class="table-responsive">
+              <table class="table kov-table align-middle mb-0" id="outletEmployeesTable">
+                <thead>
+                  <tr>
+                    <th class="ps-3">Karyawan</th>
+                    <th>Divisi &amp; Posisi</th>
+                    <% if (selectedOutlet === 'all') { %><th>Outlet</th><% } %>
+                    <th>Jadwal Hari Ini (<%= todayWord %>)</th>
+                    <th>Absen Terakhir</th>
+                    <th class="text-end pe-3">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (!filteredEmployees.length) { %>
+                    <tr><td colspan="6" class="text-center py-4 text-muted">Belum ada karyawan pada outlet ini.</td></tr>
+                  <% } %>
+                  <%
+                    const avatarPal = [
+                      { bg: '#dfece3', ink: '#166534' },
+                      { bg: '#e6e9f4', ink: '#3c4a73' },
+                      { bg: '#f6eed8', ink: '#7c2d12' },
+                      { bg: '#f0e4e8', ink: '#6e3645' }
+                    ];
+                    filteredEmployees.forEach((emp, idx) => {
+                      const pal = avatarPal[idx % avatarPal.length];
+                      const initial = (emp.nama_resmi || 'K').trim().charAt(0).toUpperCase();
+                      const isOffToday = /^off$/i.test(emp.todayShift || '');
+                  %>
+                    <tr class="outlet-emp-row" data-divisi="<%= (emp.divisi || '').toLowerCase() %>">
+                      <td class="ps-3">
+                        <div class="d-flex align-items-center gap-2">
+                          <div class="rounded-circle fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; font-size: 12px; background: <%= pal.bg %>; color: <%= pal.ink %>;">
+                            <%= initial %>
+                          </div>
+                          <div>
+                            <div class="fw-bold text-dark" style="font-size: 13px;"><%= emp.nama_resmi %></div>
+                            <div class="small text-muted">ID #<%= emp.employee_no %><%= emp.lama_bekerja ? ' · ' + emp.lama_bekerja : '' %></div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="fw-semibold" style="font-size: 13.5px; color: #1f2923;"><%= (emp.jabatan && emp.jabatan !== '-') ? emp.jabatan : emp.divisi %></div>
+                        <% if (emp.jabatan && emp.jabatan !== '-' && emp.jabatan !== emp.divisi) { %>
+                          <div class="small text-muted"><%= emp.divisi %></div>
+                        <% } %>
+                      </td>
+                      <% if (selectedOutlet === 'all') { %>
+                        <td class="small fw-semibold"><%= emp.nama_outlet %></td>
                       <% } %>
-                      <%
-                        const avatarPal = [
-                          { bg: '#dfece3', ink: '#166534' },
-                          { bg: '#e6e9f4', ink: '#3c4a73' },
-                          { bg: '#f6eed8', ink: '#7c2d12' },
-                          { bg: '#f0e4e8', ink: '#6e3645' }
-                        ];
-                        filteredEmployees.forEach((emp, idx) => {
-                          const pal = avatarPal[idx % avatarPal.length];
-                          const initials = (emp.nama_resmi || 'K').trim().charAt(0).toUpperCase();
-                      %>
-                        <tr class="dir-emp-row" data-divisi="<%= (emp.divisi || '').toLowerCase() %>">
-                          <td class="ps-3">
-                            <div class="d-flex align-items-center gap-2">
-                              <div class="rounded-circle fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; font-size: 12px; background: <%= pal.bg %>; color: <%= pal.ink %>;">
-                                <%= initials %>
-                              </div>
-                              <div>
-                                <div class="fw-bold text-dark" style="font-size: 13px;"><%= emp.nama_resmi %></div>
-                                <div class="small text-muted">ID #<%= emp.employee_no %> &bull; <%= emp.lama_bekerja || '-' %></div>
-                              </div>
-                            </div>
-                          </td>
-                          <td>
-                            <div class="fw-semibold small text-dark"><%= emp.nama_outlet %></div>
-                            <div class="small text-muted"><%= emp.company_legal_name || '-' %></div>
-                          </td>
-                          <td>
-                            <span class="status-pill pill-emerald"><%= emp.divisi %></span>
-                            <div class="small text-muted mt-1"><%= emp.jabatan || '-' %></div>
-                          </td>
-                          <td>
-                            <div class="fw-bold small" style="font-variant-numeric: tabular-nums;"><%= emp.tap_count || 0 %> tap</div>
-                            <div class="small text-muted"><%= emp.last_tap_at ? emp.last_tap_at.slice(0, 10) : '-' %></div>
-                          </td>
-                          <td>
-                            <% if (emp.portal_account_status === 'active') { %>
-                              <span class="status-pill-modern pill-success">@<%= emp.portal_username %></span>
-                            <% } else if (emp.portal_account_status === 'pending') { %>
-                              <span class="status-pill-modern pill-warning">Pending ACC</span>
-                            <% } else { %>
-                              <span class="small text-muted">Belum aktif</span>
-                            <% } %>
-                          </td>
-                          <td class="text-end pe-3">
-                            <a href="/karyawan?emp_id=<%= emp.id %><%= selectedOutlet ? '&outlet=' + encodeURIComponent(selectedOutlet) : '' %>" class="btn-kov-outline btn-kov-sm text-decoration-none">
-                              Summary &rarr;
-                            </a>
-                          </td>
-                        </tr>
-                      <% }); %>
-                    </tbody>
-                  </table>
-                </div>
-                <div class="px-3 py-2 border-top d-flex align-items-center justify-content-between" id="dirPaginationBar" style="border-color: #e4e2da !important;">
-                  <span class="small text-muted" id="dirPageInfo"></span>
-                  <button type="button" class="btn-kov-outline btn-kov-sm d-none" id="btnShowAllDir" onclick="showAllDirRows()">Tampilkan Semua</button>
-                </div>
-              </div>
+                      <td>
+                        <% if (!emp.todayShift || emp.todayShift === '-') { %>
+                          <span class="small text-muted">&mdash;</span>
+                        <% } else if (isOffToday) { %>
+                          <span class="status-pill-modern pill-slate">OFF · Libur</span>
+                        <% } else { %>
+                          <div class="fw-bold" style="font-size: 13px; color: #166534;"><%= emp.todayShift %></div>
+                          <div class="small text-muted" style="font-variant-numeric: tabular-nums;"><%= emp.todayHours || '' %></div>
+                        <% } %>
+                      </td>
+                      <td>
+                        <% if (emp.last_tap_at) { %>
+                          <div class="small fw-semibold" style="font-variant-numeric: tabular-nums;"><%= emp.last_tap_at %></div>
+                          <div class="small text-muted"><%= emp.tap_count || 0 %> tap tercatat</div>
+                        <% } else { %>
+                          <span class="small text-muted">&mdash;</span>
+                        <% } %>
+                      </td>
+                      <td class="text-end pe-3">
+                        <a href="/karyawan?emp_id=<%= emp.id %>&outlet=<%= encodeURIComponent(selectedOutlet) %>" class="btn-kov-outline btn-kov-sm text-decoration-none">
+                          Lihat Detail &rarr;
+                        </a>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
             </div>
           </div>
 
         <% } else { %>
-          <div class="mb-3">
-            <h1 class="kov-page-title"><%= currentEmp ? currentEmp.nama_resmi : 'Jadwal & Summary Karyawan' %></h1>
-            <p class="kov-page-sub mb-0">
-              <% if (currentEmp) { %>
-                ID #<%= currentEmp.employee_no %> &bull; <%= currentEmp.jabatan || '-' %> &bull; <%= currentEmp.divisi %> &bull; <%= currentEmp.nama_outlet %>
-                <% if (currentEmp.company_legal_name) { %> (<%= currentEmp.company_legal_name %>)<% } %>
-              <% } else { %>
-                Profil karyawan belum tertaut ke data master AttendApp. Hubungi Super Admin.
-              <% } %>
-              <% if (syncStatus && syncStatus.latest) { %>
-                &bull; Sync: <%= syncStatus.latest.synced_at %>
-              <% } %>
-            </p>
+          <!-- STEP 3: EMPLOYEE SUMMARY VIEW -->
+          <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+            <div>
+              <h1 class="kov-page-title"><%= currentEmp ? currentEmp.nama_resmi : 'Profil Karyawan' %></h1>
+              <p class="kov-page-sub mb-0">
+                <% if (currentEmp) {
+                  const empRoleLabel = (currentEmp.jabatan && currentEmp.jabatan !== '-' && currentEmp.jabatan !== currentEmp.divisi)
+                    ? (currentEmp.jabatan + ' • ' + currentEmp.divisi)
+                    : (currentEmp.divisi || currentEmp.jabatan || 'Karyawan');
+                %>
+                  <%= empRoleLabel %> &bull; <%= currentEmp.nama_outlet %>
+                  <% if (currentEmp.company_legal_name) { %> (<%= currentEmp.company_legal_name %>)<% } %>
+                <% } else { %>
+                  Profil karyawan belum tertaut. Hubungi Super Admin.
+                <% } %>
+              </p>
+            </div>
+            <% if (currentEmp && currentEmp.candidate_id && isAdminViewer) { %>
+              <a href="/admin/candidate/<%= currentEmp.candidate_id %>" class="btn-kov-outline btn-kov-sm text-decoration-none">Lihat Berkas Rekrutmen</a>
+            <% } %>
           </div>
 
           <% if (currentEmp) { %>
-            <div class="kov-kpi-strip mb-3">
-              <div class="kov-kpi-cell">
-                <div class="kov-kpi-cell-label">Outlet &amp; Badan Hukum</div>
-                <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.nama_outlet %></div>
-                <div class="kov-kpi-cell-sub"><%= currentEmp.company_legal_name || currentEmp.divisi %></div>
-              </div>
-              <div class="kov-kpi-cell">
-                <div class="kov-kpi-cell-label">Masa Kerja &amp; Kehadiran</div>
-                <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.lama_bekerja || '-' %></div>
-                <div class="kov-kpi-cell-sub"><%= myTapLogs.length %> tap terbaru tercatat</div>
-              </div>
-              <div class="kov-kpi-cell">
-                <div class="kov-kpi-cell-label">Rekening Payroll</div>
-                <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.bank || '-' %> <%= currentEmp.no_rekening || '' %></div>
-                <div class="kov-kpi-cell-sub"><%= currentEmp.nama_rekening || '-' %></div>
-              </div>
-              <div class="kov-kpi-cell">
-                <div class="kov-kpi-cell-label">BPJS, NIK &amp; Rekrutmen</div>
-                <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.nik || '-' %></div>
-                <div class="kov-kpi-cell-sub">
-                  Kes: <%= currentEmp.bpjs_kesehatan || '-' %> &bull; TK: <%= currentEmp.bpjs_tk || '-' %>
-                  <% if (currentEmp.candidate_id && isAdminViewer) { %>
-                    &bull; <a href="/admin/candidate/<%= currentEmp.candidate_id %>" style="color: #166534; font-weight: 700;">Berkas #<%= currentEmp.candidate_id %></a>
-                  <% } %>
-                </div>
-              </div>
-            </div>
-
-            <!-- Jadwal Mingguan (7-Card Visual Shift Grid) -->
+            <!-- Jadwal Kerja Mingguan (7 Hari) -->
             <div class="kov-card mb-3">
               <div class="kov-card-header d-flex justify-content-between align-items-center">
-                <h5 class="kov-card-title m-0">Jadwal Kerja Mingguan &amp; Jam Masuk/Pulang</h5>
+                <h5 class="kov-card-title m-0">Jadwal Kerja Minggu Ini</h5>
+                <span class="small text-muted">ID Karyawan #<%= currentEmp.employee_no %></span>
               </div>
               <div class="p-3">
                 <% if (!myScheduleDays || !myScheduleDays.length) { %>
-                  <div class="text-center py-3 text-muted small">Belum ada jadwal mingguan yang tercatat untuk karyawan ini.</div>
+                  <div class="text-center py-3 text-muted small">Belum ada jadwal mingguan yang diatur untuk karyawan ini.</div>
                 <% } else { %>
                   <div class="kov-week-grid">
                     <% myScheduleDays.forEach(d => {
                       const isOff = /^off$/i.test(d.shiftName) || d.shiftName === '-';
                     %>
-                      <div class="kov-day-cell <%= isOff ? 'is-off' : '' %>">
-                        <div class="kov-day-label"><%= d.dayLabel %></div>
-                        <div class="kov-day-shift"><%= d.shiftName %></div>
-                        <div class="kov-day-hours"><%= d.hours || (isOff ? 'Libur' : '-') %></div>
+                      <div class="kov-day-cell <%= d.isToday ? 'is-today' : '' %> <%= isOff ? 'is-off' : '' %>">
+                        <div class="kov-day-label">
+                          <span><%= d.dayLabel %></span>
+                          <% if (d.isToday) { %><span class="kov-day-today-tag">Hari Ini</span><% } %>
+                        </div>
+                        <div class="kov-day-shift"><%= d.shiftName === '-' ? 'Belum diatur' : d.shiftName %></div>
+                        <div class="kov-day-hours"><%= d.hours || (isOff ? 'Libur' : '—') %></div>
                       </div>
                     <% }); %>
                   </div>
@@ -379,40 +473,54 @@
               </div>
             </div>
 
-            <div class="row g-3 mb-3 align-items-start">
-              <!-- Rekap Kehadiran & Tap Absen -->
-              <div class="col-lg-6">
-                <div class="kov-card">
-                  <div class="kov-card-header"><h5 class="kov-card-title m-0">Log Tap Absensi Terbaru (<%= myTapLogs.length %>)</h5></div>
-                  <div class="table-responsive">
-                    <table class="table kov-table align-middle mb-0">
-                      <thead><tr><th class="ps-3">Waktu</th><th>Status</th><th>Mesin / Outlet</th></tr></thead>
-                      <tbody>
-                        <% if (!myTapLogs.length) { %><tr><td colspan="3" class="text-center py-3 text-muted">Belum ada log tap absensi.</td></tr><% } %>
-                        <% myTapLogs.slice(0, 15).forEach(l => { %>
-                          <tr>
-                            <td class="ps-3 small fw-semibold" style="font-variant-numeric: tabular-nums;"><%= l.waktu_absen %></td>
-                            <td><span class="status-pill-modern <%= l.status_absen === 'Check-Out' ? 'pill-warning' : 'pill-success' %>"><%= l.status_absen %></span></td>
-                            <td class="small text-muted"><%= l.nama_alat ? l.nama_alat + ' (' + l.nama_outlet + ')' : l.nama_outlet %></td>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
+            <!-- Log Absensi Terbaru -->
+            <div class="kov-card mb-3">
+              <div class="kov-card-header d-flex justify-content-between align-items-center">
+                <h5 class="kov-card-title m-0">Riwayat Absensi</h5>
+                <span class="small text-muted"><%= myTapLogs.length %> tap terbaru</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table kov-table align-middle mb-0">
+                  <thead><tr><th class="ps-3">Waktu</th><th>Status</th><th>Mesin / Outlet</th></tr></thead>
+                  <tbody>
+                    <% if (!myTapLogs.length) { %><tr><td colspan="3" class="text-center py-4 text-muted">Belum ada catatan tap absensi.</td></tr><% } %>
+                    <% myTapLogs.slice(0, 15).forEach(l => { %>
+                      <tr>
+                        <td class="ps-3 small fw-semibold" style="font-variant-numeric: tabular-nums;"><%= l.waktu_absen %></td>
+                        <td><span class="status-pill-modern <%= l.status_absen === 'Check-Out' ? 'pill-warning' : 'pill-success' %>"><%= l.status_absen %></span></td>
+                        <td class="small text-muted"><%= l.nama_alat ? l.nama_alat + ' (' + l.nama_outlet + ')' : l.nama_outlet %></td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Ringkasan Data Kepegawaian & Evaluasi (2 Kolom Sejajar) -->
+            <div class="row g-3 mb-3 align-items-stretch">
+              <div class="col-lg-6 d-flex">
+                <div class="kov-card w-100">
+                  <div class="kov-card-header"><h5 class="kov-card-title m-0">Data Kepegawaian</h5></div>
+                  <div class="px-3 py-1">
+                    <div class="profile-kv-row"><span class="profile-kv-label">Masa Kerja</span><span class="profile-kv-val"><%= currentEmp.lama_bekerja || '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">NIK</span><span class="profile-kv-val"><%= currentEmp.nik || '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">Rekening</span><span class="profile-kv-val"><%= currentEmp.bank ? currentEmp.bank + ' · ' + (currentEmp.no_rekening || '—') : '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">BPJS Kesehatan</span><span class="profile-kv-val"><%= currentEmp.bpjs_kesehatan || '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">BPJS TK</span><span class="profile-kv-val"><%= currentEmp.bpjs_tk || '—' %></span></div>
                   </div>
                 </div>
               </div>
 
-              <!-- Evaluasi, Bonus, Lembur & Cuti -->
-              <div class="col-lg-6">
-                <div class="kov-card">
-                  <div class="kov-card-header"><h5 class="kov-card-title m-0">Evaluasi, Bonus, Lembur &amp; Cuti</h5></div>
+              <div class="col-lg-6 d-flex">
+                <div class="kov-card w-100">
+                  <div class="kov-card-header"><h5 class="kov-card-title m-0">Evaluasi, Bonus &amp; Izin</h5></div>
                   <div class="p-3">
                     <div class="mb-3">
                       <div class="fw-bold small mb-1">Evaluasi Kinerja</div>
                       <% if (!myEvaluasi.length) { %><div class="small text-muted">Belum ada catatan evaluasi.</div><% } %>
                       <% myEvaluasi.forEach(ev => { %>
                         <div class="p-2 border rounded-2 mb-1 small">
-                          Kehadiran: <strong><%= ev['Kehadiran'] || '-' %></strong> &bull; Attitude: <strong><%= ev['Attitude'] || '-' %></strong> &bull; Jobdesc: <strong><%= ev['Jobdesc'] || '-' %></strong> &bull; Usulan: <strong><%= ev['Usulan'] || '-' %></strong>
+                          Kehadiran: <strong><%= ev['Kehadiran'] || '-' %></strong> &bull; Attitude: <strong><%= ev['Attitude'] || '-' %></strong> &bull; Usulan: <strong><%= ev['Usulan'] || '-' %></strong>
                         </div>
                       <% }); %>
                     </div>
@@ -421,15 +529,15 @@
                       <% if (!myBonus.length) { %><div class="small text-muted">Belum ada data bonus.</div><% } %>
                       <% myBonus.forEach(b => { %>
                         <div class="p-2 border rounded-2 mb-1 small">
-                          Kelayakan: <strong><%= b['Kelayakan'] || '-' %></strong> &bull; <%= b['Keterangan'] || '-' %>
+                          <strong><%= b['Kelayakan'] || '-' %></strong> &bull; <%= b['Keterangan'] || '-' %>
                         </div>
                       <% }); %>
                     </div>
                     <div>
                       <div class="fw-bold small mb-1">Lembur (<%= myOvertimes.length %>) &amp; Cuti (<%= myCuti.length %>)</div>
-                      <% if (!myOvertimes.length && !myCuti.length) { %><div class="small text-muted">Tidak ada pengajuan lembur atau cuti tercatat.</div><% } %>
+                      <% if (!myOvertimes.length && !myCuti.length) { %><div class="small text-muted">Tidak ada pengajuan lembur atau cuti.</div><% } %>
                       <% myOvertimes.forEach(o => { %><div class="small">Lembur: <%= o['Tanggal'] %> — <%= o['Keterangan'] %></div><% }); %>
-                      <% myCuti.forEach(c => { %><div class="small">Cuti: <%= c['Tgl Cuti'] %> (<%= c['Status'] %>) — <%= c['Keterangan'] %></div><% }); %>
+                      <% myCuti.forEach(c => { %><div class="small">Cuti: <%= c['Tgl Cuti'] %> (<%= c['Status'] %>)</div><% }); %>
                     </div>
                   </div>
                 </div>
@@ -442,42 +550,46 @@
   </div>
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script>
-    let dirShowAll = false;
-    function applyDirectoryFilters() {
-      const q = (document.getElementById('dirSearchInput')?.value || '').toLowerCase();
-      const divFilter = (document.getElementById('dirDivFilter')?.value || '').toLowerCase();
-      const rows = Array.from(document.querySelectorAll('#dirEmployeesTable tbody tr.dir-emp-row'));
-      let matched = 0;
+    function filterGlobalQuickSearch() {
+      const q = (document.getElementById('globalQuickSearch')?.value || '').trim().toLowerCase();
+      const card = document.getElementById('globalSearchCard');
+      const grid = document.getElementById('outletPickerGrid');
+      const rows = document.querySelectorAll('#globalSearchTable tbody tr.global-emp-row');
+      if (!card) return;
+      if (!q) {
+        card.classList.add('d-none');
+        if (grid) grid.classList.remove('d-none');
+        return;
+      }
+      card.classList.remove('d-none');
       let shown = 0;
-      const limit = (q || divFilter || dirShowAll) ? Infinity : 30;
       rows.forEach(tr => {
-        const textOk = !q || tr.innerText.toLowerCase().includes(q);
-        const divOk = !divFilter || (tr.dataset.divisi || '').includes(divFilter);
-        if (textOk && divOk) {
-          matched++;
-          if (shown < limit) {
-            tr.style.display = '';
-            shown++;
-          } else {
-            tr.style.display = 'none';
-          }
+        const ok = tr.innerText.toLowerCase().includes(q);
+        if (ok && shown < 40) {
+          tr.style.display = '';
+          shown++;
         } else {
           tr.style.display = 'none';
         }
       });
-      const lbl = document.getElementById('dirCountLabel');
-      if (lbl) lbl.textContent = `Menampilkan ${shown} dari ${matched} karyawan`;
-      const info = document.getElementById('dirPageInfo');
-      if (info) info.textContent = matched > shown ? `${matched - shown} karyawan lainnya tersedia` : `Total ${matched} karyawan ditampilkan`;
-      const btn = document.getElementById('btnShowAllDir');
-      if (btn) btn.classList.toggle('d-none', matched <= shown);
+      const title = document.getElementById('globalSearchTitle');
+      if (title) title.textContent = `Hasil Pencarian "${q}" (${shown})`;
     }
-    function showAllDirRows() {
-      dirShowAll = true;
-      applyDirectoryFilters();
+
+    let activeDivFilter = '';
+    function selectDivTab(btn) {
+      document.querySelectorAll('#outletDivTabs .div-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeDivFilter = (btn.dataset.div || '').toLowerCase();
+      applyOutletListFilters();
     }
-    if (document.getElementById('dirEmployeesTable')) {
-      applyDirectoryFilters();
+    function applyOutletListFilters() {
+      const q = (document.getElementById('outletEmpSearch')?.value || '').toLowerCase();
+      document.querySelectorAll('#outletEmployeesTable tbody tr.outlet-emp-row').forEach(tr => {
+        const textOk = !q || tr.innerText.toLowerCase().includes(q);
+        const divOk = !activeDivFilter || (tr.dataset.divisi || '') === activeDivFilter;
+        tr.style.display = (textOk && divOk) ? '' : 'none';
+      });
     }
   </script>
   <script src="/idle-timer.js"></script>

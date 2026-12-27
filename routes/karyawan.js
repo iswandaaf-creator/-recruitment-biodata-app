@@ -319,7 +319,8 @@ module.exports = function ({ loginLimiter } = {}) {
     const role = getSessionRole(req);
     const isAdminViewer = ['superadmin', 'admin', 'hr'].includes(role);
     const allEmployees = getAllEmployees();
-    const selectedOutlet = String(req.query.outlet || '').trim();
+    const rawOutlet = typeof req.query.outlet === 'string' ? req.query.outlet.trim() : '';
+    const selectedOutlet = rawOutlet;
 
     let currentEmp = null;
     if (isAdminViewer && req.query.emp_id) {
@@ -339,20 +340,37 @@ module.exports = function ({ loginLimiter } = {}) {
         || null;
     }
 
-    const viewMode = (!currentEmp && isAdminViewer) ? 'directory' : 'summary';
+    let viewMode = 'summary';
+    if (isAdminViewer && !currentEmp) {
+      viewMode = selectedOutlet ? 'outlet_list' : 'outlet_picker';
+    }
 
-    const outletCounts = {};
+    const outletMap = new Map();
     for (const e of allEmployees) {
       const key = e.nama_outlet || 'Lainnya';
-      outletCounts[key] = (outletCounts[key] || 0) + 1;
+      if (!outletMap.has(key)) {
+        outletMap.set(key, {
+          name: key,
+          legalName: e.company_legal_name || '',
+          address: e.company_address || '',
+          count: 0,
+          divisions: new Set()
+        });
+      }
+      const entry = outletMap.get(key);
+      entry.count++;
+      if (e.divisi) entry.divisions.add(e.divisi);
+      if (!entry.legalName && e.company_legal_name) entry.legalName = e.company_legal_name;
     }
-    const outletsSummary = Object.entries(outletCounts)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-
-    const filteredEmployees = selectedOutlet
-      ? allEmployees.filter((e) => (e.nama_outlet || '') === selectedOutlet)
-      : allEmployees;
+    const outletsSummary = [...outletMap.values()]
+      .map((o) => ({
+        name: o.name,
+        legalName: o.legalName,
+        address: o.address,
+        count: o.count,
+        divisionsList: [...o.divisions].sort().slice(0, 5)
+      }))
+      .sort((a, b) => b.count - a.count);
 
     const schedulesSnap = getSnapshot('schedules');
     const workingHoursSnap = getSnapshot('working_hour');
@@ -365,8 +383,36 @@ module.exports = function ({ loginLimiter } = {}) {
     const syncStatus = getSyncStatus();
 
     const { all: whAll, summary: workingHoursSummary } = getWorkingHoursSummary();
+    const dayHeaders = (schedulesSnap.headers || []).slice(2);
+    // Match today's Indonesian weekday (senin..minggu) to highlight today's shift
+    const idWeekdays = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+    const todayWord = idWeekdays[new Date().getDay()];
+    const todayHeader = dayHeaders.find((h) => h.toLowerCase().includes(todayWord)) || dayHeaders[0] || '';
+
+    const filteredEmployeesRaw = (selectedOutlet && selectedOutlet !== 'all')
+      ? allEmployees.filter((e) => (e.nama_outlet || '') === selectedOutlet)
+      : allEmployees;
+
+    // Pre-index schedules by employee_id for fast today-shift enrichment
+    const schByEmpId = new Map();
+    const allDbSchedules = db.sqlite.prepare('SELECT * FROM employee_schedules WHERE employee_id IS NOT NULL').all();
+    for (const s of allDbSchedules) schByEmpId.set(s.employee_id, s);
+
+    const filteredEmployees = filteredEmployeesRaw.map((e) => {
+      const dbSch = schByEmpId.get(e.id);
+      let todayShift = '';
+      if (dbSch && dbSch[todayWord] && dbSch[todayWord] !== '-') {
+        todayShift = dbSch[todayWord];
+      } else {
+        const matched = matchEmployeeRows(schedulesSnap.rows, e);
+        if (matched.length && todayHeader) todayShift = matched[0][todayHeader] || '';
+      }
+      const todayHours = todayShift ? resolveShiftHours(todayShift, e, whAll) : '';
+      return { ...e, todayShift, todayHours };
+    });
+
     let mySchedules = currentEmp ? matchEmployeeRows(schedulesSnap.rows, currentEmp) : [];
-    let myDbSchedule = currentEmp ? db.sqlite.prepare('SELECT * FROM employee_schedules WHERE employee_id = ? LIMIT 1').get(currentEmp.id) : null;
+    const myDbSchedule = currentEmp ? db.sqlite.prepare('SELECT * FROM employee_schedules WHERE employee_id = ? LIMIT 1').get(currentEmp.id) : null;
     if (currentEmp && !mySchedules.length && myDbSchedule) {
       const h = schedulesSnap.headers || ['#', 'Nama', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
       mySchedules = [{
@@ -381,12 +427,12 @@ module.exports = function ({ loginLimiter } = {}) {
         [h[8] || 'Minggu']: myDbSchedule.minggu
       }];
     }
-    const dayHeaders = (schedulesSnap.headers || []).slice(2);
     const myScheduleDays = (mySchedules.length && currentEmp)
       ? dayHeaders.map((dayLabel) => {
           const shiftName = mySchedules[0][dayLabel] || '-';
           return {
             dayLabel,
+            isToday: dayLabel.toLowerCase().includes(todayWord),
             shiftName,
             hours: resolveShiftHours(shiftName, currentEmp, whAll)
           };
@@ -420,6 +466,7 @@ module.exports = function ({ loginLimiter } = {}) {
       filteredEmployees: isAdminViewer ? filteredEmployees : [],
       outletsSummary,
       selectedOutlet,
+      todayWord,
       currentEmp,
       scheduleHeaders: schedulesSnap.headers || [],
       mySchedules,
