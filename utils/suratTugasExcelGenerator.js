@@ -1,10 +1,10 @@
-const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
 const { safeExcelCell } = require('./securityHelpers');
 
 async function generateSuratTugasExcel(records) {
+  const ExcelJS = require('exceljs'); // lazy: heavy at boot, only needed for Excel export
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Surat Tugas & LPJ');
 

@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KOV Koffie — Atelier Sistem &amp; Direktori Kandidat</title>
+  <title>Direktori Kandidat — KOV Portal</title>
   <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
 </head>
@@ -134,7 +134,7 @@
           <div class="tonal-summary-strip">
             <div class="tonal-pill-card pigment-celadon" onclick="filterByStatusCard('all')" role="button" tabindex="0" title="Tampilkan Semua Pelamar">
               <div>
-                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Total Pelamar</div>
+                <div style="font-size: 12px; font-weight: 500; color: var(--ink-body);">Total Pelamar</div>
                 <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.05rem; white-space: nowrap; color: var(--celadon-ink);"><%= candidates.length %> Kandidat</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -146,7 +146,7 @@
 
             <div class="tonal-pill-card pigment-ochre" onclick="filterByStatusCard('Belum Diproses')" role="button" tabindex="0" title="Saring Berkas Perlu Evaluasi">
               <div>
-                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Perlu Evaluasi</div>
+                <div style="font-size: 12px; font-weight: 500; color: var(--ink-body);">Perlu Evaluasi</div>
                 <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.05rem; white-space: nowrap; color: var(--ochre-ink);"><%= pendingCandidateCount %> Berkas</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -157,7 +157,7 @@
 
             <div class="tonal-pill-card pigment-mauve" onclick="filterByStatusCard('Diterima')" role="button" tabindex="0" title="Saring Kandidat Lulus Seleksi">
               <div>
-                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Lulus Seleksi</div>
+                <div style="font-size: 12px; font-weight: 500; color: var(--ink-body);">Lulus Seleksi</div>
                 <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.05rem; white-space: nowrap; color: var(--mauve-ink);"><%= acceptedCandidateCount %> Siap PKWT</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -169,8 +169,8 @@
           </div>
         </section>
 
-        <!-- Hidden Legacy Folder Cards for Automated Test Compatibility -->
-        <div class="d-none" id="foldersGrid" aria-hidden="true">
+        <!-- Quiet Horizontal Division Filter Strip -->
+        <div class="kov-division-strip" id="foldersGrid" role="group" aria-label="Filter Divisi">
           <div class="dd-folder-card dd-folder-indigo folder-all active" data-divisi="all" onclick="filterByDivisiQuick('all')">Semua Divisi</div>
           <div class="dd-folder-card dd-folder-coral folder-coral" data-divisi="barista" onclick="filterByDivisiQuick('barista')">Barista</div>
           <div class="dd-folder-card dd-folder-royal folder-blue" data-divisi="operasional" onclick="filterByDivisiQuick('operasional')">Operasional</div>
@@ -317,12 +317,12 @@
                       <td>
                         <div class="d-flex align-items-center gap-1.5 flex-wrap">
                           <span class="fw-semibold" style="font-size: 12px; color: var(--ink-deep);"><%= c.posisi_dilamar || cDiv %></span>
-                          <span class="status-pill <%= divPillClass %>" style="font-size: 9.5px; padding: 1px 8px;"><%= cDiv %></span>
+                          <span class="status-pill <%= divPillClass %>" style="font-size: 11px; padding: 2px 8px;"><%= cDiv %></span>
                         </div>
                         <div style="font-size: 11px; color: var(--ink-muted); margin-top: 2px;">
                           <%= c.outlet_tujuan || (c.share_token ? 'Token: ' + c.share_token : 'KOV Semarang Roastery') %>
                           <% if (c.is_duplicate) { %>
-                            <span class="status-pill pill-ochre ms-1" style="font-size: 9px; padding: 0 6px;">Duplikat <%= c.duplicate_count %>x</span>
+                            <span class="status-pill pill-ochre ms-1" style="font-size: 11px; padding: 1px 6px;">Duplikat <%= c.duplicate_count %>x</span>
                           <% } %>
                         </div>
                       </td>
@@ -335,7 +335,7 @@
                         </div>
                       </td>
                       <td class="text-end">
-                        <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-wrap">
+                        <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-nowrap">
                           <span class="status-pill <%= stPillClass %>"><%= rawStatus %></span>
                           <a href="/admin/candidate/<%= c.id %>" class="btn-kov-outline kov-action-review-btn text-decoration-none" style="height: 28px; padding: 0 9px; font-size: 11px;" title="Lihat Detail & Evaluasi">
                             Detail
@@ -383,10 +383,10 @@
               <!-- Mini Calendar Grid -->
               <div class="dd-calendar-widget" id="ddCalendarWidget" style="background: var(--bg-paper); border: 1px solid var(--border-organic); border-radius: 12px; padding: 12px;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="font-display fw-bold" style="font-size: 12px; color: var(--ink-deep);" id="calMonthDisplay">Oktober 2026</span>
+                  <span class="font-display fw-bold" style="font-size: 12px; color: var(--ink-deep);" id="calMonthDisplay"></span>
                   <div class="d-flex align-items-center gap-1">
                     <button type="button" id="btnPrevCalMonth" onclick="prevCalPeriod()" class="kov-soft-icon-btn border-0 rounded" style="width: 22px; height: 22px; font-size: 12px;" title="Bulan Sebelumnya">&lsaquo;</button>
-                    <button type="button" onclick="clearCalDateFilter()" class="kov-soft-icon-btn border-0 rounded fw-bold" style="height: 22px; padding: 0 6px; font-size: 10px; color: var(--celadon-stroke);">Semua</button>
+                    <button type="button" onclick="clearCalDateFilter()" class="kov-soft-icon-btn border-0 rounded fw-bold" style="height: 22px; padding: 0 6px; font-size: 11px; color: var(--celadon-stroke);">Semua</button>
                     <button type="button" id="btnNextCalMonth" onclick="nextCalPeriod()" class="kov-soft-icon-btn border-0 rounded" style="width: 22px; height: 22px; font-size: 12px;" title="Bulan Selanjutnya">&rsaquo;</button>
                   </div>
                 </div>
@@ -412,7 +412,7 @@
               <div class="pigment-celadon" id="hrMemoStudioWidget" style="padding: 14px; border-radius: 12px; border: 1px solid var(--celadon-border);">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                   <span style="font-size: 11px; font-weight: 700; color: var(--celadon-ink);">Catatan Tanggal</span>
-                  <span class="font-mono-num fw-bold px-2 py-0.5 rounded-pill" style="font-size: 10px; background: #ffffff; color: var(--celadon-ink);" id="memoActiveDateLabel">24/10/2026</span>
+                  <span class="font-mono-num fw-bold px-2 py-0.5 rounded-pill" style="font-size: 11px; background: #ffffff; color: var(--celadon-ink);" id="memoActiveDateLabel"></span>
                 </div>
 
                 <form id="hrMemoForm" onsubmit="submitHrMemo(event)" novalidate>
@@ -432,7 +432,7 @@
                       <input type="time" id="hrMemoTimeInput" value="10:00" class="w-100 kov-pastel-input font-mono-num" style="height: 28px; padding: 0 8px; border-radius: 8px; font-size: 11px; border-color: var(--celadon-border);" aria-label="Jam Memo">
                     </div>
                   </div>
-                  <input type="hidden" id="hrMemoDateInput" value="2026-10-24">
+                  <input type="hidden" id="hrMemoDateInput" value="">
                   <input type="hidden" id="hrMemoNoteInput" value="">
 
                   <button type="submit" id="btnSaveHrMemo" class="btn-kov-primary w-100" style="height: 32px; font-size: 12px;">
@@ -530,7 +530,7 @@
 
       function triggerSuccessUI() {
         if (btnSalin) {
-          btnSalin.innerHTML = '<span>✓ Tersalin!</span>';
+          btnSalin.innerHTML = '<span>Tersalin</span>';
           clearTimeout(btnSalin._timer);
           btnSalin._timer = setTimeout(() => {
             btnSalin.innerHTML = origSalinText;
@@ -686,11 +686,12 @@
 
     // Calendar & Memo Studio
     const today = new Date();
-    let currentCalYear = 2026;
-    let currentCalMonth = 9; // October
+    const todayKey = formatDateKey(today);
+    let currentCalYear = today.getFullYear();
+    let currentCalMonth = today.getMonth();
     let activeCalPeriod = 'month';
     let activeDateFilter = null;
-    let currentWeekStart = getMondayOfWeek(new Date(2026, 9, 26));
+    let currentWeekStart = getMondayOfWeek(today);
 
     const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -820,7 +821,7 @@
         if (dateLabel) dateLabel.textContent = label;
       } else {
         if (chipWrap) chipWrap.classList.add('d-none');
-        if (dateLabel) dateLabel.textContent = '24/10/2026';
+        if (dateLabel) dateLabel.textContent = formatDisplayDate(todayKey);
       }
     }
 
@@ -917,7 +918,7 @@
             <input type="checkbox" class="mt-1 flex-shrink-0" style="accent-color: #497a61; cursor: pointer;" ${m.selesai ? 'checked' : ''} onchange="toggleHrMemoDone(${Number(m.id)})">
             <div class="min-w-0 flex-grow-1">
               <div class="fw-bold ${m.selesai ? 'text-decoration-line-through' : ''}" style="font-size: 11.5px; color: var(--ink-deep); line-height: 1.3;">${escapeHtml(m.judul)}</div>
-              <div class="font-mono-num mt-0.5" style="font-size: 10px; color: var(--ink-muted);">${escapeHtml(formatDisplayDate(m.tanggal))} &bull; ${escapeHtml(m.waktu || '10:00')} &bull; ${escapeHtml(m.kategori)}</div>
+              <div class="font-mono-num mt-0.5" style="font-size: 11px; color: var(--ink-muted);">${escapeHtml(formatDisplayDate(m.tanggal))} &bull; ${escapeHtml(m.waktu || '10:00')} &bull; ${escapeHtml(m.kategori)}</div>
             </div>
           </label>
           <button type="button" class="border-0 bg-transparent p-0 px-1" style="color: var(--ink-muted); font-size: 12px;" onclick="deleteHrMemo(${Number(m.id)})" title="Hapus" aria-label="Hapus memo">&times;</button>
@@ -941,7 +942,7 @@
       }
 
       const payload = {
-        tanggal: (dateInput && dateInput.value) ? dateInput.value : '2026-10-24',
+        tanggal: (dateInput && dateInput.value) ? dateInput.value : todayKey,
         waktu: (timeInput && timeInput.value) ? timeInput.value : '10:00',
         kategori: (catInput && catInput.value) ? catInput.value : 'Interview',
         judul: judul,
@@ -1021,6 +1022,10 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      const dateLabel = document.getElementById('memoActiveDateLabel');
+      const dateInput = document.getElementById('hrMemoDateInput');
+      if (dateLabel) dateLabel.textContent = formatDisplayDate(todayKey);
+      if (dateInput) dateInput.value = todayKey;
       loadHrMemos();
       renderCalendar();
       applyFilterAndSort();

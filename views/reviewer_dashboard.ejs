@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KOV Koffie — Atelier Sistem &amp; Evaluasi Divisi</title>
+  <title>Evaluasi Divisi — KOV Portal</title>
   <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
 </head>
@@ -120,7 +120,7 @@
           <div class="tonal-summary-strip">
             <div class="tonal-pill-card pigment-terracotta" onclick="filterByStatusPill('ALL')" role="button" tabindex="0">
               <div>
-                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Antrean Divisi</div>
+                <div style="font-size: 12px; font-weight: 500; color: var(--ink-body);">Antrean Divisi</div>
                 <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.2rem; color: var(--terracotta-ink);"><%= totalKandidat %> Kandidat</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -131,7 +131,7 @@
 
             <div class="tonal-pill-card pigment-celadon" onclick="filterByStatusPill('SUDAH')" role="button" tabindex="0">
               <div>
-                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Sudah Direview</div>
+                <div style="font-size: 12px; font-weight: 500; color: var(--ink-body);">Sudah Direview</div>
                 <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.2rem; color: var(--celadon-ink);"><%= sudahDireview %> / <%= totalKandidat %></div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -143,7 +143,7 @@
 
             <div class="tonal-pill-card pigment-dusk" onclick="filterByStatusPill('BELUM')" role="button" tabindex="0">
               <div>
-                <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Proteksi Data</div>
+                <div style="font-size: 12px; font-weight: 500; color: var(--ink-body);">Proteksi Data</div>
                 <div class="font-display font-mono-num fw-bold mt-0.5" style="font-size: 1.05rem; color: var(--dusk-ink);">NIK Masked</div>
               </div>
               <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -272,7 +272,7 @@
                       <td>
                         <div class="d-flex align-items-center gap-1.5 flex-wrap">
                           <span class="fw-semibold" style="font-size: 12px; color: var(--ink-deep);"><%= c.posisi_dilamar || cDiv %></span>
-                          <span class="status-pill <%= divPillClass %>" style="font-size: 9.5px; padding: 1px 8px;"><%= cDiv %></span>
+                          <span class="status-pill <%= divPillClass %>" style="font-size: 11px; padding: 2px 8px;"><%= cDiv %></span>
                         </div>
                         <div style="font-size: 11px; color: var(--ink-muted); margin-top: 2px;">Berkas #<%= c.id %></div>
                       </td>
@@ -324,10 +324,10 @@
               <!-- Mini Calendar Grid -->
               <div class="dd-calendar-widget" style="background: var(--bg-paper); border: 1px solid var(--border-organic); border-radius: 12px; padding: 12px;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="font-display fw-bold" style="font-size: 12px; color: var(--ink-deep);" id="calMonthDisplay">Oktober 2026</span>
+                  <span class="font-display fw-bold" style="font-size: 12px; color: var(--ink-deep);" id="calMonthDisplay"></span>
                   <div class="d-flex align-items-center gap-1">
                     <button type="button" onclick="prevCalPeriod()" class="kov-soft-icon-btn border-0 rounded" style="width: 22px; height: 22px; font-size: 12px;">&lsaquo;</button>
-                    <button type="button" onclick="clearCalDateFilter()" class="kov-soft-icon-btn border-0 rounded fw-bold" style="height: 22px; padding: 0 6px; font-size: 10px; color: var(--celadon-stroke);">Semua</button>
+                    <button type="button" onclick="clearCalDateFilter()" class="kov-soft-icon-btn border-0 rounded fw-bold" style="height: 22px; padding: 0 6px; font-size: 11px; color: var(--celadon-stroke);">Semua</button>
                     <button type="button" onclick="nextCalPeriod()" class="kov-soft-icon-btn border-0 rounded" style="width: 22px; height: 22px; font-size: 12px;">&rsaquo;</button>
                   </div>
                 </div>
@@ -338,7 +338,7 @@
               <div class="pigment-celadon" style="padding: 14px; border-radius: 12px; border: 1px solid var(--celadon-border);">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                   <span style="font-size: 11px; font-weight: 700; color: var(--celadon-ink);">Catatan Tanggal</span>
-                  <span class="font-mono-num fw-bold px-2 py-0.5 rounded-pill" style="font-size: 10px; background: #ffffff; color: var(--celadon-ink);" id="memoActiveDateLabel">24/10/2026</span>
+                  <span class="font-mono-num fw-bold px-2 py-0.5 rounded-pill" style="font-size: 11px; background: #ffffff; color: var(--celadon-ink);" id="memoActiveDateLabel"></span>
                 </div>
 
                 <form id="hrMemoForm" onsubmit="submitHrMemo(event)" novalidate>
@@ -357,7 +357,7 @@
                       <input type="time" id="hrMemoTimeInput" value="14:00" class="w-100 kov-pastel-input font-mono-num" style="height: 28px; padding: 0 8px; border-radius: 8px; font-size: 11px; border-color: var(--celadon-border);">
                     </div>
                   </div>
-                  <input type="hidden" id="hrMemoDateInput" value="2026-10-24">
+                  <input type="hidden" id="hrMemoDateInput" value="">
                   <button type="submit" class="btn-kov-primary w-100" style="height: 32px; font-size: 12px;">
                     <span>+ Simpan ke Kalender</span>
                   </button>
@@ -383,8 +383,9 @@
     const KOV_CSRF_TOKEN = '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>';
     let currentStatusFilter = 'ALL';
     let currentDivisiFilter = 'all';
-    let currentCalYear = 2026;
-    let currentCalMonth = 9;
+    const today = new Date();
+    let currentCalYear = today.getFullYear();
+    let currentCalMonth = today.getMonth();
     let activeDateFilter = null;
     const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -408,7 +409,7 @@
     }
 
     function formatDisplayDate(dateKey) {
-      if (!dateKey) return '24/10/2026';
+      if (!dateKey) return formatDisplayDate(formatDateKey(today));
       const parts = dateKey.split('-');
       if (parts.length !== 3) return dateKey;
       return `${parts[2]}/${parts[1]}/${parts[0]}`;
@@ -511,7 +512,7 @@
         if (dateInput) dateInput.value = activeDateFilter;
       } else {
         if (chipWrap) chipWrap.classList.add('d-none');
-        if (dateLabel) dateLabel.textContent = '24/10/2026';
+        if (dateLabel) dateLabel.textContent = formatDisplayDate(formatDateKey(today));
       }
       renderCalendar();
       renderHrMemoList();
@@ -527,11 +528,13 @@
     }
 
     function prevCalPeriod() {
-      currentCalMonth = (currentCalMonth + 11) % 12;
+      currentCalMonth--;
+      if (currentCalMonth < 0) { currentCalMonth = 11; currentCalYear--; }
       renderCalendar();
     }
     function nextCalPeriod() {
-      currentCalMonth = (currentCalMonth + 1) % 12;
+      currentCalMonth++;
+      if (currentCalMonth > 11) { currentCalMonth = 0; currentCalYear++; }
       renderCalendar();
     }
 
@@ -559,6 +562,7 @@
     }
 
     function renderHrMemoList() {
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const container = document.getElementById('hrMemoListContainer');
       if (!container) return;
       const filtered = activeDateFilter ? hrMemosState.filter(m => m.tanggal === activeDateFilter) : hrMemosState;
@@ -569,13 +573,13 @@
       container.innerHTML = filtered.map(m => `
         <div class="p-2.5 rounded-3 d-flex align-items-start justify-content-between gap-2 ${m.selesai ? 'opacity-50' : ''}" style="background: var(--bg-paper); border: 1px solid var(--border-organic); padding: 9px 11px;">
           <label class="d-flex align-items-start gap-2 flex-grow-1 min-w-0 m-0" style="cursor: pointer;">
-            <input type="checkbox" class="mt-1 flex-shrink-0" style="accent-color: #497a61; cursor: pointer;" ${m.selesai ? 'checked' : ''} onchange="toggleHrMemoDone(${m.id})">
+            <input type="checkbox" class="mt-1 flex-shrink-0" style="accent-color: #497a61; cursor: pointer;" ${m.selesai ? 'checked' : ''} onchange="toggleHrMemoDone(${parseInt(m.id, 10) || 0})">
             <div class="min-w-0 flex-grow-1">
-              <div class="fw-bold ${m.selesai ? 'text-decoration-line-through' : ''}" style="font-size: 11.5px; color: var(--ink-deep); line-height: 1.3;">${m.judul}</div>
-              <div class="font-mono-num mt-0.5" style="font-size: 10px; color: var(--ink-muted);">${formatDisplayDate(m.tanggal)} &bull; ${m.waktu || '14:00'} &bull; ${m.kategori}</div>
+              <div class="fw-bold ${m.selesai ? 'text-decoration-line-through' : ''}" style="font-size: 11.5px; color: var(--ink-deep); line-height: 1.3;">${esc(m.judul)}</div>
+              <div class="font-mono-num mt-0.5" style="font-size: 11px; color: var(--ink-muted);">${esc(formatDisplayDate(m.tanggal))} &bull; ${esc(m.waktu || '14:00')} &bull; ${esc(m.kategori)}</div>
             </div>
           </label>
-          <button type="button" class="border-0 bg-transparent p-0 px-1" style="color: var(--ink-muted); font-size: 12px;" onclick="deleteHrMemo(${m.id})">&times;</button>
+          <button type="button" class="border-0 bg-transparent p-0 px-1" style="color: var(--ink-muted); font-size: 12px;" aria-label="Hapus memo" onclick="deleteHrMemo(${parseInt(m.id, 10) || 0})">&times;</button>
         </div>
       `).join('');
     }
@@ -594,7 +598,7 @@
         return;
       }
       const payload = {
-        tanggal: (dateInput && dateInput.value) ? dateInput.value : '2026-10-24',
+        tanggal: (dateInput && dateInput.value) ? dateInput.value : formatDateKey(today),
         waktu: (timeInput && timeInput.value) ? timeInput.value : '14:00',
         kategori: (catInput && catInput.value) ? catInput.value : 'Uji Praktik',
         judul,
@@ -648,6 +652,11 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      const todayKey = formatDateKey(today);
+      const dateLabel = document.getElementById('memoActiveDateLabel');
+      const dateInput = document.getElementById('hrMemoDateInput');
+      if (dateLabel) dateLabel.textContent = formatDisplayDate(todayKey);
+      if (dateInput) dateInput.value = todayKey;
       loadHrMemos();
       renderCalendar();
     });

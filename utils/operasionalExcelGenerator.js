@@ -1,10 +1,10 @@
-const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
 const { safeExcelRow } = require('./securityHelpers');
 
 async function generateOperasionalExcel(records) {
+  const ExcelJS = require('exceljs'); // lazy: heavy at boot, only needed for Excel export
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('BA Pengajuan Barang');
 
@@ -85,6 +85,7 @@ async function generateOperasionalExcel(records) {
     cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0F5132' } };
     cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    worksheet.getColumn(idx + 1).key = col.key;
     worksheet.getColumn(idx + 1).width = col.width;
   });
   headerRow.height = 28;

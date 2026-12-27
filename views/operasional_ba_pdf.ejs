@@ -143,24 +143,34 @@
     </button>
   </div>
 
-  <table class="header-table">
-    <tr>
-      <td>
-        <div class="title-box">
+  <!-- Header Kop Surat (Unified Executive Kop Surat KOV) -->
+  <div style="margin-bottom: 14px;">
+    <table style="width: 100%; border-collapse: collapse;">
+      <tr>
+        <td style="width: 62px; vertical-align: middle; padding-right: 12px;">
           <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
-            <div style="margin-bottom: 6px;">
-              <img src="<%= logoBase64 %>" style="height: 44px; max-width: 160px; object-fit: contain; border-radius: 6px; background: #fff; padding: 2px;">
-            </div>
+            <img src="<%= logoBase64 %>" alt="KOV Logo" style="height: 50px; width: 50px; object-fit: contain; border-radius: 6px; border: 1px solid #e4e2da; padding: 3px; background: #fff;">
+          <% } else { %>
+            <div style="height: 48px; width: 48px; border-radius: 6px; background: #2c3a32; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center;">KOV</div>
           <% } %>
-          <h2>BERITA ACARA PENGAJUAN BARANG</h2>
-          <div style="font-size: 9.5px; opacity: 0.9; margin: 3px 0;">
-            KOV GROUP / KOV KOFFIE &bull; Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232 &bull; IG : KOV KOFFIE
+        </td>
+        <td style="vertical-align: middle;">
+          <div style="font-size: 8px; font-weight: 700; color: #3b634e; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 1px;">KOV GROUP</div>
+          <div style="font-size: 15px; font-weight: 800; color: #1e2d25; letter-spacing: 0.02em; line-height: 1.15;">KOV KOFFIE &amp; EATERY</div>
+          <div style="font-size: 8.5px; color: #58665e; line-height: 1.35; margin-top: 2px;">
+            Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232 &bull; IG: @kovkoffie
           </div>
-          <p>No. BA : <%= ba.no_ba || ('BA/OPS/' + String(ba.id).padStart(5, '0')) %></p>
-        </div>
-      </td>
-    </tr>
-  </table>
+        </td>
+        <td style="width: 38%; vertical-align: middle; text-align: right;">
+          <div style="font-size: 8px; font-weight: 700; color: #3b634e; letter-spacing: 0.1em; text-transform: uppercase;">Formulir Operasional</div>
+          <div style="font-size: 13px; font-weight: 800; color: #2c3a32; margin-top: 2px;">BERITA ACARA PENGAJUAN BARANG</div>
+          <div style="font-size: 9px; font-weight: 700; color: #1e2d25; margin-top: 2px;">No. BA: <%= ba.no_ba || ('BA/OPS/' + String(ba.id).padStart(5, '0')) %></div>
+        </td>
+      </tr>
+    </table>
+    <div style="margin-top: 9px; border-top: 2px solid #2c3a32;"></div>
+    <div style="margin-top: 2px; border-top: 1px solid #3b634e;"></div>
+  </div>
 
   <!-- A. IDENTITAS PENGAJUAN -->
   <div class="section-header">A. IDENTITAS PENGAJUAN</div>

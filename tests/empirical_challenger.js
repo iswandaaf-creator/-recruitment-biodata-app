@@ -18,10 +18,11 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const { DatabaseSync } = require('node:sqlite');
 
-const TEST_PORT = 3099;
+const TEST_PORT = Number(process.env.PORT) || 3099;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
 const projectRoot = path.join(__dirname, '..');
-const dbPath = path.join(projectRoot, 'db', 'database.sqlite');
+const dataDir = process.env.DATA_DIR || path.join(projectRoot, 'db');
+const dbPath = path.join(dataDir, 'database.sqlite');
 
 let passedTests = 0;
 let failedTests = 0;

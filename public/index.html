@@ -17,7 +17,7 @@
   
   <!-- Figma Design Token System -->
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
   <script src="/assets/js/kov-motion.js" defer></script>
@@ -173,7 +173,7 @@
 
   <!-- Clean, Authentic Corporate Top Navbar -->
   <nav class="kov-public-nav mb-4">
-    <div class="container d-flex align-items-center justify-content-between" style="max-width: 960px;">
+    <div class="container px-4 px-lg-3 d-flex align-items-center justify-content-between" style="max-width: 960px;">
       <div class="d-flex align-items-center gap-3">
         <img src="/logo_kov_2.jpg" alt="KOV Koffie Logo" class="kov-public-logo">
         <div>
@@ -189,7 +189,7 @@
   </nav>
 
   <!-- Page Title & Stepper Block -->
-  <div class="container mb-3" style="max-width: 960px;">
+  <div class="container px-4 px-lg-3 mb-3" style="max-width: 960px;">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
       <div>
         <h1 class="kov-page-title mb-1">Formulir Biodata Calon Karyawan</h1>
@@ -219,7 +219,7 @@
     </nav>
   </div>
 
-  <div class="container pb-5" style="max-width: 960px;">
+  <div class="container px-4 px-lg-3 pb-5" style="max-width: 960px;">
     <form id="biodataForm" data-kov-ajax="true">
       <input type="hidden" name="share_token" id="shareTokenInput">
 
@@ -233,8 +233,8 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Divisi / Departemen Lowongan <span class="text-danger">*</span></label>
-              <select class="form-select" name="divisi" required>
+              <label class="form-label" for="divisi">Divisi / Departemen Lowongan <span class="text-danger">*</span></label>
+              <select class="form-select" name="divisi" required id="divisi">
                 <option value="" disabled selected>-- Pilih Divisi Yang Dilamar --</option>
                 <option value="Kitchen">Kitchen (Cook, Kitchen Helper, Pastry, Chef)</option>
                 <option value="Barista">Barista (Barista, Cashier Bar, Beverage)</option>
@@ -246,27 +246,27 @@
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Posisi Yang Dilamar <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="posisi_dilamar" required placeholder="Contoh: Barista Staff / Cook Helper">
+              <label class="form-label" for="posisi-dilamar">Posisi Yang Dilamar <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="posisi_dilamar" required placeholder="Contoh: Barista Staff / Cook Helper" id="posisi-dilamar">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Posisi Lain Yang Diminati</label>
-              <input type="text" class="form-control" name="posisi_lain" placeholder="Contoh: Kasir Outlet / Service">
+              <label class="form-label" for="posisi-lain">Posisi Lain Yang Diminati</label>
+              <input type="text" class="form-control" name="posisi_lain" placeholder="Contoh: Kasir Outlet / Service" id="posisi-lain">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Sumber Informasi Lowongan</label>
-              <input type="text" class="form-control" name="sumber_info" placeholder="LinkedIn, JobStreet, Instagram, Teman, dll">
+              <label class="form-label" for="sumber-info">Sumber Informasi Lowongan</label>
+              <input type="text" class="form-control" name="sumber_info" placeholder="LinkedIn, JobStreet, Instagram, Teman, dll" id="sumber-info">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Memiliki Kerabat Aktif di Perusahaan Ini?</label>
-              <select class="form-select" name="punya_kerabat" onchange="toggleKerabatInfo(this.value)">
+              <label class="form-label" for="punya-kerabat">Memiliki Kerabat Aktif di Perusahaan Ini?</label>
+              <select class="form-select" name="punya_kerabat" onchange="toggleKerabatInfo(this.value)" id="punya-kerabat">
                 <option value="Tidak">Tidak</option>
                 <option value="Ya">Ya</option>
               </select>
             </div>
             <div class="col-md-12 d-none" id="kerabatInfoBox">
-              <label class="form-label">Nama dan Posisi Jabatan Kerabat</label>
-              <input type="text" class="form-control" name="nama_kerabat_posisi" placeholder="Tuliskan Nama & Jabatan kerabat di perusahaan">
+              <label class="form-label" for="nama-kerabat-posisi">Nama dan Posisi Jabatan Kerabat</label>
+              <input type="text" class="form-control" name="nama_kerabat_posisi" placeholder="Tuliskan Nama & Jabatan kerabat di perusahaan" id="nama-kerabat-posisi">
             </div>
           </div>
         </div>
@@ -292,7 +292,7 @@
                 <div class="d-flex align-items-center gap-3 flex-wrap">
                   <div id="photoPreviewBox" class="photo-upload-box">
                     <i class="fas fa-user-circle fa-3x text-secondary mb-1 opacity-50"></i>
-                    <span class="text-muted" style="font-size: 10px;">Pasfoto 3x4</span>
+                    <span class="text-muted" style="font-size: 11px;">Pasfoto 3x4</span>
                   </div>
                   <div class="flex-grow-1" style="max-width: 460px;">
                     <input type="file" class="form-control form-control-sm mb-1" id="fotoFileInput" accept="image/*" onchange="previewCandidatePhoto(this)">
@@ -306,39 +306,39 @@
             </div>
 
             <div class="col-md-8">
-              <label class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="nama_lengkap" required placeholder="Sesuai KTP">
+              <label class="form-label" for="nama-lengkap">Nama Lengkap <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="nama_lengkap" required placeholder="Sesuai KTP" id="nama-lengkap">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Nama Panggilan</label>
-              <input type="text" class="form-control" name="nama_panggilan">
+              <label class="form-label" for="nama-panggilan">Nama Panggilan</label>
+              <input type="text" class="form-control" name="nama_panggilan" id="nama-panggilan">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Email <span class="text-danger">*</span></label>
-              <input type="email" class="form-control" name="email" required placeholder="nama@email.com">
+              <label class="form-label" for="email">Email <span class="text-danger">*</span></label>
+              <input type="email" class="form-control" name="email" required placeholder="nama@email.com" id="email">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Jenis Kelamin <span class="text-danger">*</span></label>
-              <select class="form-select" name="jenis_kelamin" required>
+              <label class="form-label" for="jenis-kelamin">Jenis Kelamin <span class="text-danger">*</span></label>
+              <select class="form-select" name="jenis_kelamin" required id="jenis-kelamin">
                 <option value="Laki-laki">Laki-laki</option>
                 <option value="Perempuan">Perempuan</option>
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Kewarganegaraan</label>
-              <input type="text" class="form-control" name="kewarganegaraan" value="WNI">
+              <label class="form-label" for="kewarganegaraan">Kewarganegaraan</label>
+              <input type="text" class="form-control" name="kewarganegaraan" value="WNI" id="kewarganegaraan">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Suku</label>
-              <input type="text" class="form-control" name="suku" placeholder="Jawa, Sunda, dll">
+              <label class="form-label" for="suku">Suku</label>
+              <input type="text" class="form-control" name="suku" placeholder="Jawa, Sunda, dll" id="suku">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Agama</label>
-              <input type="text" class="form-control" name="agama">
+              <label class="form-label" for="agama">Agama</label>
+              <input type="text" class="form-control" name="agama" id="agama">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Tempat Lahir</label>
-              <input type="text" class="form-control" name="tempat_lahir">
+              <label class="form-label" for="tempat-lahir">Tempat Lahir</label>
+              <input type="text" class="form-control" name="tempat_lahir" id="tempat-lahir">
             </div>
             <div class="col-md-4">
               <label class="form-label" for="tanggal_lahir_input">Tanggal Lahir (dd/mm/yyyy)</label>
@@ -349,8 +349,8 @@
               </div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Golongan Darah</label>
-              <select class="form-select" name="golongan_darah">
+              <label class="form-label" for="golongan-darah">Golongan Darah</label>
+              <select class="form-select" name="golongan_darah" id="golongan-darah">
                 <option value="">-- Pilih --</option>
                 <option value="A">A</option>
                 <option value="B">B</option>
@@ -359,36 +359,36 @@
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Nomor KTP</label>
-              <input type="text" class="form-control" name="nomor_ktp" maxlength="16" placeholder="16 digit NIK">
+              <label class="form-label" for="nomor-ktp">Nomor KTP</label>
+              <input type="text" class="form-control" name="nomor_ktp" maxlength="16" placeholder="16 digit NIK" id="nomor-ktp">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Nomor KK (Kartu Keluarga)</label>
-              <input type="text" class="form-control" name="nomor_kk" maxlength="16" placeholder="16 digit No. KK">
+              <label class="form-label" for="nomor-kk">Nomor KK (Kartu Keluarga)</label>
+              <input type="text" class="form-control" name="nomor_kk" maxlength="16" placeholder="16 digit No. KK" id="nomor-kk">
             </div>
             <div class="col-md-4">
-              <label class="form-label">No. Rekening Bank</label>
-              <input type="text" class="form-control" name="no_rekening" placeholder="BCA / Mandiri / dll - No Rek">
+              <label class="form-label" for="no-rekening">No. Rekening Bank</label>
+              <input type="text" class="form-control" name="no_rekening" placeholder="BCA / Mandiri / dll - No Rek" id="no-rekening">
             </div>
             <div class="col-md-6">
-              <label class="form-label">No. Handphone (WhatsApp) <span class="text-danger">*</span></label>
-              <input type="tel" class="form-control" name="no_hp" required placeholder="08xxxxxxxxxx">
+              <label class="form-label" for="no-hp">No. Handphone (WhatsApp) <span class="text-danger">*</span></label>
+              <input type="tel" class="form-control" name="no_hp" required placeholder="08xxxxxxxxxx" id="no-hp">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Nomor Telepon Rumah</label>
-              <input type="text" class="form-control" name="no_telp_rumah" value="-">
+              <label class="form-label" for="no-telp-rumah">Nomor Telepon Rumah</label>
+              <input type="text" class="form-control" name="no_telp_rumah" value="-" id="no-telp-rumah">
             </div>
             <div class="col-md-12">
-              <label class="form-label">Alamat Sesuai KTP</label>
-              <textarea class="form-control" name="alamat_ktp" rows="2" placeholder="Nama Jalan, RT/RW, Kelurahan, Kecamatan"></textarea>
+              <label class="form-label" for="alamat-ktp">Alamat Sesuai KTP</label>
+              <textarea class="form-control" name="alamat_ktp" rows="2" placeholder="Nama Jalan, RT/RW, Kelurahan, Kecamatan" id="alamat-ktp"></textarea>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Kota (KTP)</label>
-              <input type="text" class="form-control" name="kota_ktp">
+              <label class="form-label" for="kota-ktp">Kota (KTP)</label>
+              <input type="text" class="form-control" name="kota_ktp" id="kota-ktp">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Kode Pos (KTP)</label>
-              <input type="text" class="form-control" name="kode_pos_ktp">
+              <label class="form-label" for="kode-pos-ktp">Kode Pos (KTP)</label>
+              <input type="text" class="form-control" name="kode_pos_ktp" id="kode-pos-ktp">
             </div>
             <div class="col-md-12">
               <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
@@ -401,20 +401,20 @@
               <textarea class="form-control" name="alamat_domisili" id="alamatDomisili" rows="2" placeholder="Alamat tempat tinggal sekarang jika berbeda dengan KTP"></textarea>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Kota (Domisili)</label>
-              <input type="text" class="form-control" name="kota_domisili">
+              <label class="form-label" for="kota-domisili">Kota (Domisili)</label>
+              <input type="text" class="form-control" name="kota_domisili" id="kota-domisili">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Kode Pos (Domisili)</label>
-              <input type="text" class="form-control" name="kode_pos_domisili">
+              <label class="form-label" for="kode-pos-domisili">Kode Pos (Domisili)</label>
+              <input type="text" class="form-control" name="kode_pos_domisili" id="kode-pos-domisili">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Status Alamat Domisili</label>
-              <input type="text" class="form-control" name="status_alamat_domisili" placeholder="Rumah Sendiri / Kost / Orang Tua">
+              <label class="form-label" for="status-alamat-domisili">Status Alamat Domisili</label>
+              <input type="text" class="form-control" name="status_alamat_domisili" placeholder="Rumah Sendiri / Kost / Orang Tua" id="status-alamat-domisili">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Status Perkawinan</label>
-              <select class="form-select" name="status_perkawinan" onchange="toggleMarriageSection(this.value)">
+              <label class="form-label" for="status-perkawinan">Status Perkawinan</label>
+              <select class="form-select" name="status_perkawinan" onchange="toggleMarriageSection(this.value)" id="status-perkawinan">
                 <option value="Lajang">Lajang</option>
                 <option value="Menikah">Menikah</option>
                 <option value="Janda">Janda</option>
@@ -422,8 +422,8 @@
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Hobi & Kegemaran</label>
-              <input type="text" class="form-control" name="hobby" placeholder="Membaca, olahraga, kopi, dll">
+              <label class="form-label" for="hobby">Hobi & Kegemaran</label>
+              <input type="text" class="form-control" name="hobby" placeholder="Membaca, olahraga, kopi, dll" id="hobby">
             </div>
           </div>
         </div>
@@ -938,36 +938,36 @@
                 <div class="accordion-body bg-light bg-opacity-50 p-4">
                   <div class="row g-3">
                     <div class="col-md-6">
-                      <label class="form-label">Nama Perusahaan</label>
-                      <input type="text" class="form-control" name="rp_1_nama_perusahaan">
+                      <label class="form-label" for="rp-1-nama-perusahaan">Nama Perusahaan</label>
+                      <input type="text" class="form-control" name="rp_1_nama_perusahaan" id="rp-1-nama-perusahaan">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Jabatan / Posisi</label>
-                      <input type="text" class="form-control" name="rp_1_jabatan">
+                      <label class="form-label" for="rp-1-jabatan">Jabatan / Posisi</label>
+                      <input type="text" class="form-control" name="rp_1_jabatan" id="rp-1-jabatan">
                     </div>
                     <div class="col-md-12">
-                      <label class="form-label">Alamat &amp; No. Telp Perusahaan</label>
-                      <input type="text" class="form-control" name="rp_1_alamat_telp">
+                      <label class="form-label" for="rp-1-alamat-telp">Alamat &amp; No. Telp Perusahaan</label>
+                      <input type="text" class="form-control" name="rp_1_alamat_telp" id="rp-1-alamat-telp">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Periode Kerja</label>
-                      <input type="text" class="form-control" name="rp_1_periode" placeholder="Bln/Thn - Bln/Thn">
+                      <label class="form-label" for="rp-1-periode">Periode Kerja</label>
+                      <input type="text" class="form-control" name="rp_1_periode" placeholder="Bln/Thn - Bln/Thn" id="rp-1-periode">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Gaji Terakhir</label>
-                      <input type="text" class="form-control" name="rp_1_gaji_terakhir" placeholder="Rp ...">
+                      <label class="form-label" for="rp-1-gaji-terakhir">Gaji Terakhir</label>
+                      <input type="text" class="form-control" name="rp_1_gaji_terakhir" placeholder="Rp ..." id="rp-1-gaji-terakhir">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Nama Atasan Langsung</label>
-                      <input type="text" class="form-control" name="rp_1_atasan_langsung">
+                      <label class="form-label" for="rp-1-atasan-langsung">Nama Atasan Langsung</label>
+                      <input type="text" class="form-control" name="rp_1_atasan_langsung" id="rp-1-atasan-langsung">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Tugas &amp; Tanggung Jawab Singkat</label>
-                      <textarea class="form-control" name="rp_1_tugas_pokok" rows="2"></textarea>
+                      <label class="form-label" for="rp-1-tugas-pokok">Tugas &amp; Tanggung Jawab Singkat</label>
+                      <textarea class="form-control" name="rp_1_tugas_pokok" rows="2" id="rp-1-tugas-pokok"></textarea>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Alasan Mengundurkan Diri</label>
-                      <textarea class="form-control" name="rp_1_alasan_keluar" rows="2"></textarea>
+                      <label class="form-label" for="rp-1-alasan-keluar">Alasan Mengundurkan Diri</label>
+                      <textarea class="form-control" name="rp_1_alasan_keluar" rows="2" id="rp-1-alasan-keluar"></textarea>
                     </div>
                   </div>
                 </div>
@@ -983,36 +983,36 @@
                 <div class="accordion-body bg-light bg-opacity-50 p-4">
                   <div class="row g-3">
                     <div class="col-md-6">
-                      <label class="form-label">Nama Perusahaan</label>
-                      <input type="text" class="form-control" name="rp_2_nama_perusahaan">
+                      <label class="form-label" for="rp-2-nama-perusahaan">Nama Perusahaan</label>
+                      <input type="text" class="form-control" name="rp_2_nama_perusahaan" id="rp-2-nama-perusahaan">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Jabatan / Posisi</label>
-                      <input type="text" class="form-control" name="rp_2_jabatan">
+                      <label class="form-label" for="rp-2-jabatan">Jabatan / Posisi</label>
+                      <input type="text" class="form-control" name="rp_2_jabatan" id="rp-2-jabatan">
                     </div>
                     <div class="col-md-12">
-                      <label class="form-label">Alamat &amp; No. Telp Perusahaan</label>
-                      <input type="text" class="form-control" name="rp_2_alamat_telp">
+                      <label class="form-label" for="rp-2-alamat-telp">Alamat &amp; No. Telp Perusahaan</label>
+                      <input type="text" class="form-control" name="rp_2_alamat_telp" id="rp-2-alamat-telp">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Periode Kerja</label>
-                      <input type="text" class="form-control" name="rp_2_periode" placeholder="Bln/Thn - Bln/Thn">
+                      <label class="form-label" for="rp-2-periode">Periode Kerja</label>
+                      <input type="text" class="form-control" name="rp_2_periode" placeholder="Bln/Thn - Bln/Thn" id="rp-2-periode">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Gaji Terakhir</label>
-                      <input type="text" class="form-control" name="rp_2_gaji_terakhir" placeholder="Rp ...">
+                      <label class="form-label" for="rp-2-gaji-terakhir">Gaji Terakhir</label>
+                      <input type="text" class="form-control" name="rp_2_gaji_terakhir" placeholder="Rp ..." id="rp-2-gaji-terakhir">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Nama Atasan Langsung</label>
-                      <input type="text" class="form-control" name="rp_2_atasan_langsung">
+                      <label class="form-label" for="rp-2-atasan-langsung">Nama Atasan Langsung</label>
+                      <input type="text" class="form-control" name="rp_2_atasan_langsung" id="rp-2-atasan-langsung">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Tugas &amp; Tanggung Jawab Singkat</label>
-                      <textarea class="form-control" name="rp_2_tugas_pokok" rows="2"></textarea>
+                      <label class="form-label" for="rp-2-tugas-pokok">Tugas &amp; Tanggung Jawab Singkat</label>
+                      <textarea class="form-control" name="rp_2_tugas_pokok" rows="2" id="rp-2-tugas-pokok"></textarea>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Alasan Mengundurkan Diri</label>
-                      <textarea class="form-control" name="rp_2_alasan_keluar" rows="2"></textarea>
+                      <label class="form-label" for="rp-2-alasan-keluar">Alasan Mengundurkan Diri</label>
+                      <textarea class="form-control" name="rp_2_alasan_keluar" rows="2" id="rp-2-alasan-keluar"></textarea>
                     </div>
                   </div>
                 </div>
@@ -1028,36 +1028,36 @@
                 <div class="accordion-body bg-light bg-opacity-50 p-4">
                   <div class="row g-3">
                     <div class="col-md-6">
-                      <label class="form-label">Nama Perusahaan</label>
-                      <input type="text" class="form-control" name="rp_3_nama_perusahaan">
+                      <label class="form-label" for="rp-3-nama-perusahaan">Nama Perusahaan</label>
+                      <input type="text" class="form-control" name="rp_3_nama_perusahaan" id="rp-3-nama-perusahaan">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Jabatan / Posisi</label>
-                      <input type="text" class="form-control" name="rp_3_jabatan">
+                      <label class="form-label" for="rp-3-jabatan">Jabatan / Posisi</label>
+                      <input type="text" class="form-control" name="rp_3_jabatan" id="rp-3-jabatan">
                     </div>
                     <div class="col-md-12">
-                      <label class="form-label">Alamat &amp; No. Telp Perusahaan</label>
-                      <input type="text" class="form-control" name="rp_3_alamat_telp">
+                      <label class="form-label" for="rp-3-alamat-telp">Alamat &amp; No. Telp Perusahaan</label>
+                      <input type="text" class="form-control" name="rp_3_alamat_telp" id="rp-3-alamat-telp">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Periode Kerja</label>
-                      <input type="text" class="form-control" name="rp_3_periode" placeholder="Bln/Thn - Bln/Thn">
+                      <label class="form-label" for="rp-3-periode">Periode Kerja</label>
+                      <input type="text" class="form-control" name="rp_3_periode" placeholder="Bln/Thn - Bln/Thn" id="rp-3-periode">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Gaji Terakhir</label>
-                      <input type="text" class="form-control" name="rp_3_gaji_terakhir" placeholder="Rp ...">
+                      <label class="form-label" for="rp-3-gaji-terakhir">Gaji Terakhir</label>
+                      <input type="text" class="form-control" name="rp_3_gaji_terakhir" placeholder="Rp ..." id="rp-3-gaji-terakhir">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">Nama Atasan Langsung</label>
-                      <input type="text" class="form-control" name="rp_3_atasan_langsung">
+                      <label class="form-label" for="rp-3-atasan-langsung">Nama Atasan Langsung</label>
+                      <input type="text" class="form-control" name="rp_3_atasan_langsung" id="rp-3-atasan-langsung">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Tugas &amp; Tanggung Jawab Singkat</label>
-                      <textarea class="form-control" name="rp_3_tugas_pokok" rows="2"></textarea>
+                      <label class="form-label" for="rp-3-tugas-pokok">Tugas &amp; Tanggung Jawab Singkat</label>
+                      <textarea class="form-control" name="rp_3_tugas_pokok" rows="2" id="rp-3-tugas-pokok"></textarea>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Alasan Mengundurkan Diri</label>
-                      <textarea class="form-control" name="rp_3_alasan_keluar" rows="2"></textarea>
+                      <label class="form-label" for="rp-3-alasan-keluar">Alasan Mengundurkan Diri</label>
+                      <textarea class="form-control" name="rp_3_alasan_keluar" rows="2" id="rp-3-alasan-keluar"></textarea>
                     </div>
                   </div>
                 </div>
@@ -1087,34 +1087,34 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-12">
-              <label class="form-label">1. Alasan Anda bersedia mengikuti proses seleksi di KOV Group?</label>
-              <textarea class="form-control" name="alasan_rekrutmen" rows="2"></textarea>
+              <label class="form-label" for="alasan-rekrutmen">1. Alasan Anda bersedia mengikuti proses seleksi di KOV Group?</label>
+              <textarea class="form-control" name="alasan_rekrutmen" rows="2" id="alasan-rekrutmen"></textarea>
             </div>
             <div class="col-md-12">
-              <label class="form-label">2. Sebutkan bidang yang menjadi minat / passion utama Anda dalam bekerja:</label>
-              <textarea class="form-control" name="minat_passion" rows="2"></textarea>
+              <label class="form-label" for="minat-passion">2. Sebutkan bidang yang menjadi minat / passion utama Anda dalam bekerja:</label>
+              <textarea class="form-control" name="minat_passion" rows="2" id="minat-passion"></textarea>
             </div>
             <div class="col-md-12">
-              <label class="form-label">3. Apa rencana karier Anda dalam 3 - 5 tahun ke depan?</label>
-              <textarea class="form-control" name="rencana_3_5_tahun" rows="2"></textarea>
+              <label class="form-label" for="rencana-3-5-tahun">3. Apa rencana karier Anda dalam 3 - 5 tahun ke depan?</label>
+              <textarea class="form-control" name="rencana_3_5_tahun" rows="2" id="rencana-3-5-tahun"></textarea>
             </div>
             <div class="col-md-12">
-              <label class="form-label">4. Prestasi atau pencapaian terbesar apa yang pernah Anda raih?</label>
-              <textarea class="form-control" name="prestasi" rows="2"></textarea>
+              <label class="form-label" for="prestasi">4. Prestasi atau pencapaian terbesar apa yang pernah Anda raih?</label>
+              <textarea class="form-control" name="prestasi" rows="2" id="prestasi"></textarea>
             </div>
             <div class="col-md-12">
-              <label class="form-label">5. Apakah saat ini Anda sedang melamar di perusahaan lain? Jika ya, sebutkan:</label>
-              <textarea class="form-control" name="melamar_perusahaan_lain" rows="2"></textarea>
+              <label class="form-label" for="melamar-perusahaan-lain">5. Apakah saat ini Anda sedang melamar di perusahaan lain? Jika ya, sebutkan:</label>
+              <textarea class="form-control" name="melamar_perusahaan_lain" rows="2" id="melamar-perusahaan-lain"></textarea>
             </div>
 
             <!-- Social Media -->
             <div class="col-md-12">
-              <label class="form-label fw-bold">6. Akun Media Sosial Anda:</label>
+              <label class="form-label fw-bold" for="sm-instagram">6. Akun Media Sosial Anda:</label>
               <div class="row g-2">
                 <div class="col-md-6">
                   <div class="input-group">
                     <span class="input-group-text bg-white text-muted"><i class="fab fa-instagram text-danger"></i></span>
-                    <input type="text" class="form-control" name="sm_instagram" placeholder="Username Instagram">
+                    <input type="text" class="form-control" name="sm_instagram" placeholder="Username Instagram" id="sm-instagram">
                   </div>
                 </div>
                 <div class="col-md-6">
@@ -1139,27 +1139,27 @@
             </div>
 
             <div class="col-md-12">
-              <label class="form-label">7. Riwayat kesehatan penting (rawat inap atau pengobatan rutin dalam 1 tahun terakhir):</label>
-              <textarea class="form-control" name="riwayat_kesehatan" rows="2" placeholder="Isi 'Tidak ada' jika tidak memiliki riwayat sakit berat"></textarea>
+              <label class="form-label" for="riwayat-kesehatan">7. Riwayat kesehatan penting (rawat inap atau pengobatan rutin dalam 1 tahun terakhir):</label>
+              <textarea class="form-control" name="riwayat_kesehatan" rows="2" placeholder="Isi 'Tidak ada' jika tidak memiliki riwayat sakit berat" id="riwayat-kesehatan"></textarea>
             </div>
 
             <div class="col-12"><hr class="my-2"></div>
 
             <div class="col-md-6">
-              <label class="form-label">Kapan Anda dapat mulai bergabung jika diterima?</label>
-              <input type="text" class="form-control" name="perkiraan_bergabung" placeholder="Contoh: Langsung / 2 Minggu Notice">
+              <label class="form-label" for="perkiraan-bergabung">Kapan Anda dapat mulai bergabung jika diterima?</label>
+              <input type="text" class="form-control" name="perkiraan_bergabung" placeholder="Contoh: Langsung / 2 Minggu Notice" id="perkiraan-bergabung">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Total Gaji & Fasilitas yang diharapkan (Rp):</label>
-              <input type="text" class="form-control" name="gaji_diharapkan" placeholder="Contoh: Rp 4.500.000 / Nego">
+              <label class="form-label" for="gaji-diharapkan">Total Gaji & Fasilitas yang diharapkan (Rp):</label>
+              <input type="text" class="form-control" name="gaji_diharapkan" placeholder="Contoh: Rp 4.500.000 / Nego" id="gaji-diharapkan">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Gaji Pokok</label>
-              <input type="text" class="form-control" name="gaji_pokok" placeholder="Contoh: Rp 3.500.000">
+              <label class="form-label" for="gaji-pokok">Gaji Pokok</label>
+              <input type="text" class="form-control" name="gaji_pokok" placeholder="Contoh: Rp 3.500.000" id="gaji-pokok">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Produktivitas / Performa</label>
-              <input type="text" class="form-control" name="produktivitas" placeholder="Skor / Penilaian">
+              <label class="form-label" for="produktivitas">Produktivitas / Performa</label>
+              <input type="text" class="form-control" name="produktivitas" placeholder="Skor / Penilaian" id="produktivitas">
             </div>
           </div>
         </div>
@@ -1176,8 +1176,8 @@
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Kota Tempat Pengisian</label>
-              <input type="text" class="form-control" name="kota_ttd" value="Semarang">
+              <label class="form-label" for="kota-ttd">Kota Tempat Pengisian</label>
+              <input type="text" class="form-control" name="kota_ttd" value="Semarang" id="kota-ttd">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="tanggalTtd">Tanggal Tanda Tangan (dd/mm/yyyy)</label>
@@ -1461,10 +1461,10 @@
     });
   </script>
   <footer class="kov-editorial-footer text-center">
-    <div class="container" style="max-width: 960px;">
+    <div class="container px-4 px-lg-3" style="max-width: 960px;">
       <div class="kov-editorial-footer-brand mb-1">KOV KOFFIE INDONESIA — Divisi Human Capital Management</div>
-      <div class="mb-2">Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232 &bull; IG : KOV KOFFIE</div>
-      <div class="text-muted small">&copy; 2026 KOV Group. Dokumen ini bersifat rahasia dan dipergunakan khusus untuk keperluan seleksi kerja.</div>
+      <div class="mb-2" style="color: #334155;">Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232 &bull; IG : KOV KOFFIE</div>
+      <div style="color: #475569; font-size: 0.8rem;">&copy; 2026 KOV Group. Dokumen ini bersifat rahasia dan dipergunakan khusus untuk keperluan seleksi kerja.</div>
     </div>
   </footer>
 </body>

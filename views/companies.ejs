@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Master Data Perusahaan &amp; Outlet - KOV Portal</title>
+  <title>Master Index Perusahaan &amp; Outlet KOV Groups - KOV Portal</title>
   <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +12,7 @@
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <style>
     .company-logo-avatar {
       width: 48px;
@@ -31,10 +31,10 @@
     }
     .badge-holding {
       background: #fef3c7;
-      color: #b45309;
+      color: #7c2d12;
       border: 1px solid #fde68a;
       font-weight: 700;
-      font-size: 10px;
+      font-size: 11px;
       letter-spacing: 0.4px;
       padding: 3px 8px;
       border-radius: 6px;
@@ -43,11 +43,11 @@
       gap: 4px;
     }
     .badge-outlet {
-      background: rgba(22, 101, 52, 0.12);
-      color: var(--dd-primary, #166534);
-      border: 1px solid rgba(22, 101, 52, 0.28);
+      background: #dcfce7;
+      color: #064e3b;
+      border: 1px solid #86efac;
       font-weight: 700;
-      font-size: 10px;
+      font-size: 11px;
       padding: 3px 8px;
       border-radius: 9999px;
       display: inline-flex;
@@ -55,19 +55,19 @@
       gap: 4px;
     }
     .badge-logo-ok {
-      background: rgba(16, 185, 129, 0.12);
-      color: #059669;
-      border: 1px solid rgba(16, 185, 129, 0.28);
-      font-size: 10.5px;
+      background: #dcfce7;
+      color: #064e3b;
+      border: 1px solid #86efac;
+      font-size: 11.5px;
       font-weight: 600;
       padding: 2px 7px;
       border-radius: 6px;
     }
     .badge-logo-pending {
-      background: rgba(245, 158, 11, 0.12);
-      color: #d97706;
-      border: 1px solid rgba(245, 158, 11, 0.28);
-      font-size: 10.5px;
+      background: #fef3c7;
+      color: #7c2d12;
+      border: 1px solid #fde68a;
+      font-size: 11.5px;
       font-weight: 600;
       padding: 2px 7px;
       border-radius: 6px;
@@ -92,9 +92,9 @@
       background: rgba(22, 101, 52, 0.06);
     }
     .filter-pill-btn {
-      border: 1px solid rgba(140, 150, 175, 0.25);
+      border: 1px solid #cbd5e1;
       background: transparent;
-      color: var(--dd-text-muted, #64748b);
+      color: #3b4d43;
       font-size: 12px;
       font-weight: 600;
       padding: 5px 14px;
@@ -107,9 +107,9 @@
       color: var(--dd-primary, #166534);
     }
     .filter-pill-btn.active {
-      background: #166534;
-      color: #ffffff;
-      border-color: #166534;
+      background: #166534 !important;
+      color: #ffffff !important;
+      border-color: #166534 !important;
       box-shadow: none;
     }
     [data-theme="dark"] .filter-pill-btn {
@@ -168,7 +168,7 @@
         <% } %>
 
         <div class="mb-3">
-          <h1 class="kov-page-title">Master Index Perusahaan &amp; Outlet KOV Groups</h1>
+          <h1 class="kov-page-title">Perusahaan &amp; Outlet</h1>
           <p class="kov-page-sub mb-0">Legalitas &amp; holding &bull; <%= (companies || []).length %> entitas terdaftar</p>
         </div>
 
@@ -370,28 +370,28 @@
 
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Nama Outlet <span class="text-danger">*</span></label>
-                <input type="text" class="form-control rounded-3" name="nama_outlet" placeholder="Contoh: KOV Heritage Kota Lama" required>
+                <label class="form-label small fw-bold" for="nama-outlet">Nama Outlet <span class="text-danger">*</span></label>
+                <input type="text" class="form-control rounded-3" name="nama_outlet" placeholder="Contoh: KOV Heritage Kota Lama" required id="nama-outlet">
               </div>
 
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Nama Badan Hukum / Perusahaan <span class="text-danger">*</span></label>
-                <input type="text" class="form-control rounded-3" name="nama_perusahaan" placeholder="Contoh: PT Samasta Kopi Indonesia" required>
+                <label class="form-label small fw-bold" for="nama-perusahaan">Nama Badan Hukum / Perusahaan <span class="text-danger">*</span></label>
+                <input type="text" class="form-control rounded-3" name="nama_perusahaan" placeholder="Contoh: PT Samasta Kopi Indonesia" required id="nama-perusahaan">
               </div>
 
               <div class="col-12">
-                <label class="form-label small fw-bold">Alamat Lengkap Outlet / Kantor <span class="text-danger">*</span></label>
-                <textarea class="form-control rounded-3" name="alamat" rows="2" placeholder="Contoh: Jl. Letjen Suprapto No.3, Tj. Mas, Kec. Semarang Utara, Kota Semarang, Jawa Tengah 50137" required></textarea>
+                <label class="form-label small fw-bold" for="alamat">Alamat Lengkap Outlet / Kantor <span class="text-danger">*</span></label>
+                <textarea class="form-control rounded-3" name="alamat" rows="2" placeholder="Contoh: Jl. Letjen Suprapto No.3, Tj. Mas, Kec. Semarang Utara, Kota Semarang, Jawa Tengah 50137" required id="alamat"></textarea>
               </div>
 
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Nomor Telepon / WhatsApp (Opsional)</label>
-                <input type="text" class="form-control rounded-3" name="telepon" placeholder="Contoh: (024) 845-xxxx / 0812-xxxx-xxxx">
+                <label class="form-label small fw-bold" for="telepon">Nomor Telepon / WhatsApp (Opsional)</label>
+                <input type="text" class="form-control rounded-3" name="telepon" placeholder="Contoh: (024) 845-xxxx / 0812-xxxx-xxxx" id="telepon">
               </div>
 
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Email Resmi (Opsional)</label>
-                <input type="email" class="form-control rounded-3" name="email" placeholder="Contoh: kotalama@kovgroups.com">
+                <label class="form-label small fw-bold" for="email">Email Resmi (Opsional)</label>
+                <input type="email" class="form-control rounded-3" name="email" placeholder="Contoh: kotalama@kovgroups.com" id="email">
               </div>
 
               <div class="col-12">
@@ -404,7 +404,7 @@
               </div>
 
               <div class="col-12">
-                <label class="form-label small fw-bold d-flex justify-content-between">
+                <label class="form-label small fw-bold d-flex justify-content-between" for="createLogoInput">
                   <span>Upload Logo Outlet / Perusahaan</span>
                   <span class="text-muted fw-normal" style="font-size: 11px;">(Dapat diupload sekarang atau menyusul)</span>
                 </label>
@@ -443,27 +443,27 @@
           <div class="modal-body px-4 py-3">
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Nama Outlet <span class="text-danger">*</span></label>
+                <label class="form-label small fw-bold" for="edit_nama_outlet">Nama Outlet <span class="text-danger">*</span></label>
                 <input type="text" class="form-control rounded-3" name="nama_outlet" id="edit_nama_outlet" required>
               </div>
 
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Nama Badan Hukum / Perusahaan <span class="text-danger">*</span></label>
+                <label class="form-label small fw-bold" for="edit_nama_perusahaan">Nama Badan Hukum / Perusahaan <span class="text-danger">*</span></label>
                 <input type="text" class="form-control rounded-3" name="nama_perusahaan" id="edit_nama_perusahaan" required>
               </div>
 
               <div class="col-12">
-                <label class="form-label small fw-bold">Alamat Lengkap <span class="text-danger">*</span></label>
+                <label class="form-label small fw-bold" for="edit_alamat">Alamat Lengkap <span class="text-danger">*</span></label>
                 <textarea class="form-control rounded-3" name="alamat" id="edit_alamat" rows="2" required></textarea>
               </div>
 
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Nomor Telepon</label>
+                <label class="form-label small fw-bold" for="edit_telepon">Nomor Telepon</label>
                 <input type="text" class="form-control rounded-3" name="telepon" id="edit_telepon">
               </div>
 
               <div class="col-md-6">
-                <label class="form-label small fw-bold">Email Resmi</label>
+                <label class="form-label small fw-bold" for="edit_email">Email Resmi</label>
                 <input type="email" class="form-control rounded-3" name="email" id="edit_email">
               </div>
 
@@ -603,11 +603,13 @@
       });
     }
 
+    const kovEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     // File Preview helper
     function previewLogoFile(input, textId) {
       if (input.files && input.files[0]) {
         const file = input.files[0];
-        document.getElementById(textId).innerHTML = `<strong>${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)`;
+        document.getElementById(textId).innerHTML = `<strong>${kovEsc(file.name)}</strong> (${(file.size / 1024).toFixed(1)} KB)`;
       }
     }
 
@@ -639,7 +641,7 @@
     // Open Quick Upload Logo Modal
     function openUploadLogoModal(id, namaOutlet, currentLogo) {
       document.getElementById('quickLogoForm').action = '/admin/companies/edit/' + id;
-      document.getElementById('quickLogoOutletName').innerHTML = `Upload logo resmi untuk <strong>${namaOutlet}</strong>. Logo akan otomatis digunakan pada kop surat resmi dan PO.`;
+      document.getElementById('quickLogoOutletName').innerHTML = `Upload logo resmi untuk <strong>${kovEsc(namaOutlet)}</strong>. Logo akan otomatis digunakan pada kop surat resmi dan PO.`;
       const modal = new bootstrap.Modal(document.getElementById('modalUploadLogo'));
       modal.show();
     }
@@ -647,7 +649,7 @@
     // Open Confirm Delete Modal
     function confirmDelete(id, namaOutlet) {
       document.getElementById('deleteCompanyForm').action = '/admin/companies/delete/' + id;
-      document.getElementById('deleteTargetText').innerHTML = `Apakah Anda yakin ingin menghapus <strong>${namaOutlet}</strong> dari master database?`;
+      document.getElementById('deleteTargetText').innerHTML = `Apakah Anda yakin ingin menghapus <strong>${kovEsc(namaOutlet)}</strong> dari master database?`;
       const modal = new bootstrap.Modal(document.getElementById('modalDeleteCompany'));
       modal.show();
     }

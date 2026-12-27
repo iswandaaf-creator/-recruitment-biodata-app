@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ajukan Akun Portal Karyawan - KOV Portal</title>
+  <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
+</head>
+<body style="background-color: #f6f5f1;">
+  <main class="container px-4 px-lg-3 py-5" style="max-width: 520px;">
+    <div class="kov-card p-4" style="background: #ffffff; border: 1px solid #e4e2da; border-radius: 12px;">
+      <div class="mb-3">
+        <h1 class="kov-page-title mb-1">Ajukan Akun Karyawan</h1>
+        <p class="kov-page-sub mb-0">Akun baru akan aktif setelah mendapat persetujuan (ACC) Super Admin.</p>
+      </div>
+
+      <% if (success) { %>
+        <div class="alert alert-success rounded-3 mb-3"><%= success %></div>
+      <% } %>
+      <% if (error) { %>
+        <div class="alert alert-danger rounded-3 mb-3"><%= error %></div>
+      <% } %>
+
+      <form action="/karyawan/daftar" method="POST" data-kov-loading>
+        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+        <div class="mb-3">
+          <label class="kov-label" for="regEmpNo">ID Karyawan (Mesin Absen / AttendApp) *</label>
+          <input type="text" class="form-control" id="regEmpNo" name="employee_no" placeholder="contoh: 1" required>
+        </div>
+        <div class="mb-3">
+          <label class="kov-label" for="regOutlet">Outlet / Badan Usaha *</label>
+          <select class="form-select" id="regOutlet" name="nama_outlet" required>
+            <option value="">-- Pilih Outlet --</option>
+            <% (outlets || []).forEach(o => { %>
+              <option value="<%= o %>"><%= o %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="kov-label" for="regNama">Nama Lengkap *</label>
+          <input type="text" class="form-control" id="regNama" name="nama" required>
+        </div>
+        <div class="mb-3">
+          <label class="kov-label" for="regUser">Username Login *</label>
+          <input type="text" class="form-control" id="regUser" name="username" placeholder="huruf kecil, contoh: budi.whims" required>
+        </div>
+        <div class="mb-3">
+          <label class="kov-label" for="regPass">Password *</label>
+          <input type="password" class="form-control" id="regPass" name="password" minlength="6" required>
+        </div>
+        <button type="submit" class="btn-kov-primary w-100 mb-3">Kirim Pengajuan Akun</button>
+      </form>
+      <div class="text-center small">
+        <a href="/admin/login" style="color: #166534; font-weight: 600; text-decoration: none;">&larr; Kembali ke Halaman Login</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

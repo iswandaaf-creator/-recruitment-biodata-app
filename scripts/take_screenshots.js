@@ -3,7 +3,14 @@ const path = require('path');
 const fs = require('fs');
 
 (async () => {
-  const outDir = path.join(__dirname, '..', 'public', 'screenshots');
+  const adminUser = process.env.ADMIN_USERNAME || 'admin';
+  const adminPass = process.env.ADMIN_PASSWORD || '';
+  if (!adminPass) {
+    console.error('Set ADMIN_PASSWORD environment variable before running take_screenshots.js.');
+    process.exit(1);
+  }
+
+  const outDir = path.join(__dirname, '..', 'tests', 'screenshots');
   if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
 
   const browser = await puppeteer.launch({
@@ -19,8 +26,8 @@ const fs = require('fs');
   await page.screenshot({ path: path.join(outDir, '01_admin_login.png'), fullPage: true });
 
   console.log('2. Logging in...');
-  await page.type('input[name="username"]', 'admin');
-  await page.type('input[name="password"]', 'admin123');
+  await page.type('input[name="username"]', adminUser);
+  await page.type('input[name="password"]', adminPass);
   await Promise.all([
     page.click('button[type="submit"]'),
     page.waitForNavigation({ waitUntil: 'networkidle2' })

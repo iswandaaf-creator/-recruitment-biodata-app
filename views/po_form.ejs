@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
@@ -17,7 +17,7 @@
   
   <!-- Figma Design Token System -->
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <script src="/assets/js/kov-date-dmy.js"></script>
   
   <style>
@@ -280,7 +280,7 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-4">
-              <label class="form-label">Nomor PO <span class="text-danger">*</span></label>
+              <label class="form-label" for="no_po">Nomor PO <span class="text-danger">*</span></label>
               <input type="text" class="form-control fw-bold text-success font-monospace" name="no_po" id="no_po" required readonly>
               <small class="text-muted" style="font-size: 11px;">Nomor PO dibuat otomatis oleh sistem</small>
             </div>
@@ -293,8 +293,8 @@
               </div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Status PO</label>
-              <select class="form-select" name="status_po">
+              <label class="form-label" for="status-po">Status PO</label>
+              <select class="form-select" name="status_po" id="status-po">
                 <option value="Reguler / Approved" selected>Reguler / Approved</option>
                 <option value="Urgent">Urgent</option>
                 <option value="Pending">Pending</option>
@@ -314,7 +314,7 @@
               <input type="text" class="form-control" name="perihal" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.perihal) ? poToCopy.perihal : '' %>" placeholder="Contoh: Pengadaan Laptop Kasir & Perlengkapan IT" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label d-flex justify-content-between">
+              <label class="form-label d-flex justify-content-between" for="selectCompanyOutlet">
                 <span>Pilih Outlet / Unit Kerja (Master Index)</span>
                 <span class="text-primary fw-bold" style="font-size: 11px;"><i class="fas fa-building me-1"></i>Auto-Fill PT &amp; Alamat</span>
               </label>
@@ -362,8 +362,8 @@
               <input type="text" class="form-control" name="termin_bayar" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.termin_bayar) ? poToCopy.termin_bayar : 'DP 30% / Transfer Bank' %>" placeholder="Contoh: DP 30% / Pelunasan 14 Hari" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Mata Uang</label>
-              <input type="text" class="form-control bg-light" name="mata_uang" value="IDR (Rupiah)" readonly>
+              <label class="form-label" for="mata-uang">Mata Uang</label>
+              <input type="text" class="form-control bg-light" name="mata_uang" value="IDR (Rupiah)" readonly id="mata-uang">
             </div>
           </div>
         </div>
@@ -464,8 +464,8 @@
         </div>
         <div class="card-body p-4">
           <div class="mb-0">
-            <label class="form-label">Catatan Syarat & Ketentuan</label>
-            <textarea class="form-control" name="catatan_syarat" rows="3">Seluruh barang dalam keadaan segel baru dan bergaransi resmi pabrikan.
+            <label class="form-label" for="catatan-syarat">Catatan Syarat & Ketentuan</label>
+            <textarea class="form-control" name="catatan_syarat" rows="3" id="catatan-syarat">Seluruh barang dalam keadaan segel baru dan bergaransi resmi pabrikan.
 DENGAN DOWN PAYMENT 30% DAN PELUNASAN JANGKA WAKTU 2 MINGGU.
 Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Terima (BAST).</textarea>
           </div>
@@ -484,12 +484,12 @@ Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Ter
               <div class="auth-box-card d-flex flex-column">
                 <h6 class="fw-bold text-success mb-2 small text-uppercase">Dibuat Oleh (Procurement)</h6>
                 <div class="mb-2">
-                  <label class="form-label small">Nama Staff</label>
-                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_nama" value="ISWANDA ADITYA F.">
+                  <label class="form-label small" for="dibuat-oleh-nama">Nama Staff</label>
+                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_nama" value="ISWANDA ADITYA F." id="dibuat-oleh-nama">
                 </div>
                 <div class="mb-2">
-                  <label class="form-label small">Jabatan</label>
-                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_jabatan" value="Procurement / Staff IT">
+                  <label class="form-label small" for="dibuat-oleh-jabatan">Jabatan</label>
+                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_jabatan" value="Procurement / Staff IT" id="dibuat-oleh-jabatan">
                 </div>
                 <div class="d-flex align-items-center justify-content-between mt-1 mb-1">
                   <label class="form-label small mb-0">Tanda Tangan Digital</label>
@@ -509,12 +509,12 @@ Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Ter
               <div class="auth-box-card d-flex flex-column">
                 <h6 class="fw-bold text-success mb-2 small text-uppercase">Disetujui Oleh (Finance)</h6>
                 <div class="mb-2">
-                  <label class="form-label small">Nama Otorisator</label>
-                  <input type="text" class="form-control form-control-sm" name="disetujui_oleh_nama" value="KEN">
+                  <label class="form-label small" for="disetujui-oleh-nama">Nama Otorisator</label>
+                  <input type="text" class="form-control form-control-sm" name="disetujui_oleh_nama" value="KEN" id="disetujui-oleh-nama">
                 </div>
                 <div class="mb-2">
-                  <label class="form-label small">Jabatan</label>
-                  <input type="text" class="form-control form-control-sm" name="disetujui_oleh_jabatan" value="Finance Manager">
+                  <label class="form-label small" for="disetujui-oleh-jabatan">Jabatan</label>
+                  <input type="text" class="form-control form-control-sm" name="disetujui_oleh_jabatan" value="Finance Manager" id="disetujui-oleh-jabatan">
                 </div>
                 <div class="p-3 bg-white rounded-3 text-muted small mt-auto border">
                   <i class="fas fa-check-double text-success me-1"></i>Otorisasi digital Finance terlampir otomatis saat status disetujui.
@@ -526,12 +526,12 @@ Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Ter
               <div class="auth-box-card">
                 <h6 class="fw-bold text-success mb-2 small text-uppercase">Konfirmasi Vendor</h6>
                 <div class="mb-2">
-                  <label class="form-label small">Nama PT Vendor</label>
-                  <input type="text" class="form-control form-control-sm" name="vendor_konfirmasi_nama" value="PT AGRES INFO TEKNOLOGI">
+                  <label class="form-label small" for="vendor-konfirmasi-nama">Nama PT Vendor</label>
+                  <input type="text" class="form-control form-control-sm" name="vendor_konfirmasi_nama" value="PT AGRES INFO TEKNOLOGI" id="vendor-konfirmasi-nama">
                 </div>
                 <div class="mb-2">
-                  <label class="form-label small">Perwakilan</label>
-                  <input type="text" class="form-control form-control-sm" name="vendor_konfirmasi_jabatan" value="Perwakilan Resmi">
+                  <label class="form-label small" for="vendor-konfirmasi-jabatan">Perwakilan</label>
+                  <input type="text" class="form-control form-control-sm" name="vendor_konfirmasi_jabatan" value="Perwakilan Resmi" id="vendor-konfirmasi-jabatan">
                 </div>
               </div>
             </div>
@@ -568,6 +568,7 @@ Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Ter
     document.getElementById('no_po').value = `PO/WHM/${monthRoman}/${now.getFullYear()}/${randNum}`;
 
     // Dynamic Items Table
+    const kovEscAttr = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     let itemIndex = 0;
     function addItemRow(defaultData = null) {
       itemIndex++;
@@ -586,19 +587,19 @@ Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Ter
           <span class="row-num-badge">${tbody.children.length + 1}</span>
         </td>
         <td>
-          <input type="text" class="form-control form-control-sm fw-semibold" name="item_nama_${itemIndex}" value="${nameVal}" placeholder="Nama & Kode Barang" required>
+          <input type="text" class="form-control form-control-sm fw-semibold" name="item_nama_${itemIndex}" value="${kovEscAttr(nameVal)}" placeholder="Nama & Kode Barang" required>
         </td>
         <td>
-          <input type="text" class="form-control form-control-sm" name="item_spec_${itemIndex}" value="${specVal}" placeholder="Spesifikasi Detail (opsional)">
+          <input type="text" class="form-control form-control-sm" name="item_spec_${itemIndex}" value="${kovEscAttr(specVal)}" placeholder="Spesifikasi Detail (opsional)">
         </td>
         <td>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-sm item-qty text-center" name="item_qty_${itemIndex}" value="${qtyVal || 1}" placeholder="1" required autocomplete="off">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-sm item-qty text-center" name="item_qty_${itemIndex}" value="${kovEscAttr(qtyVal || 1)}" placeholder="1" required autocomplete="off">
         </td>
         <td>
-          <input type="text" list="satuanList" class="form-control form-control-sm item-satuan text-center" name="item_satuan_${itemIndex}" value="${satuanVal}" placeholder="PCS" required onfocus="this.select()">
+          <input type="text" list="satuanList" class="form-control form-control-sm item-satuan text-center" name="item_satuan_${itemIndex}" value="${kovEscAttr(satuanVal)}" placeholder="PCS" required onfocus="this.select()">
         </td>
         <td>
-          <input type="number" class="form-control form-control-sm item-harga text-end" name="item_harga_${itemIndex}" min="0" step="1" value="${hargaVal}" required onfocus="this.select()" autocomplete="off">
+          <input type="number" class="form-control form-control-sm item-harga text-end" name="item_harga_${itemIndex}" min="0" step="1" value="${kovEscAttr(hargaVal)}" required onfocus="this.select()" autocomplete="off">
         </td>
         <td class="text-end fw-bold text-success font-monospace item-total-lbl">Rp 0</td>
         <td class="text-center pe-3">

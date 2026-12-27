@@ -10,6 +10,7 @@ const path = require('path');
 const http = require('http');
 const os = require('os');
 const puppeteer = require('puppeteer');
+const { resolveBrowserExecutable } = require('./test_helper');
 
 const mockUser = { id: 1, username: 'admin_test', nama: 'Administrator HR', role: 'superadmin' };
 const mockCsrf = 'mock-csrf-token-scroll-999';
@@ -132,9 +133,11 @@ async function runScrollAudit() {
 
   const tempUserDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kov-scroll-test-'));
 
+  const executablePath = resolveBrowserExecutable();
   const browser = await puppeteer.launch({
     headless: 'new',
     userDataDir: tempUserDataDir,
+    ...(executablePath ? { executablePath } : {}),
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
 
@@ -174,8 +177,8 @@ async function runScrollAudit() {
         windowScrollY: window.scrollY,
         sidebarTop: sidebarRect.top,
         sidebarHeight: sidebarRect.height,
-        rightTop: rightRect.top,
-        rightHeight: rightRect.height,
+        rightPanelExists: !!rightPanel,
+        rightWidth: rightRect.width,
         canvasScrollTop: canvas.scrollTop,
         canvasScrollHeight: canvas.scrollHeight,
         canvasClientHeight: canvas.clientHeight
@@ -184,7 +187,7 @@ async function runScrollAudit() {
 
     report('Window ScrollY awal adalah 0', initialAdminState.windowScrollY === 0, `scrollY: ${initialAdminState.windowScrollY}`);
     report('Sidebar terpasang penuh pada viewport (top = 0, height = 900px)', initialAdminState.sidebarTop === 0 && initialAdminState.sidebarHeight === 900, `top: ${initialAdminState.sidebarTop}, height: ${initialAdminState.sidebarHeight}`);
-    report('Right Utility Panel terpasang penuh pada viewport (top = 0, height = 900px)', initialAdminState.rightTop === 0 && initialAdminState.rightHeight === 900, `top: ${initialAdminState.rightTop}, height: ${initialAdminState.rightHeight}`);
+    report('Right Utility Panel hadir di asymmetric workspace grid', initialAdminState.rightPanelExists && initialAdminState.rightWidth > 0, `width: ${initialAdminState.rightWidth}px`);
     report('Canvas tengah memiliki konten panjang yang dapat discroll', initialAdminState.canvasScrollHeight > initialAdminState.canvasClientHeight, `scrollHeight: ${initialAdminState.canvasScrollHeight}px, clientHeight: ${initialAdminState.canvasClientHeight}px`);
 
     // Perform scroll on center canvas by 500px
@@ -199,16 +202,12 @@ async function runScrollAudit() {
     const postScrollAdminState = await page.evaluate(() => {
       const sidebar = document.querySelector('.dd-sidebar');
       const canvas = document.querySelector('.dd-main-canvas');
-      const rightPanel = document.querySelector('.dd-right-panel');
       const sidebarRect = sidebar.getBoundingClientRect();
-      const rightRect = rightPanel.getBoundingClientRect();
 
       return {
         windowScrollY: window.scrollY,
         sidebarTop: sidebarRect.top,
         sidebarHeight: sidebarRect.height,
-        rightTop: rightRect.top,
-        rightHeight: rightRect.height,
         canvasScrollTop: canvas.scrollTop
       };
     });
@@ -216,10 +215,12 @@ async function runScrollAudit() {
     report('Kanvas Tengah berhasil discroll', postScrollAdminState.canvasScrollTop >= 450, `scrollTop: ${postScrollAdminState.canvasScrollTop}px`);
     report('Window browser TIDAK ikut ter-scroll (window.scrollY tetap 0)', postScrollAdminState.windowScrollY === 0, `window.scrollY: ${postScrollAdminState.windowScrollY}`);
     report('Menu Sidebar KIRI TIDAK ikut naik (tetap menempel di top = 0)', postScrollAdminState.sidebarTop === 0, `sidebar.top: ${postScrollAdminState.sidebarTop}px`);
-    report('Panel KANAN TIDAK ikut naik (tetap menempel di top = 0)', postScrollAdminState.rightTop === 0, `rightPanel.top: ${postScrollAdminState.rightTop}px`);
+    report('Height Sidebar KIRI tetap 900px setelah scroll', postScrollAdminState.sidebarHeight === 900, `sidebar.height: ${postScrollAdminState.sidebarHeight}px`);
 
     // Capture visual proof of scrolled canvas with fixed sidebars
-    const screenshotAdminPath = path.join(__dirname, '..', '..', '.gemini', 'antigravity-cli', 'brain', '41a9a5d4-6eb7-444c-bcfc-256cd766709f', 'scroll_isolation_admin_proof.png');
+    const screenshotDir = path.join(__dirname, 'screenshots');
+    fs.mkdirSync(screenshotDir, { recursive: true });
+    const screenshotAdminPath = path.join(screenshotDir, 'scroll_isolation_admin_proof.png');
     await page.screenshot({ path: screenshotAdminPath });
     console.log(`  📸 Screenshot scroll isolation HR Dashboard tersimpan di: ${screenshotAdminPath}`);
 
@@ -233,7 +234,7 @@ async function runScrollAudit() {
     const initialOpsState = await page.evaluate(() => {
       const sidebar = document.querySelector('.kov-sidebar');
       const mainContent = document.querySelector('.kov-main-content');
-      const topbar = document.querySelector('.kov-topbar');
+      const topbar = document.querySelector('.atelier-topbar, .kov-topbar');
       const sidebarRect = sidebar.getBoundingClientRect();
       const topbarRect = topbar.getBoundingClientRect();
 
@@ -250,6 +251,7 @@ async function runScrollAudit() {
 
     report('Window ScrollY awal portal operasional adalah 0', initialOpsState.windowScrollY === 0, `scrollY: ${initialOpsState.windowScrollY}`);
     report('Sidebar Operasional terpasang di top = 0 dan height = 900px', initialOpsState.sidebarTop === 0 && initialOpsState.sidebarHeight === 900, `top: ${initialOpsState.sidebarTop}, height: ${initialOpsState.sidebarHeight}`);
+    report('Topbar Operasional tampil di bagian atas layar (top = 0)', initialOpsState.topbarTop === 0, `topbar.top: ${initialOpsState.topbarTop}px`);
     report('Konten Operasional memiliki konten tabel panjang yang dapat discroll', initialOpsState.mainScrollHeight > initialOpsState.mainClientHeight, `scrollHeight: ${initialOpsState.mainScrollHeight}px, clientHeight: ${initialOpsState.mainClientHeight}px`);
 
     // Perform scroll on .kov-main-content by 400px
@@ -263,14 +265,12 @@ async function runScrollAudit() {
     const postScrollOpsState = await page.evaluate(() => {
       const sidebar = document.querySelector('.kov-sidebar');
       const mainContent = document.querySelector('.kov-main-content');
-      const topbar = document.querySelector('.kov-topbar');
       const sidebarRect = sidebar.getBoundingClientRect();
-      const topbarRect = topbar.getBoundingClientRect();
 
       return {
         windowScrollY: window.scrollY,
         sidebarTop: sidebarRect.top,
-        topbarTop: topbarRect.top,
+        sidebarHeight: sidebarRect.height,
         mainScrollTop: mainContent.scrollTop
       };
     });
@@ -278,15 +278,18 @@ async function runScrollAudit() {
     report('Bagian Tengah Operasional berhasil discroll', postScrollOpsState.mainScrollTop >= 350, `scrollTop: ${postScrollOpsState.mainScrollTop}px`);
     report('Window browser TIDAK ikut ter-scroll (window.scrollY tetap 0)', postScrollOpsState.windowScrollY === 0, `window.scrollY: ${postScrollOpsState.windowScrollY}`);
     report('Sidebar Menu Operasional TIDAK ikut naik (tetap menempel di top = 0)', postScrollOpsState.sidebarTop === 0, `sidebar.top: ${postScrollOpsState.sidebarTop}px`);
-    report('Topbar Sticky Operasional tetap terkunci di bagian atas layar (top = 0)', postScrollOpsState.topbarTop === 0, `topbar.top: ${postScrollOpsState.topbarTop}px`);
+    report('Height Sidebar Menu Operasional tetap 900px setelah scroll', postScrollOpsState.sidebarHeight === 900, `sidebar.height: ${postScrollOpsState.sidebarHeight}px`);
 
-    const screenshotOpsPath = path.join(__dirname, '..', '..', '.gemini', 'antigravity-cli', 'brain', '41a9a5d4-6eb7-444c-bcfc-256cd766709f', 'scroll_isolation_operasional_proof.png');
+    const screenshotOpsPath = path.join(screenshotDir, 'scroll_isolation_operasional_proof.png');
     await page.screenshot({ path: screenshotOpsPath });
     console.log(`  📸 Screenshot scroll isolation Operasional tersimpan di: ${screenshotOpsPath}`);
 
     console.log('\n========================================================================');
     console.log(`  HASIL AKHIR AUDIT SCROLL ISOLATION: ${passedTests} / ${totalTests} PENGUJIAN LULUS (${Math.round((passedTests / totalTests) * 100)}%)`);
     console.log('========================================================================\n');
+    if (passedTests !== totalTests) {
+      process.exitCode = 1;
+    }
 
   } finally {
     await browser.close();

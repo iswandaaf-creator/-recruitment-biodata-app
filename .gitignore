@@ -10,13 +10,10 @@ db/*.sqlite*
 public/uploads/*
 !public/uploads/**/.gitkeep
 .env
-backups/*.sqlite
+backups/
 *.sketch
 .taste-skill/
-.agents/*
-!.agents/skills/
-.agents/skills/*
-!.agents/skills/design-taste-frontend/
+.agents/
 scripts/update-hsts.js
 scripts/apply-ssl*.js
 scripts/check-*.js

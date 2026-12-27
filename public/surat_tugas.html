@@ -17,7 +17,7 @@
   
   <!-- Figma Design Token System -->
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
   <script src="/assets/js/kov-motion.js" defer></script>
@@ -146,7 +146,7 @@
 
   <!-- Clean, Authentic Corporate Top Navbar -->
   <nav class="kov-public-nav mb-4">
-    <div class="container d-flex align-items-center justify-content-between" style="max-width: 960px;">
+    <div class="container px-4 px-lg-3 d-flex align-items-center justify-content-between" style="max-width: 960px;">
       <div class="d-flex align-items-center gap-3">
         <img src="/logo_kov_2.jpg" alt="KOV Koffie Logo" class="kov-public-logo">
         <div>
@@ -164,7 +164,7 @@
   </nav>
 
   <!-- Page Title Block -->
-  <div class="container mb-3" style="max-width: 960px;">
+  <div class="container px-4 px-lg-3 mb-3" style="max-width: 960px;">
     <h1 class="kov-page-title mb-1">Surat Tugas &amp; Pertanggungjawaban Dinas</h1>
     <p class="kov-page-sub mb-3">Formulir penugasan dinas luar kota serta pelaporan pertanggungjawaban biaya (LPJ) KOV Group.</p>
 
@@ -177,7 +177,7 @@
     </nav>
   </div>
 
-  <div class="container pb-5" style="max-width: 960px;">
+  <div class="container px-4 px-lg-3 pb-5" style="max-width: 960px;">
     <form id="suratTugasForm" data-kov-ajax="true">
 
       <!-- ======================================================== -->
@@ -195,16 +195,16 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-4">
-              <label class="form-label">Nomor Surat Tugas <span class="text-danger">*</span></label>
+              <label class="form-label" for="no_surat">Nomor Surat Tugas <span class="text-danger">*</span></label>
               <input type="text" class="form-control fw-bold text-success font-monospace" name="no_surat" id="no_surat" required readonly>
               <small class="text-muted" style="font-size: 11px;">Nomor surat dibuat otomatis</small>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Kota Pembuatan Surat <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="kota_surat" value="Semarang" required>
+              <label class="form-label" for="kota-surat">Kota Pembuatan Surat <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="kota_surat" value="Semarang" required id="kota-surat">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Tanggal Surat (dd/mm/yyyy) <span class="text-danger">*</span></label>
+              <label class="form-label" for="tanggal_surat">Tanggal Surat (dd/mm/yyyy) <span class="text-danger">*</span></label>
               <div class="input-group kov-dmy-group">
                 <input type="text" class="form-control kov-dmy-input" name="tanggal_surat" id="tanggal_surat" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off" required>
                 <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal dari kalender" aria-label="Pilih tanggal surat">
@@ -216,17 +216,17 @@
 
             <div class="col-12"><hr class="my-2"></div>
             <div class="col-12">
-              <div class="fw-bold text-success small text-uppercase tracking-wider">
+              <div class="fw-bold text-success small">
                 <i class="fas fa-user-check me-1"></i>Pemberi Tugas (User / KA Outlet):
               </div>
             </div>
 
             <div class="col-md-4">
-              <label class="form-label">Nama Pemberi Tugas <span class="text-danger">*</span></label>
+              <label class="form-label" for="pemberi_tugas_nama">Nama Pemberi Tugas <span class="text-danger">*</span></label>
               <input type="text" class="form-control" name="pemberi_tugas_nama" id="pemberi_tugas_nama" placeholder="Nama Lengkap User / KA Outlet" required>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Jabatan (KA Outlet) <span class="text-danger">*</span></label>
+              <label class="form-label" for="pemberi_tugas_jabatan">Jabatan (KA Outlet) <span class="text-danger">*</span></label>
               <input type="text" class="form-control" name="pemberi_tugas_jabatan" id="pemberi_tugas_jabatan" list="jabatanList" placeholder="Pilih atau ketik jabatan..." required>
               <datalist id="jabatanList">
                 <option value="Head Bar"></option>
@@ -241,7 +241,7 @@
               <small class="text-muted" style="font-size: 11px;">Head Bar, SPV FAT, Operasional, PR, dsb.</small>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Divisi Penugasan Terkait <span class="text-danger">*</span></label>
+              <label class="form-label" for="divisi_terkait">Divisi Penugasan Terkait <span class="text-danger">*</span></label>
               <select class="form-select fw-semibold" name="divisi_terkait" id="divisi_terkait" required onchange="handleDivisiChange()">
                 <option value="">-- Pilih Divisi Terkait --</option>
                 <option value="Barista">Barista (KA Divisi: Pak Octo)</option>
@@ -309,15 +309,15 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Lokasi / Unit Tujuan <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="lokasi_tujuan" placeholder="Contoh: KOV Outlet Solo / KOV Pekalongan" required>
+              <label class="form-label" for="lokasi-tujuan">Lokasi / Unit Tujuan <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="lokasi_tujuan" placeholder="Contoh: KOV Outlet Solo / KOV Pekalongan" required id="lokasi-tujuan">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Kota Tujuan <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="kota_tujuan" placeholder="Contoh: Solo, Pekalongan, Purwokerto" required>
+              <label class="form-label" for="kota-tujuan">Kota Tujuan <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="kota_tujuan" placeholder="Contoh: Solo, Pekalongan, Purwokerto" required id="kota-tujuan">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Tanggal Berangkat (dd/mm/yyyy) <span class="text-danger">*</span></label>
+              <label class="form-label" for="tanggal_berangkat">Tanggal Berangkat (dd/mm/yyyy) <span class="text-danger">*</span></label>
               <div class="input-group kov-dmy-group">
                 <input type="text" class="form-control kov-dmy-input" name="tanggal_berangkat" id="tanggal_berangkat" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off" required onchange="calculateDays()">
                 <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal dari kalender" aria-label="Pilih tanggal berangkat">
@@ -327,7 +327,7 @@
               </div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Tanggal Kembali (dd/mm/yyyy) <span class="text-danger">*</span></label>
+              <label class="form-label" for="tanggal_kembali">Tanggal Kembali (dd/mm/yyyy) <span class="text-danger">*</span></label>
               <div class="input-group kov-dmy-group">
                 <input type="text" class="form-control kov-dmy-input" name="tanggal_kembali" id="tanggal_kembali" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off" required onchange="calculateDays()">
                 <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal dari kalender" aria-label="Pilih tanggal kembali">
@@ -337,7 +337,7 @@
               </div>
             </div>
             <div class="col-12">
-              <label class="form-label">Keperluan Penugasan <span class="text-danger">*</span></label>
+              <label class="form-label" for="keperluan">Keperluan Penugasan <span class="text-danger">*</span></label>
               <textarea class="form-control" name="keperluan" id="keperluan" rows="3" placeholder="Tuliskan secara jelas keperluan penugasan dinas..." required></textarea>
             </div>
             <div class="col-12">
@@ -354,28 +354,38 @@
       <!-- Card 4: Lembar Otorisasi & Tanda Tangan -->
       <div class="card-modern-form" id="st-card-4">
         <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-          <span>4. Lembar Otorisasi &amp; Tanda Tangan Digital</span>
-          <span class="status-pill pill-ochre">Otorisasi Pembuat, KA Divisi &amp; GM</span>
+          <div class="d-flex align-items-center gap-2">
+            <span>4. Lembar Otorisasi &amp; Tanda Tangan Digital</span>
+            <span class="badge bg-light text-dark border" id="signerCountBadge">3 / 6 Kolom</span>
+          </div>
+          <button type="button" class="btn-kov-primary btn-kov-sm" id="btnAddSigner" onclick="addSignerColumn()">
+            <i class="fas fa-plus me-1"></i><span>Tambah Penandatangan</span>
+          </button>
         </div>
         <div class="card-body p-4">
-          <div class="row g-3">
+          <div class="row g-3" id="signersGrid">
             
             <!-- KIRI: Dibuat Oleh -->
-            <div class="col-md-4">
+            <div class="col-md-4 signer-col" data-role-key="pembuat">
               <div class="auth-role-box">
                 <div>
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="status-pill pill-lavender">Dibuat Oleh</span>
-                    <button type="button" class="btn-kov-outline btn-kov-sm" onclick="copyPemberiToPembuat()" title="Salin nama & jabatan dari Pemberi Tugas">
-                      <i class="fas fa-copy"></i><span>Sama spt Pemberi</span>
-                    </button>
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <input type="text" class="form-control form-control-sm fw-semibold signer-label-input" value="Dibuat Oleh" placeholder="Peran / Judul Kolom" style="max-width: 170px;">
+                    <div class="d-flex gap-1">
+                      <button type="button" class="btn-kov-outline btn-kov-sm" onclick="copyPemberiToPembuat()" title="Salin nama & jabatan dari Pemberi Tugas">
+                        <i class="fas fa-copy"></i>
+                      </button>
+                      <button type="button" class="btn-kov-outline btn-kov-sm text-danger btn-remove-signer" onclick="removeSignerColumn(this)" title="Hapus kolom tanda tangan">
+                        <i class="fas fa-trash-can"></i>
+                      </button>
+                    </div>
                   </div>
 
                   <div class="mb-2">
                     <label class="form-label small mb-1" for="user_pembuat_nama">Nama Pembuat (Yang Pergi) <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm mb-2 fw-semibold" name="user_pembuat_nama" id="user_pembuat_nama" placeholder="Nama lengkap yang pergi" required>
+                    <input type="text" class="form-control form-control-sm mb-2 fw-semibold signer-nama-input" name="user_pembuat_nama" id="user_pembuat_nama" placeholder="Nama lengkap yang pergi" required>
                     <label class="form-label small mb-1" for="user_pembuat_jabatan">Jabatan / Divisi</label>
-                    <input type="text" class="form-control form-control-sm mb-2" name="user_pembuat_jabatan" id="user_pembuat_jabatan" placeholder="Contoh: Staff IT / Barista">
+                    <input type="text" class="form-control form-control-sm mb-2 signer-jabatan-input" name="user_pembuat_jabatan" id="user_pembuat_jabatan" placeholder="Contoh: Staff IT / Barista">
                   </div>
 
                   <div class="d-flex align-items-center justify-content-between mb-1">
@@ -394,17 +404,20 @@
             </div>
 
             <!-- TENGAH: Diperiksa Oleh (KA Divisi) -->
-            <div class="col-md-4">
+            <div class="col-md-4 signer-col" data-role-key="ka_divisi">
               <div class="auth-role-box">
                 <div>
-                  <div class="mb-2">
-                    <span class="status-pill pill-emerald">Diperiksa Oleh (KA Divisi)</span>
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <input type="text" class="form-control form-control-sm fw-semibold signer-label-input" value="Diperiksa Oleh (KA Divisi)" placeholder="Peran / Judul Kolom">
+                    <button type="button" class="btn-kov-outline btn-kov-sm text-danger btn-remove-signer" onclick="removeSignerColumn(this)" title="Hapus kolom tanda tangan">
+                      <i class="fas fa-trash-can"></i>
+                    </button>
                   </div>
                   <div class="mb-2">
                     <label class="form-label small" for="ka_divisi_nama">Nama Pejabat KA Divisi</label>
-                    <input type="text" class="form-control form-control-sm mb-2 fw-bold text-success" name="ka_divisi_nama" id="ka_divisi_nama" placeholder="Terisi otomatis saat pilih divisi">
+                    <input type="text" class="form-control form-control-sm mb-2 fw-bold text-success signer-nama-input" name="ka_divisi_nama" id="ka_divisi_nama" placeholder="Terisi otomatis saat pilih divisi">
                     <label class="form-label small" for="ka_divisi_jabatan">Jabatan</label>
-                    <input type="text" class="form-control form-control-sm" name="ka_divisi_jabatan" id="ka_divisi_jabatan" placeholder="Contoh: KA Divisi IT">
+                    <input type="text" class="form-control form-control-sm signer-jabatan-input" name="ka_divisi_jabatan" id="ka_divisi_jabatan" placeholder="Contoh: KA Divisi IT">
                   </div>
                 </div>
                 <div class="small text-muted border-top pt-2 mt-2">
@@ -414,17 +427,20 @@
             </div>
 
             <!-- KANAN: Disetujui Oleh (Aldo Widarta - GENERAL MANAGER) -->
-            <div class="col-md-4">
+            <div class="col-md-4 signer-col" data-role-key="gm">
               <div class="auth-role-box">
                 <div>
-                  <div class="mb-2">
-                    <span class="status-pill pill-ochre">Disetujui Oleh (GM)</span>
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <input type="text" class="form-control form-control-sm fw-semibold signer-label-input" value="Disetujui Oleh (GM)" placeholder="Peran / Judul Kolom">
+                    <button type="button" class="btn-kov-outline btn-kov-sm text-danger btn-remove-signer" onclick="removeSignerColumn(this)" title="Hapus kolom tanda tangan">
+                      <i class="fas fa-trash-can"></i>
+                    </button>
                   </div>
                   <div class="mb-2">
                     <label class="form-label small" for="gm_nama">Nama Pejabat</label>
-                    <input type="text" class="form-control form-control-sm mb-2 fw-bold" name="gm_nama" id="gm_nama" value="Aldo Widarta" placeholder="Nama General Manager">
+                    <input type="text" class="form-control form-control-sm mb-2 fw-bold signer-nama-input" name="gm_nama" id="gm_nama" value="Aldo Widarta" placeholder="Nama General Manager">
                     <label class="form-label small" for="gm_jabatan">Jabatan</label>
-                    <input type="text" class="form-control form-control-sm text-uppercase fw-semibold" name="gm_jabatan" id="gm_jabatan" value="GENERAL MANAGER" placeholder="GENERAL MANAGER">
+                    <input type="text" class="form-control form-control-sm text-uppercase fw-semibold signer-jabatan-input" name="gm_jabatan" id="gm_jabatan" value="GENERAL MANAGER" placeholder="GENERAL MANAGER">
                   </div>
                 </div>
                 <div class="small text-muted border-top pt-2 mt-2">
@@ -433,11 +449,12 @@
               </div>
             </div>
 
-            <!-- Tembusan -->
-            <div class="col-12">
-              <div class="p-2.5 border rounded-3 bg-white small text-muted">
-                <strong class="text-dark"><i class="fas fa-paper-plane me-1 text-success"></i>Tembusan :</strong> 1. Owner &nbsp;&bull;&nbsp; 2. FAT &nbsp;&bull;&nbsp; 3. HRD
-              </div>
+          </div>
+
+          <!-- Tembusan -->
+          <div class="mt-3">
+            <div class="p-2.5 border rounded-3 bg-white small text-muted">
+              <strong class="text-dark"><i class="fas fa-paper-plane me-1 text-success"></i>Tembusan :</strong> 1. Owner &nbsp;&bull;&nbsp; 2. FAT &nbsp;&bull;&nbsp; 3. HRD
             </div>
           </div>
         </div>
@@ -468,7 +485,7 @@
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-3">
-              <label class="form-label">Tgl Berangkat Realisasi (dd/mm/yyyy)</label>
+              <label class="form-label" for="realisasi_tgl_berangkat">Tgl Berangkat Realisasi (dd/mm/yyyy)</label>
               <div class="input-group kov-dmy-group">
                 <input type="text" class="form-control kov-dmy-input" name="realisasi_tgl_berangkat" id="realisasi_tgl_berangkat" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off" onchange="syncLpjDays()">
                 <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal dari kalender" aria-label="Pilih tanggal berangkat realisasi">
@@ -478,11 +495,11 @@
               </div>
             </div>
             <div class="col-md-3">
-              <label class="form-label">Jam Berangkat</label>
+              <label class="form-label" for="realisasi_jam_berangkat">Jam Berangkat</label>
               <input type="time" class="form-control" name="realisasi_jam_berangkat" id="realisasi_jam_berangkat" value="08:00">
             </div>
             <div class="col-md-3">
-              <label class="form-label">Tgl Kembali Realisasi (dd/mm/yyyy)</label>
+              <label class="form-label" for="realisasi_tgl_kembali">Tgl Kembali Realisasi (dd/mm/yyyy)</label>
               <div class="input-group kov-dmy-group">
                 <input type="text" class="form-control kov-dmy-input" name="realisasi_tgl_kembali" id="realisasi_tgl_kembali" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off" onchange="syncLpjDays()">
                 <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal dari kalender" aria-label="Pilih tanggal kembali realisasi">
@@ -492,22 +509,22 @@
               </div>
             </div>
             <div class="col-md-3">
-              <label class="form-label">Jam Kembali</label>
+              <label class="form-label" for="realisasi_jam_kembali">Jam Kembali</label>
               <input type="time" class="form-control" name="realisasi_jam_kembali" id="realisasi_jam_kembali" value="18:00">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Jumlah Hari Realisasi</label>
+              <label class="form-label" for="realisasi_jumlah_hari">Jumlah Hari Realisasi</label>
               <div class="input-group">
                 <input type="number" class="form-control fw-bold text-success" name="realisasi_jumlah_hari" id="realisasi_jumlah_hari" value="1" min="1" onchange="calculateLpjCost()">
                 <span class="input-group-text">Hari</span>
               </div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Nama Pelapor / PIC LPJ</label>
+              <label class="form-label" for="lpj_nama">Nama Pelapor / PIC LPJ</label>
               <input type="text" class="form-control" name="lpj_nama" id="lpj_nama" placeholder="Nama yang mempertanggungjawabkan">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Jabatan / Divisi Pelapor</label>
+              <label class="form-label" for="lpj_jabatan_divisi">Jabatan / Divisi Pelapor</label>
               <input type="text" class="form-control" name="lpj_jabatan_divisi" id="lpj_jabatan_divisi" placeholder="Jabatan / Divisi">
             </div>
           </div>
@@ -534,7 +551,16 @@
               <tbody id="tugasBody">
                 <tr>
                   <td class="ps-3"><textarea class="form-control form-control-sm tugas-item" rows="2" placeholder="Keperluan tugas..."></textarea></td>
-                  <td><textarea class="form-control form-control-sm tugas-hasil" rows="2" placeholder="Hasil pelaksanaan..."></textarea></td>
+                  <td>
+                    <textarea class="form-control form-control-sm tugas-hasil" rows="2" placeholder="Hasil pelaksanaan..."></textarea>
+                    <div class="mt-2">
+                      <label class="form-label small text-muted mb-1" style="font-size: 11px;">
+                        <i class="fas fa-camera me-1 text-success"></i>Upload Foto Hasil (JPG, PNG, WEBP)
+                      </label>
+                      <input type="file" class="form-control form-control-sm tugas-hasil-foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="previewTugasFoto(this)">
+                      <div class="tugas-hasil-foto-preview d-flex flex-wrap gap-1 mt-1"></div>
+                    </div>
+                  </td>
                   <td class="text-center">
                     <select class="form-select form-select-sm tugas-status">
                       <option value="Selesai" selected>Selesai</option>
@@ -552,13 +578,34 @@
           </div>
           <div class="row g-3 mb-4">
             <div class="col-md-6">
-              <label class="form-label">Keterangan Bukti / Dokumen Hasil Pelaksanaan</label>
-              <input type="text" class="form-control" name="bukti_dokumen_keterangan" placeholder="Contoh: Terlampir foto dokumentasi & berita acara serah terima">
+              <label class="form-label" for="bukti-dokumen-keterangan">Keterangan Bukti / Dokumen Hasil Pelaksanaan</label>
+              <input type="text" class="form-control" name="bukti_dokumen_keterangan" placeholder="Contoh: Terlampir foto dokumentasi & berita acara serah terima" id="bukti-dokumen-keterangan">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Link Bukti / Cloud (Opsional)</label>
-              <input type="url" class="form-control" name="bukti_dokumen_link" placeholder="https://drive.google.com/...">
+              <label class="form-label" for="bukti-dokumen-link">Link Bukti / Cloud (Opsional)</label>
+              <input type="url" class="form-control" name="bukti_dokumen_link" placeholder="https://drive.google.com/..." id="bukti-dokumen-link">
             </div>
+          </div>
+
+          <!-- Multi-Person LPJ Container (LPJ Per Orang Tambahan) -->
+          <div class="border-top pt-3 mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <div>
+                <h6 class="fw-bold m-0" style="font-size: 13px; color: #2c3a32;">
+                  <i class="fas fa-users me-1" style="color: #3b634e;"></i>LPJ Tambahan Per Orang
+                </h6>
+                <div class="text-muted" style="font-size: 12px;">Jika surat tugas berisi lebih dari 1 orang, tambahkan LPJ terpisah untuk masing-masing petugas.</div>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn-kov-outline btn-kov-sm" onclick="generateLpjFromPetugas()">
+                  <i class="fas fa-user-check me-1"></i><span>Buat Otomatis dari Petugas</span>
+                </button>
+                <button type="button" class="btn-kov-primary btn-kov-sm" onclick="addExtraLpjCard()">
+                  <i class="fas fa-plus me-1"></i><span>Tambah LPJ Orang</span>
+                </button>
+              </div>
+            </div>
+            <div id="extraLpjContainer" class="d-flex flex-column gap-3 mt-2"></div>
           </div>
 
           <!-- C. Perhitungan Biaya -->
@@ -599,7 +646,16 @@
                 </tr>
                 <tr>
                   <td class="fw-semibold">Transportasi</td>
-                  <td><span class="text-muted small">Sesuai bukti / realisasi (bensin, tol, tiket)</span></td>
+                  <td>
+                    <span class="text-muted small d-block">Sesuai bukti / realisasi (bensin, tol, tiket)</span>
+                    <div class="mt-2">
+                      <label class="form-label small text-muted mb-1" style="font-size: 11px;">
+                        <i class="fas fa-camera me-1 text-success"></i>Upload Foto Dokumen (JPG, PNG, WEBP, PDF)
+                      </label>
+                      <input type="file" class="form-control form-control-sm" id="lpj_transport_files_0" name="lpj_transport_files_0" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple onchange="previewLpjFiles(this, 'lpj_transport_preview_0')">
+                      <div id="lpj_transport_preview_0" class="d-flex flex-wrap gap-1 mt-1"></div>
+                    </div>
+                  </td>
                   <td>
                     <input type="number" class="form-control form-control-sm text-end font-monospace" name="biaya_transportasi" id="biaya_transportasi" value="0" min="0" oninput="calculateLpjCost()">
                   </td>
@@ -839,7 +895,16 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="ps-3"><textarea class="form-control form-control-sm tugas-item" rows="2" placeholder="Keperluan tugas..."></textarea></td>
-        <td><textarea class="form-control form-control-sm tugas-hasil" rows="2" placeholder="Hasil pelaksanaan..."></textarea></td>
+        <td>
+          <textarea class="form-control form-control-sm tugas-hasil" rows="2" placeholder="Hasil pelaksanaan..."></textarea>
+          <div class="mt-2">
+            <label class="form-label small text-muted mb-1" style="font-size: 11px;">
+              <i class="fas fa-camera me-1 text-success"></i>Upload Foto Hasil (JPG, PNG, WEBP)
+            </label>
+            <input type="file" class="form-control form-control-sm tugas-hasil-foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="previewTugasFoto(this)">
+            <div class="tugas-hasil-foto-preview d-flex flex-wrap gap-1 mt-1"></div>
+          </div>
+        </td>
         <td class="text-center">
           <select class="form-select form-select-sm tugas-status">
             <option value="Selesai" selected>Selesai</option>
@@ -889,6 +954,254 @@
       const tgl1 = document.getElementById('tanggal_berangkat').value;
       const tgl2 = document.getElementById('tanggal_kembali').value;
       calculateDaysFromRange(tgl1, tgl2);
+    }
+
+    function updateSignerUIState() {
+      const grid = document.getElementById('signersGrid');
+      if (!grid) return;
+      const cols = Array.from(grid.querySelectorAll('.signer-col'));
+      const count = cols.length;
+      const badge = document.getElementById('signerCountBadge');
+      const addBtn = document.getElementById('btnAddSigner');
+      if (badge) badge.textContent = count + ' / 6 Kolom';
+      if (addBtn) addBtn.disabled = count >= 6;
+      const colClass = count <= 1 ? 'col-md-12' : (count === 2 ? 'col-md-6' : (count === 4 ? 'col-md-3' : 'col-md-4'));
+      cols.forEach((col) => {
+        col.classList.remove('col-md-12', 'col-md-6', 'col-md-4', 'col-md-3');
+        col.classList.add(colClass);
+        const delBtn = col.querySelector('.btn-remove-signer');
+        if (delBtn) delBtn.disabled = count <= 1;
+      });
+    }
+
+    function addSignerColumn(prefill) {
+      const grid = document.getElementById('signersGrid');
+      if (!grid) return;
+      const count = grid.querySelectorAll('.signer-col').length;
+      if (count >= 6) {
+        if (window.KovToast && typeof window.KovToast.error === 'function') {
+          KovToast.error('Maksimal 6 kolom tanda tangan dalam 1 dokumen.', 'Batas Tercapai');
+        }
+        return;
+      }
+      const label = (prefill && prefill.label) ? prefill.label : 'Mengetahui';
+      const nama = (prefill && prefill.nama) ? prefill.nama : '';
+      const jabatan = (prefill && prefill.jabatan) ? prefill.jabatan : '';
+      const div = document.createElement('div');
+      div.className = 'col-md-4 signer-col';
+      div.setAttribute('data-role-key', 'custom');
+      div.innerHTML = `
+        <div class="auth-role-box">
+          <div>
+            <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+              <input type="text" class="form-control form-control-sm fw-semibold signer-label-input" value="${String(label).replace(/"/g, '&quot;')}" placeholder="Peran / Judul Kolom">
+              <button type="button" class="btn-kov-outline btn-kov-sm text-danger btn-remove-signer" onclick="removeSignerColumn(this)" title="Hapus kolom tanda tangan">
+                <i class="fas fa-trash-can"></i>
+              </button>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small mb-1">Nama Penandatangan</label>
+              <input type="text" class="form-control form-control-sm mb-2 fw-semibold signer-nama-input" value="${String(nama).replace(/"/g, '&quot;')}" placeholder="Nama lengkap pejabat">
+              <label class="form-label small mb-1">Jabatan / Divisi</label>
+              <input type="text" class="form-control form-control-sm signer-jabatan-input" value="${String(jabatan).replace(/"/g, '&quot;')}" placeholder="Contoh: Finance / Owner / SPV">
+            </div>
+          </div>
+          <div class="small text-muted border-top pt-2 mt-2">
+            <i class="fas fa-signature me-1 text-success"></i>Otorisasi Tambahan
+          </div>
+        </div>
+      `;
+      grid.appendChild(div);
+      updateSignerUIState();
+    }
+
+    function removeSignerColumn(btn) {
+      const grid = document.getElementById('signersGrid');
+      if (!grid) return;
+      if (grid.querySelectorAll('.signer-col').length <= 1) return;
+      const col = btn.closest('.signer-col');
+      if (col) col.remove();
+      updateSignerUIState();
+    }
+
+    function collectSigners(signatureData) {
+      const cols = Array.from(document.querySelectorAll('#signersGrid .signer-col')).slice(0, 6);
+      return cols.map((col) => {
+        const roleKey = col.getAttribute('data-role-key') || 'custom';
+        return {
+          role_key: roleKey,
+          label: (col.querySelector('.signer-label-input')?.value || '').trim() || 'Mengetahui',
+          nama: (col.querySelector('.signer-nama-input')?.value || '').trim(),
+          jabatan: (col.querySelector('.signer-jabatan-input')?.value || '').trim(),
+          signature: roleKey === 'pembuat' ? signatureData : ''
+        };
+      });
+    }
+
+    function previewTugasFoto(input) {
+      const box = input && input.parentElement ? input.parentElement.querySelector('.tugas-hasil-foto-preview') : null;
+      if (!box) return;
+      box.innerHTML = '';
+      if (!input.files || !input.files.length) return;
+      Array.from(input.files).forEach((f) => {
+        if (!f.type || !f.type.startsWith('image/')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'border rounded p-1 bg-white';
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(f);
+        img.alt = String(f.name || 'Foto hasil');
+        img.style.cssText = 'max-width: 160px; max-height: 160px; width: auto; height: auto; object-fit: contain; background: #f8fafc; border-radius: 4px; display: block;';
+        img.title = String(f.name || 'Foto hasil');
+        wrap.appendChild(img);
+        box.appendChild(wrap);
+      });
+    }
+
+    function previewLpjFiles(input, previewId) {
+      const box = document.getElementById(previewId);
+      if (!box) return;
+      box.innerHTML = '';
+      if (!input.files || !input.files.length) return;
+      Array.from(input.files).forEach((f) => {
+        const chip = document.createElement('span');
+        chip.className = 'badge bg-light text-dark border fw-normal px-2 py-1';
+        chip.style.fontSize = '11px';
+        const kb = Math.max(1, Math.round(f.size / 1024));
+        const icon = f.type === 'application/pdf' ? 'fa-file-pdf text-danger' : 'fa-image text-success';
+        chip.innerHTML = `<i class="fas ${icon} me-1"></i>${String(f.name).replace(/[<>&"]/g, '')} (${kb} KB)`;
+        box.appendChild(chip);
+      });
+    }
+
+    let extraLpjCounter = 0;
+    function addExtraLpjCard(prefill) {
+      const container = document.getElementById('extraLpjContainer');
+      if (!container) return;
+      extraLpjCounter += 1;
+      const cid = 'extra_lpj_' + extraLpjCounter;
+      const prevId = 'extra_lpj_prev_' + extraLpjCounter;
+      const defaultHari = parseInt(document.getElementById('realisasi_jumlah_hari')?.value || 1, 10) || 1;
+      const nama = prefill && prefill.nama ? prefill.nama : '';
+      const jab = prefill && prefill.jabatan ? prefill.jabatan : '';
+
+      const card = document.createElement('div');
+      card.className = 'extra-lpj-card p-3 rounded-3 border bg-white';
+      card.id = cid;
+      card.innerHTML = `
+        <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom">
+          <div class="fw-bold small" style="color: #2c3a32;">
+            <i class="fas fa-user-check me-1" style="color: #3b634e;"></i>LPJ Petugas Tambahan
+          </div>
+          <button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="this.closest('.extra-lpj-card').remove()">
+            <i class="fas fa-trash-can me-1"></i>Hapus
+          </button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Nama Pelapor</label>
+            <input type="text" class="form-control form-control-sm ex-lpj-nama" value="${String(nama).replace(/"/g, '&quot;')}" placeholder="Nama petugas">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Jabatan / Divisi</label>
+            <input type="text" class="form-control form-control-sm ex-lpj-jabatan" value="${String(jab).replace(/"/g, '&quot;')}" placeholder="Jabatan / Divisi">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Ringkasan Tugas</label>
+            <input type="text" class="form-control form-control-sm ex-lpj-tugas" placeholder="Tugas yang dikerjakan">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Hasil Pelaksanaan</label>
+            <input type="text" class="form-control form-control-sm ex-lpj-hasil" placeholder="Hasil yang dicapai">
+            <div class="mt-2">
+              <label class="form-label small text-muted mb-1" style="font-size: 11px;">
+                <i class="fas fa-camera me-1 text-success"></i>Upload Foto Hasil (JPG, PNG, WEBP)
+              </label>
+              <input type="file" class="form-control form-control-sm ex-lpj-hasil-foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="previewTugasFoto(this)">
+              <div class="tugas-hasil-foto-preview d-flex flex-wrap gap-1 mt-1"></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Keterangan Bukti / Dokumen Hasil Pelaksanaan</label>
+            <input type="text" class="form-control form-control-sm ex-lpj-bukti-ket" placeholder="Contoh: Terlampir foto dokumentasi & berita acara serah terima">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Link Bukti / Cloud (Opsional)</label>
+            <input type="url" class="form-control form-control-sm ex-lpj-bukti-link" placeholder="https://drive.google.com/...">
+          </div>
+        </div>
+        <div class="row g-2 align-items-end pt-2 border-top">
+          <div class="col-4 col-md-2">
+            <label class="form-label small mb-1">Hari Dinas</label>
+            <input type="number" class="form-control form-control-sm ex-lpj-hari" value="${defaultHari}" min="0" oninput="recalcExtraLpjTotal(this)">
+          </div>
+          <div class="col-4 col-md-2">
+            <label class="form-label small mb-1">Malam Inap</label>
+            <input type="number" class="form-control form-control-sm ex-lpj-malam" value="0" min="0" oninput="recalcExtraLpjTotal(this)">
+          </div>
+          <div class="col-4 col-md-2">
+            <label class="form-label small mb-1">Transport</label>
+            <input type="number" class="form-control form-control-sm ex-lpj-transport" value="0" min="0" oninput="recalcExtraLpjTotal(this)">
+          </div>
+          <div class="col-4 col-md-2">
+            <label class="form-label small mb-1">Penginapan</label>
+            <input type="number" class="form-control form-control-sm ex-lpj-penginapan" value="0" min="0" oninput="recalcExtraLpjTotal(this)">
+          </div>
+          <div class="col-4 col-md-2">
+            <label class="form-label small mb-1">Biaya Lain</label>
+            <input type="number" class="form-control form-control-sm ex-lpj-lain" value="0" min="0" oninput="recalcExtraLpjTotal(this)">
+          </div>
+          <div class="col-4 col-md-2 text-end">
+            <div class="small text-muted" style="font-size: 11px;">Total LPJ</div>
+            <div class="fw-bold font-monospace ex-lpj-total" style="color: #3b634e; font-size: 12.5px;">Rp ${(defaultHari * 50000).toLocaleString('id-ID')}</div>
+          </div>
+          <div class="col-12">
+            <input type="text" class="form-control form-control-sm ex-lpj-lain-ket" placeholder="Keterangan biaya lain (opsional)">
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function recalcExtraLpjTotal(el) {
+      const card = el.closest('.extra-lpj-card');
+      if (!card) return;
+      const h = parseInt(card.querySelector('.ex-lpj-hari')?.value || 0, 10) || 0;
+      const m = parseInt(card.querySelector('.ex-lpj-malam')?.value || 0, 10) || 0;
+      const t = parseFloat(card.querySelector('.ex-lpj-transport')?.value || 0) || 0;
+      const p = parseFloat(card.querySelector('.ex-lpj-penginapan')?.value || 0) || 0;
+      const l = parseFloat(card.querySelector('.ex-lpj-lain')?.value || 0) || 0;
+      const total = (h * 50000) + (m * 25000) + t + p + l;
+      const out = card.querySelector('.ex-lpj-total');
+      if (out) out.textContent = 'Rp ' + total.toLocaleString('id-ID');
+    }
+
+    function generateLpjFromPetugas() {
+      const rows = Array.from(document.querySelectorAll('#petugasBody tr'));
+      const list = rows.map(tr => ({
+        nama: (tr.querySelector('.petugas-nama')?.value || '').trim(),
+        jabatan: [tr.querySelector('.petugas-jabatan')?.value, tr.querySelector('.petugas-divisi')?.value].map(s => (s || '').trim()).filter(Boolean).join(' / ')
+      })).filter(x => x.nama);
+
+      if (list.length === 0) {
+        if (window.KovToast) KovToast.error('Isi dulu minimal 1 orang di bagian Daftar Yang Diberi Tugas.', 'Belum Ada Petugas');
+        return;
+      }
+
+      // Person #1 fills the main LPJ card
+      const mainNama = document.getElementById('lpj_nama');
+      const mainJab = document.getElementById('lpj_jabatan_divisi');
+      if (mainNama) mainNama.value = list[0].nama;
+      if (mainJab && list[0].jabatan) mainJab.value = list[0].jabatan;
+
+      // Clear & create 1 extra card for each additional person
+      const container = document.getElementById('extraLpjContainer');
+      if (container) container.innerHTML = '';
+      for (let i = 1; i < list.length; i++) {
+        addExtraLpjCard(list[i]);
+      }
+      if (window.KovToast && typeof window.KovToast.info === 'function') {
+        KovToast.info(`LPJ disiapkan untuk ${list.length} orang petugas.`, 'Berhasil');
+      }
     }
 
     function handleLpjToggle() {
@@ -962,13 +1275,22 @@
 
       const isLpj = document.getElementById('toggleLPJ').checked;
       const pelaksanaan_tugas = [];
+      const tugasFotoUploads = [];
       if (isLpj) {
         document.querySelectorAll('#tugasBody tr').forEach((tr) => {
           const tugas = tr.querySelector('.tugas-item').value.trim();
           const hasil = tr.querySelector('.tugas-hasil').value.trim();
           const status = tr.querySelector('.tugas-status').value;
-          if (tugas || hasil) {
+          const fotoInput = tr.querySelector('.tugas-hasil-foto');
+          const hasFoto = Boolean(fotoInput && fotoInput.files && fotoInput.files.length > 0);
+          if (tugas || hasil || hasFoto) {
+            const rowIdx = pelaksanaan_tugas.length;
             pelaksanaan_tugas.push({ tugas, hasil, status });
+            if (hasFoto) {
+              Array.from(fotoInput.files).forEach((file) => {
+                tugasFotoUploads.push({ field: 'lpj_hasil_foto_0_' + rowIdx, file });
+              });
+            }
           }
         });
       }
@@ -984,8 +1306,78 @@
       const uangMenginapTotal = malam * 25000;
       const totalBiaya = uangDinasTotal + uangMenginapTotal + transport + penginapan + lain;
 
-      const pembuatNama = document.getElementById('user_pembuat_nama').value.trim();
-      const pembuatJabatan = document.getElementById('user_pembuat_jabatan').value.trim();
+      const pembuatNamaEl = document.getElementById('user_pembuat_nama');
+      const pembuatJabatanEl = document.getElementById('user_pembuat_jabatan');
+      const kaDivNamaEl = document.getElementById('ka_divisi_nama');
+      const kaDivJabatanEl = document.getElementById('ka_divisi_jabatan');
+      const gmNamaEl = document.getElementById('gm_nama');
+      const gmJabatanEl = document.getElementById('gm_jabatan');
+      const pembuatNama = pembuatNamaEl ? pembuatNamaEl.value.trim() : '';
+      const pembuatJabatan = pembuatJabatanEl ? pembuatJabatanEl.value.trim() : '';
+      const signers = collectSigners(signatureData);
+
+      const extraLpjEntries = [];
+      const extraCards = Array.from(document.querySelectorAll('#extraLpjContainer .extra-lpj-card'));
+
+      // Entry #0 (main LPJ card)
+      const lpjEntries = [];
+      if (isLpj) {
+        lpjEntries.push({
+          nama_pelapor: document.getElementById('lpj_nama').value || pembuatNama,
+          jabatan_divisi: document.getElementById('lpj_jabatan_divisi').value || pembuatJabatan,
+          realisasi_tgl_berangkat: KovDateDmy.getIsoValue('realisasi_tgl_berangkat'),
+          realisasi_jam_berangkat: document.getElementById('realisasi_jam_berangkat').value,
+          realisasi_tgl_kembali: KovDateDmy.getIsoValue('realisasi_tgl_kembali'),
+          realisasi_jam_kembali: document.getElementById('realisasi_jam_kembali').value,
+          realisasi_jumlah_hari: parseInt(document.getElementById('realisasi_jumlah_hari').value || 1, 10),
+          pelaksanaan_tugas: pelaksanaan_tugas,
+          bukti_dokumen_keterangan: document.querySelector('input[name="bukti_dokumen_keterangan"]').value,
+          bukti_dokumen_link: document.querySelector('input[name="bukti_dokumen_link"]').value,
+          uang_dinas_hari: hari,
+          uang_menginap_malam: malam,
+          biaya_transportasi: transport,
+          biaya_penginapan: penginapan,
+          biaya_lainnya: lain,
+          keterangan_biaya_lain: document.querySelector('input[name="keterangan_biaya_lain"]').value,
+          status_lpj: 'Menunggu Approval LPJ'
+        });
+
+        extraCards.forEach((card) => {
+          const nama = (card.querySelector('.ex-lpj-nama')?.value || '').trim();
+          const jab = (card.querySelector('.ex-lpj-jabatan')?.value || '').trim();
+          const ket = (card.querySelector('.ex-lpj-bukti-ket')?.value || '').trim();
+          const link = (card.querySelector('.ex-lpj-bukti-link')?.value || '').trim();
+          const tugasTxt = (card.querySelector('.ex-lpj-tugas')?.value || '').trim();
+          const hasilTxt = (card.querySelector('.ex-lpj-hasil')?.value || '').trim();
+          const exHasilFotoInput = card.querySelector('.ex-lpj-hasil-foto');
+          const exHasHasilFoto = Boolean(exHasilFotoInput && exHasilFotoInput.files && exHasilFotoInput.files.length > 0);
+          const eHari = parseInt(card.querySelector('.ex-lpj-hari')?.value || 0, 10) || 0;
+          const eMalam = parseInt(card.querySelector('.ex-lpj-malam')?.value || 0, 10) || 0;
+          const eTrans = parseFloat(card.querySelector('.ex-lpj-transport')?.value || 0) || 0;
+          const eInap = parseFloat(card.querySelector('.ex-lpj-penginapan')?.value || 0) || 0;
+          const eLain = parseFloat(card.querySelector('.ex-lpj-lain')?.value || 0) || 0;
+          const eLainKet = (card.querySelector('.ex-lpj-lain-ket')?.value || '').trim();
+          lpjEntries.push({
+            nama_pelapor: nama,
+            jabatan_divisi: jab,
+            realisasi_tgl_berangkat: KovDateDmy.getIsoValue('realisasi_tgl_berangkat'),
+            realisasi_jam_berangkat: document.getElementById('realisasi_jam_berangkat').value,
+            realisasi_tgl_kembali: KovDateDmy.getIsoValue('realisasi_tgl_kembali'),
+            realisasi_jam_kembali: document.getElementById('realisasi_jam_kembali').value,
+            realisasi_jumlah_hari: parseInt(document.getElementById('realisasi_jumlah_hari').value || 1, 10),
+            pelaksanaan_tugas: (tugasTxt || hasilTxt || exHasHasilFoto) ? [{ tugas: tugasTxt, hasil: hasilTxt, status: 'Selesai' }] : [],
+            bukti_dokumen_keterangan: ket,
+            bukti_dokumen_link: link,
+            uang_dinas_hari: eHari,
+            uang_menginap_malam: eMalam,
+            biaya_transportasi: eTrans,
+            biaya_penginapan: eInap,
+            biaya_lainnya: eLain,
+            keterangan_biaya_lain: eLainKet,
+            status_lpj: 'Menunggu Approval LPJ'
+          });
+        });
+      }
 
       const payload = {
         no_surat: document.getElementById('no_surat').value,
@@ -1003,10 +1395,11 @@
         tanggal_kembali: KovDateDmy.getIsoValue('tanggal_kembali'),
         keperluan: document.getElementById('keperluan').value,
         signature_pembuat: signatureData,
-        ka_divisi_nama: document.getElementById('ka_divisi_nama').value.trim(),
-        ka_divisi_jabatan: document.getElementById('ka_divisi_jabatan').value.trim(),
-        gm_nama: document.getElementById('gm_nama').value.trim(),
-        gm_jabatan: document.getElementById('gm_jabatan').value.trim(),
+        ka_divisi_nama: kaDivNamaEl ? kaDivNamaEl.value.trim() : '',
+        ka_divisi_jabatan: kaDivJabatanEl ? kaDivJabatanEl.value.trim() : '',
+        gm_nama: gmNamaEl ? gmNamaEl.value.trim() : '',
+        gm_jabatan: gmJabatanEl ? gmJabatanEl.value.trim() : '',
+        signers: signers,
         
         lpj_diisi: isLpj ? 1 : 0,
         lpj_nama: document.getElementById('lpj_nama').value || pembuatNama,
@@ -1028,14 +1421,54 @@
         biaya_lainnya: lain,
         keterangan_biaya_lain: document.querySelector('input[name="keterangan_biaya_lain"]').value,
         total_biaya: totalBiaya,
-        status_lpj: isLpj ? 'Menunggu Approval LPJ' : 'Draft'
+        status_lpj: isLpj ? 'Menunggu Approval LPJ' : 'Draft',
+        lpj_entries: lpjEntries
       };
+
+      const formData = new FormData();
+      Object.keys(payload).forEach((k) => {
+        const val = payload[k];
+        formData.append(k, (typeof val === 'object' && val !== null) ? JSON.stringify(val) : (val ?? ''));
+      });
+
+      const mainFilesInput = document.getElementById('lpj_bukti_files_0');
+      if (mainFilesInput && mainFilesInput.files) {
+        Array.from(mainFilesInput.files).forEach((file) => {
+          formData.append('lpj_bukti_files_0', file);
+        });
+      }
+
+      const transportFilesInput = document.getElementById('lpj_transport_files_0');
+      if (transportFilesInput && transportFilesInput.files) {
+        Array.from(transportFilesInput.files).forEach((file) => {
+          formData.append('lpj_bukti_files_0', file);
+        });
+      }
+
+      tugasFotoUploads.forEach(({ field, file }) => {
+        formData.append(field, file);
+      });
+
+      extraCards.forEach((card, i) => {
+        const idx = i + 1;
+        const fInput = card.querySelector('.ex-lpj-files');
+        if (fInput && fInput.files) {
+          Array.from(fInput.files).forEach((file) => {
+            formData.append('lpj_bukti_files_' + idx, file);
+          });
+        }
+        const hFotoInput = card.querySelector('.ex-lpj-hasil-foto');
+        if (hFotoInput && hFotoInput.files) {
+          Array.from(hFotoInput.files).forEach((file) => {
+            formData.append('lpj_hasil_foto_' + idx + '_0', file);
+          });
+        }
+      });
 
       try {
         const resp = await fetch('/api/operasional/surat-tugas/submit', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: formData
         });
         const res = await resp.json();
 
@@ -1059,10 +1492,10 @@
     });
   </script>
   <footer class="kov-editorial-footer text-center">
-    <div class="container" style="max-width: 980px;">
+    <div class="container px-4 px-lg-3" style="max-width: 980px;">
       <div class="kov-editorial-footer-brand mb-1">KOV KOFFIE INDONESIA — Divisi Operasional &amp; SDM</div>
-      <div class="mb-2">Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232 &bull; IG : KOV KOFFIE</div>
-      <div class="text-muted small">&copy; 2026 KOV Group. Dokumen penugasan dinas resmi internal.</div>
+      <div class="mb-2" style="color: #334155;">Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232 &bull; IG : KOV KOFFIE</div>
+      <div style="color: #475569; font-size: 0.8rem;">&copy; 2026 KOV Group. Dokumen penugasan dinas resmi internal.</div>
     </div>
   </footer>
 </body>

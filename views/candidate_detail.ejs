@@ -12,7 +12,7 @@
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
 </head>
 <body>
 
@@ -94,12 +94,12 @@
             <% if (candidate.foto_kandidat) { %>
               <div class="position-relative">
                 <img src="<%= candidate.foto_kandidat %>" alt="Foto <%= candidate.nama_lengkap || 'kandidat' %>" class="rounded-3 border shadow-xs" style="width: 85px; height: 110px; object-fit: cover;">
-                <span class="badge bg-secondary position-absolute bottom-0 start-50 translate-middle-x mb-1 opacity-75" style="font-size: 9px;">Pasfoto 3x4</span>
+                <span class="badge bg-secondary position-absolute bottom-0 start-50 translate-middle-x mb-1 opacity-75" style="font-size: 11px;">Pasfoto 3x4</span>
               </div>
             <% } else { %>
               <div class="rounded-3 bg-light border d-flex flex-column align-items-center justify-content-center text-muted" style="width: 85px; height: 110px;">
                 <i class="fas fa-camera fa-2x mb-1 opacity-50"></i>
-                <span style="font-size: 10px;">Tanpa Foto</span>
+                <span style="font-size: 11px;">Tanpa Foto</span>
               </div>
             <% } %>
             <div>
@@ -413,9 +413,9 @@
               Pilih divisi tujuan untuk pelamar <strong><%= candidate.nama_lengkap %></strong>. Pelamar akan otomatis muncul di Portal Reviewer divisi yang dipilih.
             </p>
             <div class="mb-3">
-              <label class="kov-label">Pilih Divisi Lowongan <span class="text-danger">*</span></label>
+              <label class="kov-label" for="divisi">Pilih Divisi Lowongan <span class="text-danger">*</span></label>
               <% const divsList = ['Kitchen', 'Barista', 'Operasional', 'HR', 'Teknisi', 'FAT', 'IT']; %>
-              <select class="form-select" name="divisi" required>
+              <select class="form-select" name="divisi" required id="divisi">
                 <% divsList.forEach(div => { %>
                   <option value="<%= div %>" <%= (candidate.divisi && candidate.divisi.toLowerCase() === div.toLowerCase()) ? 'selected' : '' %>>
                     <%= div === 'FAT' ? 'FAT (Finance, Akunting, Tax)' : div %>

@@ -6,6 +6,7 @@ const http = require('http');
 const https = require('https');
 const net = require('net');
 const crypto = require('crypto');
+const { decryptSecret, assertSafeDeviceHost } = require('../utils/securityHelpers');
 
 const DEFAULT_TIMEOUT_MS = 6000;
 
@@ -344,13 +345,14 @@ function resolveDeviceEndpoint(device) {
   const defaultPort = Number(device.port) || ((device.merk || '').toLowerCase().includes('hik') ? 80 : 4370);
   if (/^https?:\/\//i.test(raw)) {
     const u = new URL(raw);
+    if (u.username || u.password) throw new Error('URL perangkat tidak boleh mengandung kredensial.');
     const useHttps = u.protocol === 'https:';
     const port = u.port ? Number(u.port) : (Number(device.port) || (useHttps ? 443 : 80));
     const basePath = u.pathname && u.pathname !== '/' ? u.pathname.replace(/\/+$/, '') : '';
-    return { host: u.hostname, port, useHttps, basePath };
+    return { host: assertSafeDeviceHost(u.hostname), port, useHttps, basePath };
   }
   return {
-    host: raw,
+    host: assertSafeDeviceHost(raw),
     port: defaultPort,
     useHttps: defaultPort === 443,
     basePath: ''
@@ -377,7 +379,7 @@ async function testDeviceConnection(device) {
       path: `${ep.basePath}/ISAPI/System/deviceInfo`,
       method: 'GET',
       username: device.username || 'admin',
-      password: device.password_enc || ''
+      password: decryptSecret(device.password_enc || '')
     });
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return { online: true, latencyMs: Date.now() - t0, detail: 'Hikvision ISAPI Terhubung' };
@@ -433,7 +435,7 @@ async function pullDeviceLogs(device, { startTime, endTime } = {}) {
         path: `${ep.basePath}/ISAPI/AccessControl/AcsEvent?format=json`,
         method: 'POST',
         username: device.username || 'admin',
-        password: device.password_enc || '',
+        password: decryptSecret(device.password_enc || ''),
         body: payload
       });
 

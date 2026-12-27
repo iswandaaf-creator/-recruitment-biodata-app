@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
@@ -12,7 +12,7 @@
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <style>
     .sortable-header { cursor: pointer; user-select: none; transition: var(--kov-transition); }
     .sortable-header:hover { background-color: var(--kov-slate-100); }
@@ -169,7 +169,7 @@
                     <div class="fw-bold text-dark"><%= item.nama_barang || '-' %></div>
                     <span class="badge bg-light text-dark border small"><%= item.status_barang || 'Barang Baru' %></span>
                   </td>
-                  <td class="text-end fw-bold text-dark">
+                  <td class="text-end fw-bold text-dark text-nowrap-money" style="white-space: nowrap;">
                     Rp <%= Number(item.total_estimasi || 0).toLocaleString('id-ID') %>
                   </td>
                   <td class="text-center">

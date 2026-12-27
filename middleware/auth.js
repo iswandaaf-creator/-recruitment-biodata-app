@@ -1,0 +1,76 @@
+/**
+ * Auth guards — single source of truth (extracted from server.js monolith).
+ * ROLE_HOME maps every known role to its dashboard; requireRoles(allowed)
+ * builds a guard that passes allowed roles and redirects everyone else to
+ * their own dashboard (or login for unknown roles).
+ */
+const ROLE_HOME = {
+  user: '/reviewer',
+  karyawan: '/karyawan',
+  operasional: '/admin/operasional',
+  admin_operasional: '/admin/operasional',
+  it: '/admin/it',
+  hr: '/admin',
+  admin: '/admin',
+  superadmin: '/admin'
+};
+
+function getSessionRole(req) {
+  return req.session && req.session.user ? String(req.session.user.role || '').toLowerCase().trim() : '';
+}
+
+function redirectByRole(req, res) {
+  const home = ROLE_HOME[getSessionRole(req)];
+  if (home) return res.redirect(home);
+  if (req.session) delete req.session.user; // unknown role: clear to avoid redirect loop
+  return res.redirect('/admin/login');
+}
+
+function requireRoles(allowed, extraCheck) {
+  return function (req, res, next) {
+    if (req.session && req.session.user) {
+      if (allowed.includes(getSessionRole(req)) || (extraCheck && extraCheck(req.session.user))) {
+        return next();
+      }
+      return redirectByRole(req, res);
+    }
+    return res.redirect('/admin/login');
+  };
+}
+
+function requireAuth(req, res, next) {
+  if (req.session && req.session.user) return next();
+  return res.redirect('/admin/login');
+}
+
+function requireSuperAdmin(req, res, next) {
+  const role = getSessionRole(req);
+  if (req.session && req.session.user && (role === 'superadmin' || role === 'admin')) {
+    return next();
+  }
+  return res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses kelola user.</h3><a href="/admin">Kembali ke Dashboard</a>');
+}
+
+function requireExactSuperAdmin(req, res, next) {
+  const role = getSessionRole(req);
+  if (req.session && req.session.user && role === 'superadmin') {
+    return next();
+  }
+  return res.status(403).send('<h3>Forbidden 403: Hanya Super Admin utama yang dapat melakukan ACC/penolakan akun.</h3><a href="/admin">Kembali ke Dashboard</a>');
+}
+
+module.exports = {
+  ROLE_HOME,
+  getSessionRole,
+  redirectByRole,
+  requireRoles,
+  requireAuth,
+  requireSuperAdmin,
+  requireExactSuperAdmin,
+  requireHRAuth: requireRoles(['superadmin', 'admin', 'hr']),
+  requireKaryawanAuth: requireRoles(['superadmin', 'admin', 'hr', 'karyawan']),
+  requireReviewerAuth: requireRoles(['superadmin', 'admin', 'user'],
+    (user) => !!(user.reviewer_divisions && user.reviewer_divisions.trim().length > 0)),
+  requireOperasionalAuth: requireRoles(['superadmin', 'admin', 'operasional', 'admin_operasional']),
+  requireITAuth: requireRoles(['superadmin', 'admin', 'it'])
+};

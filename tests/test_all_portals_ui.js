@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const puppeteer = require('puppeteer');
+const { resolveBrowserExecutable } = require('./test_helper');
 
 // Contrast Ratio Formula according to WCAG 2.1 AA
 function getLuminance(r, g, b) {
@@ -219,8 +220,10 @@ async function runAudit() {
   await new Promise(r => server.listen(3098, r));
   console.log('\n✅ Local Test Server running on http://localhost:3098\n');
 
+  const executablePath = resolveBrowserExecutable();
   const browser = await puppeteer.launch({
     headless: 'new',
+    ...(executablePath ? { executablePath } : {}),
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
   const page = await browser.newPage();
@@ -282,7 +285,8 @@ async function runAudit() {
   userRolePills.forEach(u => console.log(`      - [${u.role}] -> Class: ${u.className}`));
 
   // Capture Multi-Portal Screenshot Collage
-  const artifactDir = path.resolve('C:/Users/ACER/.gemini/antigravity-cli/brain/41a9a5d4-6eb7-444c-bcfc-256cd766709f');
+  const artifactDir = path.join(__dirname, 'screenshots');
+  fs.mkdirSync(artifactDir, { recursive: true });
   const screenshotPath = path.join(artifactDir, 'cross_portal_modernization_proof.png');
   await page.screenshot({ path: screenshotPath, fullPage: false });
   console.log(`\n📸 Cross-portal verification screenshot captured at: ${screenshotPath}`);

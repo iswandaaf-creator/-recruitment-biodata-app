@@ -43,8 +43,16 @@ step(3, 'Checking multi-agent collaboration status', () => {
   execSync('node scripts/agent_bridge.js status', { cwd: projectRoot, stdio: 'inherit' });
 });
 
+// 3b. Ensure working tree is clean & committed before remote git reset deploy
+step('3b', 'Verifying git working tree has no uncommitted changes', () => {
+  const status = execSync('git status --porcelain', { cwd: projectRoot, encoding: 'utf8' }).trim();
+  if (status) {
+    throw new Error('Uncommitted/untracked changes detected. Commit and push to origin/main before deploying:\n' + status);
+  }
+});
+
 // 4. Remote VPS automated rollout via SSH
-step(4, 'Executing remote VPS deployment via SSH (103.119.237.21)', () => {
+step(4, 'Executing remote VPS deployment via SSH', () => {
   execSync('node scripts/remote-deploy.js', { cwd: projectRoot, stdio: 'inherit' });
 });
 

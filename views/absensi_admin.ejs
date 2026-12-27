@@ -8,7 +8,7 @@
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
 </head>
 <body>
   <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
@@ -480,8 +480,8 @@
           </div>
           <div class="modal-body">
             <div class="mb-3">
-              <label class="form-label small fw-bold">Outlet / Lokasi</label>
-              <select name="nama_outlet" class="form-select" required>
+              <label class="form-label small fw-bold" for="nama-outlet">Outlet / Lokasi</label>
+              <select name="nama_outlet" class="form-select" required id="nama-outlet">
                 <option value="">-- Pilih Outlet --</option>
                 <% outletOpts.forEach(o => { %>
                   <option value="<%= o %>"><%= o %></option>
@@ -489,39 +489,39 @@
               </select>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-bold">Nama Alat</label>
-              <input type="text" name="nama_alat" class="form-control" placeholder="Contoh: Mesin Absen Pintu Utama" required>
+              <label class="form-label small fw-bold" for="nama-alat">Nama Alat</label>
+              <input type="text" name="nama_alat" class="form-control" placeholder="Contoh: Mesin Absen Pintu Utama" required id="nama-alat">
             </div>
             <div class="row g-2 mb-3">
               <div class="col-6">
-                <label class="form-label small fw-bold">Merk Mesin</label>
+                <label class="form-label small fw-bold" for="merkSelect">Merk Mesin</label>
                 <select name="merk" id="merkSelect" class="form-select" onchange="onMerkChange(this.value)" required>
                   <option value="ZKTeco">ZKTeco (TCP 4370)</option>
                   <option value="Hikvision">Hikvision (ISAPI HTTP/HTTPS)</option>
                 </select>
               </div>
               <div class="col-6">
-                <label class="form-label small fw-bold">Port</label>
+                <label class="form-label small fw-bold" for="portInput">Port</label>
                 <input type="number" name="port" id="portInput" class="form-control" value="4370" min="1" max="65535" required>
               </div>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-bold">IP Address / Host VPN / "connector"</label>
-              <input type="text" name="ip_address" class="form-control" placeholder="Contoh: 192.168.1.201 atau connector" required>
+              <label class="form-label small fw-bold" for="ip-address">IP Address / Host VPN / "connector"</label>
+              <input type="text" name="ip_address" class="form-control" placeholder="Contoh: 192.168.1.201 atau connector" required id="ip-address">
             </div>
             <div id="hikvisionFields" class="row g-2 mb-2 d-none">
               <div class="col-6">
-                <label class="form-label small fw-bold">Username (Hikvision)</label>
-                <input type="text" name="username" class="form-control" value="admin">
+                <label class="form-label small fw-bold" for="username">Username (Hikvision)</label>
+                <input type="text" name="username" class="form-control" value="admin" id="username">
               </div>
               <div class="col-6">
-                <label class="form-label small fw-bold">Password</label>
-                <input type="password" name="password_enc" class="form-control" placeholder="Password ISAPI">
+                <label class="form-label small fw-bold" for="password-enc">Password</label>
+                <input type="password" name="password_enc" class="form-control" placeholder="Password ISAPI" id="password-enc">
               </div>
             </div>
             <div id="zkFields" class="mb-2">
-              <label class="form-label small fw-bold">CommKey (ZKTeco, default 0)</label>
-              <input type="number" name="comm_key" class="form-control" value="0">
+              <label class="form-label small fw-bold" for="comm-key">CommKey (ZKTeco, default 0)</label>
+              <input type="number" name="comm_key" class="form-control" value="0" id="comm-key">
             </div>
           </div>
           <div class="modal-footer">
@@ -601,27 +601,27 @@
             <div class="mb-2 small text-muted" id="editDeviceSubtitle"></div>
             <div class="row g-2 mb-3">
               <div class="col-8">
-                <label class="form-label small fw-semibold">IP Address Mesin (LAN / VPN) <span class="text-danger">*</span></label>
+                <label class="form-label small fw-semibold" for="editDevIp">IP Address Mesin (LAN / VPN) <span class="text-danger">*</span></label>
                 <input type="text" name="ip_address" id="editDevIp" class="form-control form-control-sm font-monospace" required placeholder="Contoh: 192.168.1.201">
                 <div class="form-text" style="font-size: 11px;">Isi <code>connector</code> jika memakai mode Direct Push dari outlet.</div>
               </div>
               <div class="col-4">
-                <label class="form-label small fw-semibold">Port</label>
+                <label class="form-label small fw-semibold" for="editDevPort">Port</label>
                 <input type="number" name="port" id="editDevPort" class="form-control form-control-sm font-monospace" required>
               </div>
             </div>
             <div class="row g-2 mb-3">
               <div class="col-6">
-                <label class="form-label small fw-semibold">Username (Hikvision)</label>
+                <label class="form-label small fw-semibold" for="editDevUser">Username (Hikvision)</label>
                 <input type="text" name="username" id="editDevUser" class="form-control form-control-sm" value="admin">
               </div>
               <div class="col-6">
-                <label class="form-label small fw-semibold">Password Baru (Opsional)</label>
+                <label class="form-label small fw-semibold" for="editDevPass">Password Baru (Opsional)</label>
                 <input type="password" name="password_enc" id="editDevPass" class="form-control form-control-sm" placeholder="Kosongkan jika tetap">
               </div>
             </div>
             <div>
-              <label class="form-label small fw-semibold">CommKey (ZKTeco, default 0)</label>
+              <label class="form-label small fw-semibold" for="editDevComm">CommKey (ZKTeco, default 0)</label>
               <input type="number" name="comm_key" id="editDevComm" class="form-control form-control-sm font-monospace" value="0">
             </div>
           </div>
@@ -647,20 +647,20 @@
           <div class="modal-body">
             <div class="row g-2 mb-3">
               <div class="col-7">
-                <label class="form-label small fw-semibold">Outlet</label>
+                <label class="form-label small fw-semibold" for="linkOutletInput">Outlet</label>
                 <input type="text" name="nama_outlet" id="linkOutletInput" class="form-control form-control-sm bg-light" readonly required>
               </div>
               <div class="col-5">
-                <label class="form-label small fw-semibold">PIN / ID Mesin</label>
+                <label class="form-label small fw-semibold" for="linkPinInput">PIN / ID Mesin</label>
                 <input type="text" name="employee_no" id="linkPinInput" class="form-control form-control-sm bg-light font-monospace" readonly required>
               </div>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Nama Raw di Mesin Absen</label>
+              <label class="form-label small fw-semibold" for="linkRawInput">Nama Raw di Mesin Absen</label>
               <input type="text" name="raw_name" id="linkRawInput" class="form-control form-control-sm bg-light" readonly>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Tautkan ke Data Karyawan / Kandidat (Opsional)</label>
+              <label class="form-label small fw-semibold" for="linkCandidateSelect">Tautkan ke Data Karyawan / Kandidat (Opsional)</label>
               <select name="candidate_id" id="linkCandidateSelect" class="form-select form-select-sm" onchange="onSelectCandidateLink(this)">
                 <option value="">-- Input Manual / Tidak Ditautkan --</option>
                 <% candList.forEach(c => { %>
@@ -671,12 +671,12 @@
               </select>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Nama Resmi Karyawan <span class="text-danger">*</span></label>
+              <label class="form-label small fw-semibold" for="linkResmiInput">Nama Resmi Karyawan <span class="text-danger">*</span></label>
               <input type="text" name="nama_resmi" id="linkResmiInput" class="form-control form-control-sm" required placeholder="Contoh: Budi Santoso">
             </div>
             <div class="row g-2">
               <div class="col-6">
-                <label class="form-label small fw-semibold">Divisi <span class="text-danger">*</span></label>
+                <label class="form-label small fw-semibold" for="linkDivisiSelect">Divisi <span class="text-danger">*</span></label>
                 <select name="divisi" id="linkDivisiSelect" class="form-select form-select-sm" required>
                   <option value="">-- Pilih Divisi --</option>
                   <option value="Kitchen">Kitchen</option>
@@ -689,7 +689,7 @@
                 </select>
               </div>
               <div class="col-6">
-                <label class="form-label small fw-semibold">Jabatan (Opsional)</label>
+                <label class="form-label small fw-semibold" for="linkJabatanInput">Jabatan (Opsional)</label>
                 <input type="text" name="jabatan" id="linkJabatanInput" class="form-control form-control-sm" placeholder="Contoh: Head Barista">
               </div>
             </div>

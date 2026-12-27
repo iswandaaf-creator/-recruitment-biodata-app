@@ -1,22 +1,13 @@
-const puppeteer = require('puppeteer');
 const ejs = require('ejs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
 const { isSafeImg, safeHttpUrl } = require('./securityHelpers');
+const { readKovLogoBase64, renderHtmlToPdf } = require('./pdfRenderer');
 
 async function generateSuratTugasPDF(stData) {
   const templatePath = path.join(__dirname, '..', 'views', 'surat_tugas_pdf_template.ejs');
-
-  // Read KOV Logo as Base64
-  let logoBase64 = '';
-  const logoPath = path.join(__dirname, '..', 'public', 'logo_kov_2.jpg');
-  const fallbackLogo = path.join(__dirname, '..', 'public', 'logo_kov_hijau.png');
-  const targetLogo = fs.existsSync(logoPath) ? logoPath : fallbackLogo;
-  if (fs.existsSync(targetLogo)) {
-    const mime = targetLogo.endsWith('.png') ? 'image/png' : 'image/jpeg';
-    logoBase64 = `data:${mime};base64,` + fs.readFileSync(targetLogo).toString('base64');
-  }
+  const logoBase64 = readKovLogoBase64();
 
   // Parse JSON data safely
   let petugas = [];
@@ -33,73 +24,57 @@ async function generateSuratTugasPDF(stData) {
     pelaksanaan_tugas = stData.pelaksanaan_tugas;
   }
 
+  // Prepare per-person LPJ entries with base64-embedded photo previews for PDF
+  const lpjUploadDir = path.join(__dirname, '..', 'public', 'uploads', 'lpj');
+  const rawEntries = Array.isArray(stData.lpj_entries) ? stData.lpj_entries : [];
+  const lpj_entries = rawEntries.map((entry) => {
+    let tugas = [];
+    try { tugas = JSON.parse(entry.pelaksanaan_tugas_json || '[]'); } catch (e) { tugas = []; }
+    if (!Array.isArray(tugas)) tugas = [];
+    let files = [];
+    try { files = JSON.parse(entry.bukti_files_json || '[]'); } catch (e) { files = []; }
+    if (!Array.isArray(files)) files = [];
+    const hydratedFiles = files.map((f) => {
+      let dataUri = '';
+      if (f && f.filename && ['jpeg', 'png', 'webp'].includes(f.kind)) {
+        const fp = path.join(lpjUploadDir, path.basename(String(f.filename)));
+        if (fs.existsSync(fp)) {
+          const mime = f.kind === 'png' ? 'image/png' : (f.kind === 'webp' ? 'image/webp' : 'image/jpeg');
+          dataUri = `data:${mime};base64,` + fs.readFileSync(fp).toString('base64');
+        }
+      }
+      return { ...f, dataUri };
+    });
+    return { ...entry, pelaksanaan_tugas: tugas, bukti_files: hydratedFiles };
+  });
+
+  let signers = [];
+  if (typeof stData.signers_json === 'string' && stData.signers_json) {
+    try {
+      const parsed = JSON.parse(stData.signers_json);
+      if (Array.isArray(parsed)) signers = parsed.slice(0, 6);
+    } catch (e) { signers = []; }
+  } else if (Array.isArray(stData.signers)) {
+    signers = stData.signers.slice(0, 6);
+  }
+
   const st = {
     ...stData,
     petugas,
-    pelaksanaan_tugas
+    pelaksanaan_tugas,
+    lpj_entries,
+    signers
   };
 
   const html = await ejs.renderFile(templatePath, { st, logoBase64, formatDate, formatDateTime, isSafeImg, safeHttpUrl });
-
-  let launchOptions = {
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
-  };
-
-  if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-    launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
-  } else if (process.platform === 'win32') {
-    const possiblePaths = [
-      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-      'C:\\Users\\ACER\\AppData\\Local\\Microsoft\\Edge\\Application\\msedge.exe',
-      'C:\\Users\\ACER\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe',
-      path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
-      path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe')
-    ];
-    for (const p of possiblePaths) {
-      if (fs.existsSync(p)) {
-        launchOptions.executablePath = p;
-        break;
-      }
+  return renderHtmlToPdf(html, {
+    margin: {
+      top: '12mm',
+      right: '15mm',
+      bottom: '12mm',
+      left: '15mm'
     }
-  } else if (fs.existsSync('/usr/bin/chromium')) {
-    launchOptions.executablePath = '/usr/bin/chromium';
-  } else if (fs.existsSync('/usr/bin/chromium-browser')) {
-    launchOptions.executablePath = '/usr/bin/chromium-browser';
-  }
-
-  let browser;
-  try {
-    browser = await puppeteer.launch(launchOptions);
-  } catch (err) {
-    delete launchOptions.executablePath;
-    browser = await puppeteer.launch(launchOptions);
-  }
-
-  try {
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
-
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: {
-        top: '12mm',
-        right: '15mm',
-        bottom: '12mm',
-        left: '15mm'
-      }
-    });
-
-    await browser.close();
-    return pdfBuffer;
-  } catch (error) {
-    if (browser) await browser.close();
-    throw error;
-  }
+  });
 }
 
 module.exports = { generateSuratTugasPDF };

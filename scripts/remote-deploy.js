@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 /**
  * scripts/remote-deploy.js
- * Automated SSH Deployment Pipeline to Production VPS (103.119.237.21:20103)
+ * Automated SSH Deployment Pipeline to Production VPS
  * Executes atomic DB backup, git sync from main, npm dependency check, and PM2 zero-downtime restart.
  */
 
 const { Client } = require('ssh2');
 
-const VPS_HOST = process.env.VPS_HOST || '103.119.237.21';
-const VPS_PORT = parseInt(process.env.VPS_PORT || '20103', 10);
+const VPS_HOST = process.env.VPS_HOST || '';
+const VPS_PORT = parseInt(process.env.VPS_PORT || '22', 10);
 const VPS_USER = process.env.VPS_USER || 'root';
-const VPS_PASS = process.env.VPS_PASS || 'Kovgroup26';
+const VPS_PASS = process.env.VPS_PASS || '';
 const REMOTE_APP_DIR = process.env.REMOTE_APP_DIR || '/var/www/kov-portal';
+
+if (!VPS_HOST || !VPS_PASS) {
+  console.error('[VPS DEPLOY ERROR] Environment variables VPS_HOST and VPS_PASS must be set.');
+  process.exit(1);
+}
 
 console.log(`[VPS DEPLOY] Connecting to ${VPS_USER}@${VPS_HOST}:${VPS_PORT}...`);
 
@@ -34,13 +39,6 @@ CURRENT_COMMIT=$(git log -n 1 --oneline origin/main)
 echo "Target commit: $CURRENT_COMMIT"
 git reset --hard origin/main
 git clean -fd -e db/ -e .env -e logs/ -e storage/
-
-if [ -d "${REMOTE_APP_DIR}/.agents/skills/design-taste-frontend" ]; then
-  mkdir -p /root/.agents/skills /root/.gemini/config/skills
-  cp -r ${REMOTE_APP_DIR}/.agents/skills/design-taste-frontend /root/.agents/skills/
-  cp -r ${REMOTE_APP_DIR}/.agents/skills/design-taste-frontend /root/.gemini/config/skills/
-  echo "Synced design-taste-frontend to global agent skills on VPS."
-fi
 
 echo ">>> [3/5] Verifying production dependencies..."
 npm install --omit=dev

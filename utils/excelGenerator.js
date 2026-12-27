@@ -133,8 +133,8 @@ async function generateExcel(candidates = []) {
     summarySheet.getColumn(i + 1).width = col.width;
   });
 
-  // 4. Data Rows
-  let startRow = 5;
+  // 4. Data Rows (Row 5 is headerRowIndex)
+  let startRow = 6;
   candidates.forEach((c, index) => {
     const row = summarySheet.getRow(startRow);
     row.height = 24;

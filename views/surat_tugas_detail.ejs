@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
@@ -12,7 +12,7 @@
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <script src="/assets/js/kov-date-dmy.js"></script>
   <style>
     @media print {
@@ -192,64 +192,104 @@
           <p class="mb-0 text-muted">Biaya yang timbul sehubungan dengan pelaksanaan tugas mengikuti ketentuan perjalanan dinas yang berlaku di perusahaan dan dipertanggungjawabkan sesuai prosedur yang ditetapkan.</p>
         </div>
 
-        <!-- Lembar Otorisasi 3 Pihak -->
+        <!-- Lembar Otorisasi Fleksibel (1-6 Kolom) -->
+        <%
+          let _signers = [];
+          try { const _p = JSON.parse(item.signers_json || '[]'); if (Array.isArray(_p)) _signers = _p.slice(0, 6); } catch (e) { _signers = []; }
+          if (_signers.length === 0) {
+            _signers = [
+              { role_key: 'pembuat', label: 'Dibuat Oleh', nama: item.user_pembuat_nama || '-', jabatan: item.user_pembuat_jabatan || 'Pembuat / Penerima Tugas', signature: item.signature_pembuat || '' },
+              { role_key: 'ka_divisi', label: 'Diperiksa Oleh (KA Divisi)', nama: item.ka_divisi_nama || ('KA Divisi ' + (item.divisi_terkait || '')), jabatan: item.ka_divisi_jabatan || ('Pemeriksa / KA Divisi ' + (item.divisi_terkait || '')), signature: '' },
+              { role_key: 'gm', label: 'Disetujui Oleh', nama: item.gm_nama || 'Aldo Widarta', jabatan: item.gm_jabatan || 'GENERAL MANAGER', signature: '' }
+            ];
+          }
+          const _sColClass = _signers.length <= 1 ? 'col-md-12' : (_signers.length === 2 ? 'col-md-6' : (_signers.length === 4 ? 'col-md-3' : 'col-md-4'));
+        %>
+        <div class="d-flex justify-content-end mb-2 no-print">
+          <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-toggle="collapse" data-bs-target="#editSignersBox">
+            <i class="fas fa-pen-to-square me-1"></i>Edit Penandatangan (<%= _signers.length %>/6)
+          </button>
+        </div>
+
+        <div class="collapse mb-3 no-print" id="editSignersBox">
+          <form action="/admin/operasional/surat-tugas/signers/<%= item.id %>" method="POST" class="p-3 border rounded-3 bg-white">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong class="small" style="color: #2c3a32;">Atur Kolom Tanda Tangan (Maksimal 6 Kolom)</strong>
+              <button type="button" class="btn-kov-primary btn-kov-sm" id="btnDetailAddSigner" onclick="addDetailSignerRow()">
+                <i class="fas fa-plus me-1"></i>Tambah Kolom
+              </button>
+            </div>
+            <div id="detailSignersRows" class="d-flex flex-column gap-2 mb-3">
+              <% _signers.forEach((s) => { %>
+                <div class="row g-2 align-items-center detail-signer-row">
+                  <input type="hidden" name="signer_role_key" value="<%= s.role_key || 'custom' %>">
+                  <input type="hidden" name="signer_signature" value="<%= s.signature || '' %>">
+                  <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_label" value="<%= s.label || '' %>" placeholder="Label (mis. Mengetahui)"></div>
+                  <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_nama" value="<%= s.nama || '' %>" placeholder="Nama penandatangan"></div>
+                  <div class="col-md-3"><input type="text" class="form-control form-control-sm" name="signer_jabatan" value="<%= s.jabatan || '' %>" placeholder="Jabatan / Divisi"></div>
+                  <div class="col-md-1 text-end">
+                    <button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="removeDetailSignerRow(this)" title="Hapus"><i class="fas fa-trash-can"></i></button>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+            <div class="text-end">
+              <button type="submit" class="btn-kov-primary btn-kov-sm"><i class="fas fa-save me-1"></i>Simpan Penandatangan</button>
+            </div>
+          </form>
+        </div>
+
         <div class="row g-3 text-center">
-          <!-- Kiri: Dibuat Oleh (Pembuat yang Berangkat) -->
-          <div class="col-md-4">
-            <div class="p-3 border rounded-3 bg-light h-100">
-              <span class="status-pill-modern pill-slate mb-2" style="font-size: 0.72rem;">Dibuat Oleh</span>
-              <div class="fw-bold text-dark"><%= item.user_pembuat_nama || '-' %></div>
-              <div class="small text-muted mb-2"><%= item.user_pembuat_jabatan || 'Pembuat / Penerima Tugas' %></div>
-              <% if (item.signature_pembuat) { %>
-                <img src="<%= item.signature_pembuat %>" style="max-height: 50px; max-width: 140px; object-fit: contain;" alt="TTD">
-              <% } else { %>
-                <div class="text-muted small py-3"><em>(Tanda tangan manual)</em></div>
-              <% } %>
-            </div>
-          </div>
-
-          <!-- Tengah: Diperiksa Oleh (KA Divisi) -->
-          <div class="col-md-4">
-            <div class="p-3 border rounded-3 bg-light h-100 border-success">
-              <span class="status-pill-modern pill-success mb-2" style="font-size: 0.72rem;">Diperiksa Oleh (KA Divisi)</span>
-              <div class="fw-bold text-success fs-6"><%= item.ka_divisi_nama || ('KA Divisi ' + (item.divisi_terkait || '')) %></div>
-              <div class="small text-muted mb-2"><%= item.ka_divisi_jabatan || ('Pemeriksa / KA Divisi ' + (item.divisi_terkait || '')) %></div>
-              <div class="mt-2">
-                <% if (item.status_ka_divisi === 'Disetujui') { %>
-                  <span class="status-pill-modern pill-success" style="font-size: 0.78rem;"><i class="fas fa-circle-check me-1"></i> Disetujui</span>
+          <% _signers.forEach((s) => { %>
+            <div class="<%= _sColClass %>">
+              <div class="p-3 border rounded-3 bg-light h-100">
+                <span class="status-pill-modern pill-slate mb-2" style="font-size: 0.72rem;"><%= s.label || 'Mengetahui' %></span>
+                <div class="fw-bold text-dark"><%= s.nama || '-' %></div>
+                <div class="small text-muted mb-2"><%= s.jabatan || '-' %></div>
+                <% if (s.signature) { %>
+                  <img src="<%= s.signature %>" style="max-height: 50px; max-width: 140px; object-fit: contain;" alt="TTD">
+                <% } else if (s.role_key === 'ka_divisi' && item.status_ka_divisi === 'Disetujui') { %>
+                  <span class="status-pill-modern pill-success" style="font-size: 0.75rem;"><i class="fas fa-circle-check me-1"></i>Disetujui</span>
                   <div class="small text-muted mt-1"><%= formatDate(item.tgl_ka_divisi) %></div>
-                <% } else if (item.status_ka_divisi === 'Ditolak') { %>
-                  <span class="status-pill-modern pill-danger" style="font-size: 0.78rem;"><i class="fas fa-circle-xmark me-1"></i> Ditolak</span>
-                <% } else { %>
-                  <span class="status-pill-modern pill-warning" style="font-size: 0.78rem;"><i class="fas fa-clock me-1"></i> Menunggu / Manual</span>
-                <% } %>
-              </div>
-            </div>
-          </div>
-
-          <!-- Kanan: Disetujui Oleh (Aldo Widarta - GENERAL MANAGER) -->
-          <div class="col-md-4">
-            <div class="p-3 border rounded-3 bg-light h-100 border-primary">
-              <span class="status-pill-modern pill-info mb-2" style="font-size: 0.72rem;">Disetujui Oleh</span>
-              <div class="fw-bold text-dark"><%= item.gm_nama || 'Aldo Widarta' %></div>
-              <div class="small fw-semibold text-primary text-uppercase mb-2"><%= item.gm_jabatan || 'GENERAL MANAGER' %></div>
-              <div class="mt-2">
-                <% if (item.status_gm === 'Disetujui') { %>
-                  <span class="status-pill-modern pill-success" style="font-size: 0.78rem;"><i class="fas fa-circle-check me-1"></i> Disetujui</span>
+                <% } else if (s.role_key === 'gm' && item.status_gm === 'Disetujui') { %>
+                  <span class="status-pill-modern pill-success" style="font-size: 0.75rem;"><i class="fas fa-circle-check me-1"></i>Disetujui</span>
                   <div class="small text-muted mt-1"><%= formatDate(item.tgl_gm) %></div>
-                <% } else if (item.status_gm === 'Ditolak') { %>
-                  <span class="status-pill-modern pill-danger" style="font-size: 0.78rem;"><i class="fas fa-circle-xmark me-1"></i> Ditolak</span>
                 <% } else { %>
-                  <span class="status-pill-modern pill-warning" style="font-size: 0.78rem;"><i class="fas fa-clock me-1"></i> Menunggu / Manual</span>
+                  <div class="text-muted small py-3"><em>(Tanda tangan manual)</em></div>
                 <% } %>
               </div>
             </div>
-          </div>
+          <% }); %>
 
           <div class="col-12 text-start">
             <div class="small text-muted"><strong>Tembusan :</strong> 1. Owner &bull; 2. FAT &bull; 3. HRD</div>
           </div>
         </div>
+        <script>
+          function addDetailSignerRow() {
+            const box = document.getElementById('detailSignersRows');
+            if (!box || box.querySelectorAll('.detail-signer-row').length >= 6) return;
+            const row = document.createElement('div');
+            row.className = 'row g-2 align-items-center detail-signer-row';
+            row.innerHTML = `
+              <input type="hidden" name="signer_role_key" value="custom">
+              <input type="hidden" name="signer_signature" value="">
+              <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_label" value="Mengetahui" placeholder="Label (mis. Mengetahui)"></div>
+              <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_nama" value="" placeholder="Nama penandatangan"></div>
+              <div class="col-md-3"><input type="text" class="form-control form-control-sm" name="signer_jabatan" value="" placeholder="Jabatan / Divisi"></div>
+              <div class="col-md-1 text-end">
+                <button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="removeDetailSignerRow(this)" title="Hapus"><i class="fas fa-trash-can"></i></button>
+              </div>
+            `;
+            box.appendChild(row);
+          }
+          function removeDetailSignerRow(btn) {
+            const box = document.getElementById('detailSignersRows');
+            if (!box || box.querySelectorAll('.detail-signer-row').length <= 1) return;
+            btn.closest('.detail-signer-row')?.remove();
+          }
+        </script>
 
       </div>
     </div>
@@ -328,7 +368,20 @@
                   <% tugasArr.forEach(t => { %>
                     <tr>
                       <td class="ps-3"><%= t.tugas || '-' %></td>
-                      <td><%= t.hasil || '-' %></td>
+                      <td>
+                        <div><%= t.hasil || '-' %></div>
+                        <% if (Array.isArray(t.fotos) && t.fotos.length > 0) { %>
+                          <div class="d-flex flex-wrap gap-1 mt-1">
+                            <% t.fotos.forEach(f => { %>
+                              <% if (f && f.url) { %>
+                                <a href="<%= f.url %>" target="_blank" rel="noopener noreferrer" class="border rounded p-1 bg-white text-decoration-none" title="<%= f.originalname || 'Foto hasil' %>">
+                                  <img src="<%= f.url %>" alt="<%= f.originalname || 'Foto hasil' %>" style="max-width: 240px; max-height: 220px; width: auto; height: auto; object-fit: contain; background: #f8fafc; border-radius: 4px; display: block;">
+                                </a>
+                              <% } %>
+                            <% }); %>
+                          </div>
+                        <% } %>
+                      </td>
                       <td class="text-center pe-3">
                         <% if ((t.status || '').toLowerCase() === 'selesai') { %>
                           <span class="status-pill-modern pill-success" style="font-size: 0.72rem;"><i class="fas fa-check me-1"></i> Selesai</span>
@@ -352,6 +405,25 @@
             <strong>Bukti Dokumen Pendukung:</strong> <%= item.bukti_dokumen_keterangan || '-' %>
             <% if (item.bukti_dokumen_link) { %>
               &bull; <a href="<%= item.bukti_dokumen_link %>" target="_blank" rel="noopener noreferrer" class="fw-bold text-success"><i class="fas fa-link me-1"></i>Buka Tautan Lampiran</a>
+            <% } %>
+            <%
+              let _mainFiles = [];
+              try { const _mf = JSON.parse(item.bukti_files_json || '[]'); if (Array.isArray(_mf)) _mainFiles = _mf; } catch (e) {}
+            %>
+            <% if (_mainFiles.length > 0) { %>
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                <% _mainFiles.forEach(f => { %>
+                  <% if (f.kind && ['jpeg', 'png', 'webp'].includes(f.kind)) { %>
+                    <a href="<%= f.url %>" target="_blank" rel="noopener noreferrer" class="border rounded p-1 bg-white text-decoration-none" title="<%= f.originalname %>">
+                      <img src="<%= f.url %>" alt="<%= f.originalname %>" style="max-width: 280px; max-height: 240px; width: auto; height: auto; object-fit: contain; background: #f8fafc; border-radius: 4px; display: block;">
+                    </a>
+                  <% } else { %>
+                    <a href="<%= f.url %>" target="_blank" rel="noopener noreferrer" class="badge bg-white text-dark border text-decoration-none px-2 py-2">
+                      <i class="fas fa-file-pdf text-danger me-1"></i><%= f.originalname %>
+                    </a>
+                  <% } %>
+                <% }); %>
+              </div>
             <% } %>
           </div>
 
@@ -411,6 +483,162 @@
       </div>
     </div>
 
+    <!-- DAFTAR LPJ PER ORANG (MULTI-LPJ + UPLOAD FOTO/PDF) -->
+    <%
+      const _lpjList = (typeof lpjEntries !== 'undefined' && Array.isArray(lpjEntries)) ? lpjEntries : [];
+      const _safeParse = (s) => { try { const p = JSON.parse(s || '[]'); return Array.isArray(p) ? p : []; } catch (e) { return []; } };
+    %>
+    <div class="kov-card mb-4">
+      <div class="kov-card-header d-flex align-items-center justify-content-between">
+        <h5 class="kov-card-title text-success m-0">
+          <i class="fas fa-users"></i>
+          <span>LPJ Per Orang (<%= _lpjList.length %> Laporan)</span>
+        </h5>
+        <button type="button" class="btn-kov-primary btn-kov-sm no-print" data-bs-toggle="collapse" data-bs-target="#addLpjPerPersonBox">
+          <i class="fas fa-plus me-1"></i><span>Tambah LPJ Orang</span>
+        </button>
+      </div>
+      <div class="kov-card-body p-4">
+        <!-- Collapsible Add Per-Person LPJ Form -->
+        <div class="collapse mb-4 no-print" id="addLpjPerPersonBox">
+          <form action="/admin/operasional/surat-tugas/lpj/add/<%= item.id %>?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data" class="p-3 rounded-3 border bg-white">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="fw-bold small mb-3" style="color: #2c3a32;">
+              <i class="fas fa-user-plus me-1" style="color: #3b634e;"></i>Tambah Laporan LPJ Baru (Per Orang)
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Nama Pelapor / Petugas <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" name="nama_pelapor" required placeholder="Nama petugas">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Jabatan / Divisi</label>
+                <input type="text" class="form-control form-control-sm" name="jabatan_divisi" placeholder="Jabatan / Divisi">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Ringkasan Tugas</label>
+                <input type="text" class="form-control form-control-sm" name="tugas_item" placeholder="Tugas yang dikerjakan">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Hasil Pelaksanaan</label>
+                <input type="text" class="form-control form-control-sm" name="tugas_hasil" placeholder="Hasil yang dicapai">
+                <div class="mt-2">
+                  <label class="form-label small text-muted mb-1" style="font-size: 11px;">
+                    <i class="fas fa-camera me-1 text-success"></i>Upload Foto Hasil (JPG, PNG, WEBP)
+                  </label>
+                  <input type="file" class="form-control form-control-sm" name="lpj_hasil_foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Keterangan Bukti / Dokumen Hasil Pelaksanaan</label>
+                <input type="text" class="form-control form-control-sm" name="bukti_dokumen_keterangan" placeholder="Contoh: Terlampir foto dokumentasi & berita acara serah terima">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Link Bukti / Cloud (Opsional)</label>
+                <input type="url" class="form-control form-control-sm" name="bukti_dokumen_link" placeholder="https://drive.google.com/...">
+              </div>
+            </div>
+            <div class="row g-2 mt-1 pt-2 border-top">
+              <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Hari Dinas</label>
+                <input type="number" class="form-control form-control-sm" name="uang_dinas_hari" value="1" min="0">
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Malam Inap</label>
+                <input type="number" class="form-control form-control-sm" name="uang_menginap_malam" value="0" min="0">
+              </div>
+              <div class="col-4 col-md-3">
+                <label class="form-label small mb-1">Transport (Rp)</label>
+                <input type="number" class="form-control form-control-sm" name="biaya_transportasi" value="0" min="0">
+                <div class="mt-1">
+                  <label class="form-label small text-muted mb-1" style="font-size: 11.5px;">
+                    <i class="fas fa-camera me-1 text-success"></i>Foto Bukti (bensin, tol, tiket)
+                  </label>
+                  <input type="file" class="form-control form-control-sm" name="lpj_bukti_files" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple>
+                </div>
+              </div>
+              <div class="col-4 col-md-3">
+                <label class="form-label small mb-1">Penginapan (Rp)</label>
+                <input type="number" class="form-control form-control-sm" name="biaya_penginapan" value="0" min="0">
+              </div>
+              <div class="col-4 col-md-2">
+                <label class="form-label small mb-1">Lainnya (Rp)</label>
+                <input type="number" class="form-control form-control-sm" name="biaya_lainnya" value="0" min="0">
+              </div>
+              <div class="col-md-8">
+                <input type="text" class="form-control form-control-sm" name="keterangan_biaya_lain" placeholder="Keterangan biaya lain (opsional)">
+              </div>
+              <div class="col-md-4 text-end">
+                <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
+                  <i class="fas fa-save me-1"></i>Simpan LPJ Orang Ini
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <% if (_lpjList.length === 0) { %>
+          <div class="text-center py-3 text-muted small">
+            Belum ada laporan LPJ per orang terpisah. Klik <strong>Tambah LPJ Orang</strong> untuk menambahkan laporan &amp; unggah foto bukti.
+          </div>
+        <% } else { %>
+          <div class="d-flex flex-column gap-3">
+            <% _lpjList.forEach((lpj, idx) => {
+              const _files = _safeParse(lpj.bukti_files_json);
+              const _tugas = _safeParse(lpj.pelaksanaan_tugas_json);
+            %>
+              <div class="p-3 rounded-3 border bg-white">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-2 border-bottom">
+                  <div>
+                    <span class="badge bg-light text-dark border me-1">#<%= idx + 1 %></span>
+                    <strong style="color: #2c3a32;"><%= lpj.nama_pelapor || '-' %></strong>
+                    <span class="text-muted small ms-1">&bull; <%= lpj.jabatan_divisi || '-' %></span>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold font-monospace" style="color: #3b634e;">Rp <%= (lpj.total_biaya || 0).toLocaleString('id-ID') %></span>
+                    <form action="/admin/operasional/surat-tugas/lpj/delete/<%= lpj.id %>" method="POST" class="d-inline no-print" onsubmit="return confirm('Hapus LPJ milik <%= (lpj.nama_pelapor || '').replace(/'/g, '') %>?');">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn-kov-outline btn-kov-sm text-danger" title="Hapus LPJ ini">
+                        <i class="fas fa-trash-can"></i>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+                <% if (_tugas.length > 0) { %>
+                  <div class="small mb-2">
+                    <% _tugas.forEach(t => { %>
+                      <div><strong><%= t.tugas || '-' %></strong>: <%= t.hasil || '-' %></div>
+                    <% }); %>
+                  </div>
+                <% } %>
+                <div class="small text-muted mb-2">
+                  <strong>Bukti:</strong> <%= lpj.bukti_dokumen_keterangan || '-' %>
+                  <% if (lpj.bukti_dokumen_link) { %>
+                    &bull; <a href="<%= lpj.bukti_dokumen_link %>" target="_blank" rel="noopener noreferrer" class="fw-semibold">Link Cloud</a>
+                  <% } %>
+                </div>
+                <% if (_files.length > 0) { %>
+                  <div class="d-flex flex-wrap gap-2 mt-2">
+                    <% _files.forEach(f => { %>
+                      <% if (f.kind && ['jpeg', 'png', 'webp'].includes(f.kind)) { %>
+                        <a href="<%= f.url %>" target="_blank" rel="noopener noreferrer" class="border rounded p-1 bg-light text-decoration-none" title="<%= f.originalname %>">
+                          <img src="<%= f.url %>" alt="<%= f.originalname %>" style="max-width: 280px; max-height: 240px; width: auto; height: auto; object-fit: contain; background: #f8fafc; border-radius: 4px; display: block;">
+                        </a>
+                      <% } else { %>
+                        <a href="<%= f.url %>" target="_blank" rel="noopener noreferrer" class="badge bg-light text-dark border text-decoration-none px-2 py-2">
+                          <i class="fas fa-file-pdf text-danger me-1"></i><%= f.originalname %>
+                        </a>
+                      <% } %>
+                    <% }); %>
+                  </div>
+                <% } %>
+              </div>
+            <% }); %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
     <!-- UPDATE / APPROVAL FORM (NO PRINT) -->
     <div class="kov-card no-print">
       <div class="kov-card-header">
@@ -420,7 +648,7 @@
         </h5>
       </div>
       <div class="kov-card-body p-4">
-        <form action="/admin/operasional/surat-tugas/update/<%= item.id %>" method="POST" data-kov-loading>
+        <form action="/admin/operasional/surat-tugas/update/<%= item.id %>?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data" data-kov-loading>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           
           <div class="row g-4 mb-4">
@@ -428,16 +656,16 @@
             <div class="col-md-6 border-end pe-md-4">
               <h6 class="fw-bold text-dark mb-3"><i class="fas fa-user-check text-success me-2"></i>1. Otorisasi Pemeriksa (<%= item.ka_divisi_nama || ('KA Divisi ' + (item.divisi_terkait || '')) %>)</h6>
               <div class="mb-3">
-                <label class="kov-label small">Status Pemeriksa (KA Divisi):</label>
-                <select class="form-select" name="status_ka_divisi">
+                <label class="kov-label small" for="status-ka-divisi">Status Pemeriksa (KA Divisi):</label>
+                <select class="form-select" name="status_ka_divisi" id="status-ka-divisi">
                   <option value="Pending" <%= item.status_ka_divisi === 'Pending' ? 'selected' : '' %>>Pending</option>
                   <option value="Disetujui" <%= item.status_ka_divisi === 'Disetujui' ? 'selected' : '' %>>Selesai Diperiksa / Disetujui</option>
                   <option value="Ditolak" <%= item.status_ka_divisi === 'Ditolak' ? 'selected' : '' %>>Ditolak</option>
                 </select>
               </div>
               <div class="mb-3">
-                <label class="kov-label small">Catatan Pemeriksa:</label>
-                <textarea class="form-control" name="catatan_ka_divisi" rows="2" placeholder="Catatan pemeriksaan KA Divisi..."><%= item.catatan_ka_divisi || '' %></textarea>
+                <label class="kov-label small" for="catatan-ka-divisi">Catatan Pemeriksa:</label>
+                <textarea class="form-control" name="catatan_ka_divisi" rows="2" placeholder="Catatan pemeriksaan KA Divisi..." id="catatan-ka-divisi"><%= item.catatan_ka_divisi || '' %></textarea>
               </div>
             </div>
 
@@ -445,20 +673,20 @@
             <div class="col-md-6 ps-md-4">
               <h6 class="fw-bold text-dark mb-3"><i class="fas fa-stamp text-primary me-2"></i>2. Otorisasi Penyetuju (<%= item.gm_nama || 'Aldo Widarta' %> — <%= item.gm_jabatan || 'GENERAL MANAGER' %>)</h6>
               <div class="mb-3">
-                <label class="kov-label small">Status Penyetuju (GM):</label>
-                <select class="form-select" name="status_gm">
+                <label class="kov-label small" for="status-gm">Status Penyetuju (GM):</label>
+                <select class="form-select" name="status_gm" id="status-gm">
                   <option value="Pending" <%= item.status_gm === 'Pending' ? 'selected' : '' %>>Pending</option>
                   <option value="Disetujui" <%= item.status_gm === 'Disetujui' ? 'selected' : '' %>>Disetujui (Approved)</option>
                   <option value="Ditolak" <%= item.status_gm === 'Ditolak' ? 'selected' : '' %>>Ditolak</option>
                 </select>
               </div>
               <div class="mb-3">
-                <label class="kov-label small">Catatan General Manager:</label>
-                <textarea class="form-control" name="catatan_gm" rows="2" placeholder="Catatan persetujuan General Manager..."><%= item.catatan_gm || '' %></textarea>
+                <label class="kov-label small" for="catatan-gm">Catatan General Manager:</label>
+                <textarea class="form-control" name="catatan_gm" rows="2" placeholder="Catatan persetujuan General Manager..." id="catatan-gm"><%= item.catatan_gm || '' %></textarea>
               </div>
               <div class="mb-3">
-                <label class="kov-label small">Status Keseluruhan Surat Tugas:</label>
-                <select class="form-select fw-bold text-success" name="status_surat">
+                <label class="kov-label small" for="status-surat">Status Keseluruhan Surat Tugas:</label>
+                <select class="form-select fw-bold text-success" name="status_surat" id="status-surat">
                   <option value="Menunggu Approval" <%= item.status_surat === 'Menunggu Approval' ? 'selected' : '' %>>Menunggu Approval</option>
                   <option value="Disetujui" <%= item.status_surat === 'Disetujui' ? 'selected' : '' %>>Disetujui</option>
                   <option value="Ditolak" <%= item.status_surat === 'Ditolak' ? 'selected' : '' %>>Ditolak</option>
@@ -526,8 +754,8 @@
               <input type="number" class="form-control" name="biaya_lainnya" value="<%= item.biaya_lainnya || 0 %>">
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Status LPJ:</label>
-              <select class="form-select" name="status_lpj">
+              <label class="kov-label small" for="status-lpj">Status LPJ:</label>
+              <select class="form-select" name="status_lpj" id="status-lpj">
                 <option value="Draft" <%= item.status_lpj === 'Draft' ? 'selected' : '' %>>Draft</option>
                 <option value="Menunggu Approval LPJ" <%= item.status_lpj === 'Menunggu Approval LPJ' ? 'selected' : '' %>>Menunggu Approval LPJ</option>
                 <option value="Disetujui LPJ" <%= item.status_lpj === 'Disetujui LPJ' ? 'selected' : '' %>>Disetujui LPJ</option>
@@ -535,7 +763,9 @@
             </div>
             <div class="col-md-12">
               <label class="kov-label small">Bukti Dokumen / Catatan Hasil Tugas:</label>
-              <input type="text" class="form-control" name="bukti_dokumen_keterangan" value="<%= item.bukti_dokumen_keterangan || '' %>" placeholder="Keterangan dokumen hasil penugasan...">
+              <input type="text" class="form-control mb-2" name="bukti_dokumen_keterangan" value="<%= item.bukti_dokumen_keterangan || '' %>" placeholder="Keterangan dokumen hasil penugasan...">
+              <label class="kov-label small">Upload Foto / Bukti Dokumen (JPG, PNG, WEBP, PDF — bisa lebih dari 1 file):</label>
+              <input type="file" class="form-control" name="lpj_bukti_files" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple>
             </div>
           </div>
 

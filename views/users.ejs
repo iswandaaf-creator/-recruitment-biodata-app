@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
@@ -12,7 +12,7 @@
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
 </head>
 <body>
   <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
@@ -58,7 +58,7 @@
         <% } %>
 
         <div class="mb-3">
-          <h1 class="kov-page-title">Manajemen Akun &amp; Matriks Hak Akses</h1>
+          <h1 class="kov-page-title">Akun &amp; Hak Akses</h1>
           <p class="kov-page-sub mb-0">Otorisasi &amp; sistem &bull; <%= (users || []).length %> pengguna aktif</p>
         </div>
 
@@ -84,10 +84,10 @@
             <div class="kov-kpi-cell-sub">Staf logistik &amp; sistem</div>
           </div>
         </div>
-        <div class="row g-4">
+        <div class="row g-4 align-items-start">
         <!-- Create User Card -->
         <div class="col-xl-4 col-lg-5">
-          <div class="kov-card h-100">
+          <div class="kov-card">
           <div class="kov-card-header">
             <div>
               <h5 class="kov-card-title">
@@ -98,13 +98,13 @@
             </div>
           </div>
           <div class="kov-card-body p-4">
-            <form action="/admin/users/create" method="POST" id="createForm" data-kov-loading>
+            <form action="/admin/users/create" method="POST" id="createForm" autocomplete="off" data-kov-loading>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="mb-3">
                 <label for="username" class="kov-label">Username <span class="text-danger">*</span></label>
                 <div class="input-group">
                   <span class="input-group-text bg-light"><i class="fas fa-at text-muted"></i></span>
-                  <input type="text" class="form-control" id="username" name="username" placeholder="contoh: reviewer_kitchen" required>
+                  <input type="text" class="form-control" id="username" name="username" placeholder="contoh: reviewer_kitchen" autocomplete="off" required>
                 </div>
               </div>
 
@@ -117,7 +117,7 @@
                 <label for="password" class="kov-label">Password <span class="text-danger">*</span></label>
                 <div class="input-group">
                   <span class="input-group-text bg-light"><i class="fas fa-key text-muted"></i></span>
-                  <input type="password" class="form-control" id="password" name="password" placeholder="Masukkan password kuat" required>
+                  <input type="password" class="form-control" id="password" name="password" placeholder="Masukkan password kuat" autocomplete="new-password" required>
                 </div>
               </div>
 
@@ -141,7 +141,7 @@
                   <label class="kov-label mb-0 text-dark">
                     <i class="fas fa-layer-group text-primary me-1"></i>Hak Akses Divisi Reviewer
                   </label>
-                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size: 0.75rem;" onclick="toggleAllDivisions('createForm')">
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size: 0.75rem; color: #166534;" onclick="toggleAllDivisions('createForm')">
                     Pilih Semua / Batal
                   </button>
                 </div>
@@ -173,7 +173,7 @@
 
       <!-- Users List Table Card -->
       <div class="col-xl-8 col-lg-7">
-        <div class="kov-card h-100">
+        <div class="kov-card">
           <div class="kov-card-header">
             <div>
               <h5 class="kov-card-title">
@@ -304,8 +304,8 @@
                             </div>
 
                             <div class="mb-3">
-                              <label class="kov-label">Role Utama Sistem <span class="text-danger">*</span></label>
-                              <select class="form-select" name="role" required>
+                              <label class="kov-label" for="role-2">Role Utama Sistem <span class="text-danger">*</span></label>
+                              <select class="form-select" name="role" required id="role-2">
                                 <option value="user" <%= u.role === 'user' ? 'selected' : '' %>>USER: Reviewer Pelamar Sesuai Divisi</option>
                                 <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>Admin HR (Kelola Pelamar Penuh)</option>
                                 <option value="operasional" <%= (u.role === 'operasional' || u.role === 'admin_operasional') ? 'selected' : '' %>>Admin Operasional</option>
@@ -315,8 +315,8 @@
                             </div>
 
                             <div class="mb-3">
-                              <label class="kov-label">Password Baru (Opsional)</label>
-                              <input type="password" class="form-control" name="password" placeholder="Biarkan kosong jika tidak diubah">
+                              <label class="kov-label" for="password-2">Password Baru (Opsional)</label>
+                              <input type="password" class="form-control" name="password" placeholder="Biarkan kosong jika tidak diubah" id="password-2">
                             </div>
 
                             <!-- Hak Akses Divisi Reviewer -->
@@ -325,7 +325,7 @@
                                 <label class="kov-label mb-0 text-dark">
                                   <i class="fas fa-layer-group text-primary me-1"></i>Hak Reviewer Divisi
                                 </label>
-                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size: 0.75rem;" onclick="toggleAllDivisions('editForm<%= u.id %>')">
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size: 0.75rem; color: #166534;" onclick="toggleAllDivisions('editForm<%= u.id %>')">
                                   Pilih Semua / Batal
                                 </button>
                               </div>

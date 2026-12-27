@@ -17,8 +17,9 @@ try {
   sqlite.exec('PRAGMA journal_mode = WAL;');
   sqlite.exec('PRAGMA synchronous = NORMAL;');
   sqlite.exec('PRAGMA busy_timeout = 5000;');
+  sqlite.exec('PRAGMA foreign_keys = ON;');
 } catch (e) {
-  // PRAGMA WAL enabled
+  console.warn('[DATABASE] PRAGMA init warning:', e.message);
 }
 
 // Async Callback Wrapper for better-sqlite3 (100% compatible with sqlite3 API)
@@ -431,7 +432,40 @@ db.serialize(() => {
     )
   `, () => {
     try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN gm_jabatan TEXT DEFAULT 'GENERAL MANAGER';"); } catch (e) {}
+    try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN bukti_files_json TEXT DEFAULT '[]';"); } catch (e) {}
+    try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN signers_json TEXT DEFAULT '[]';"); } catch (e) {}
   });
+
+  // Per-Person LPJ Table (1 Surat Tugas -> Many LPJ, 1 per assigned person)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS surat_tugas_lpj (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      surat_tugas_id INTEGER NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      nama_pelapor TEXT,
+      jabatan_divisi TEXT,
+      realisasi_tgl_berangkat TEXT,
+      realisasi_jam_berangkat TEXT,
+      realisasi_tgl_kembali TEXT,
+      realisasi_jam_kembali TEXT,
+      realisasi_jumlah_hari INTEGER DEFAULT 1,
+      pelaksanaan_tugas_json TEXT DEFAULT '[]',
+      bukti_dokumen_keterangan TEXT,
+      bukti_dokumen_link TEXT,
+      bukti_files_json TEXT DEFAULT '[]',
+      uang_dinas_hari INTEGER DEFAULT 0,
+      uang_dinas_total REAL DEFAULT 0,
+      uang_menginap_malam INTEGER DEFAULT 0,
+      uang_menginap_total REAL DEFAULT 0,
+      biaya_transportasi REAL DEFAULT 0,
+      biaya_penginapan REAL DEFAULT 0,
+      biaya_lainnya REAL DEFAULT 0,
+      keterangan_biaya_lain TEXT,
+      total_biaya REAL DEFAULT 0,
+      status_lpj TEXT DEFAULT 'Menunggu Approval LPJ',
+      FOREIGN KEY (surat_tugas_id) REFERENCES surat_tugas(id) ON DELETE CASCADE
+    )
+  `);
 
   // Admin Users Table
   db.run(`
@@ -442,13 +476,24 @@ db.serialize(() => {
       nama TEXT,
       role TEXT DEFAULT 'admin',
       reviewer_divisions TEXT DEFAULT '',
+      account_status TEXT DEFAULT 'active',
+      employee_no TEXT DEFAULT '',
+      nama_outlet TEXT DEFAULT '',
+      approved_by TEXT DEFAULT '',
+      approved_at DATETIME DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `, (err) => {
-    try {
-      sqlite.exec(`ALTER TABLE users ADD COLUMN reviewer_divisions TEXT DEFAULT ''`);
-    } catch (e) {
-      // Column already exists
+    const userMigrations = [
+      `ALTER TABLE users ADD COLUMN reviewer_divisions TEXT DEFAULT ''`,
+      `ALTER TABLE users ADD COLUMN account_status TEXT DEFAULT 'active'`,
+      `ALTER TABLE users ADD COLUMN employee_no TEXT DEFAULT ''`,
+      `ALTER TABLE users ADD COLUMN nama_outlet TEXT DEFAULT ''`,
+      `ALTER TABLE users ADD COLUMN approved_by TEXT DEFAULT ''`,
+      `ALTER TABLE users ADD COLUMN approved_at DATETIME DEFAULT NULL`
+    ];
+    for (const sql of userMigrations) {
+      try { sqlite.exec(sql); } catch (e) {}
     }
 
     if (!err) {
@@ -466,12 +511,9 @@ db.serialize(() => {
               if (err) {
                 console.error('[SECURITY] Error initializing superadmin:', err);
               } else {
-                console.log('================================================================');
-                console.log('[SECURITY SETUP] Akun Administrator Pertama Dibuat Otomatis:');
-                console.log('Username : admin');
-                console.log('Password : ' + initialPassword);
-                console.log('CATATAN  : Simpan password ini dan segera perbarui di Kelola User.');
-                console.log('================================================================');
+                // Never print the seed password to (PM2-archived) logs: write once to a 0600 file instead.
+                try { fs.writeFileSync(path.join(dataDir, 'initial-admin-password.txt'), initialPassword, { mode: 0o600, flag: 'wx' }); } catch (e) {}
+                console.log('[SECURITY SETUP] Akun admin pertama dibuat. Password awal ada di initial-admin-password.txt (folder data) bila INITIAL_ADMIN_PASSWORD tidak diset.');
               }
             }
           );
@@ -656,7 +698,12 @@ db.serialize(() => {
     'CREATE INDEX IF NOT EXISTS idx_po_status ON purchase_orders(status_po);',
     'CREATE INDEX IF NOT EXISTS idx_it_no_transaksi ON it_expenses(no_transaksi);',
     'CREATE INDEX IF NOT EXISTS idx_it_tanggal ON it_expenses(tanggal);',
-    'CREATE INDEX IF NOT EXISTS idx_surat_tugas_no ON surat_tugas(no_surat);'
+    'CREATE INDEX IF NOT EXISTS idx_surat_tugas_no ON surat_tugas(no_surat);',
+    'CREATE INDEX IF NOT EXISTS idx_pengajuan_barang_status ON pengajuan_barang(status_barang);',
+    'CREATE INDEX IF NOT EXISTS idx_pengajuan_barang_tanggal ON pengajuan_barang(tanggal_pengajuan);',
+    'CREATE INDEX IF NOT EXISTS idx_surat_tugas_status ON surat_tugas(status_surat);',
+    'CREATE INDEX IF NOT EXISTS idx_surat_tugas_tanggal ON surat_tugas(tanggal_surat);',
+    'CREATE INDEX IF NOT EXISTS idx_companies_status ON companies(status);'
   ];
   for (const idxSql of indexStatements) {
     try {
@@ -722,6 +769,8 @@ db.serialize(() => {
   `, () => {
     try { sqlite.exec("ALTER TABLE attendance_devices ADD COLUMN tipe TEXT DEFAULT '';"); } catch (e) {}
     try { sqlite.exec("ALTER TABLE attendance_devices ADD COLUMN connector_code TEXT DEFAULT '';"); } catch (e) {}
+    // Backfill: device lama tanpa connector_code digenerate otomatis (dipakai sbg kredensial push).
+    try { sqlite.exec("UPDATE attendance_devices SET connector_code = lower(hex(randomblob(16))) WHERE connector_code IS NULL OR connector_code = '';"); } catch (e) {}
   });
 
   // Tabel Log Absensi Karyawan dari Mesin Outlet
@@ -760,11 +809,62 @@ db.serialize(() => {
       nama_resmi TEXT NOT NULL,
       divisi TEXT NOT NULL DEFAULT 'Operasional',
       jabatan TEXT DEFAULT '',
+      email TEXT DEFAULT '',
+      nik TEXT DEFAULT '',
+      jenis_kelamin TEXT DEFAULT '',
+      lama_bekerja TEXT DEFAULT '',
+      bank TEXT DEFAULT '',
+      no_rekening TEXT DEFAULT '',
+      nama_rekening TEXT DEFAULT '',
+      bpjs_kesehatan TEXT DEFAULT '',
+      bpjs_tk TEXT DEFAULT '',
       candidate_id INTEGER DEFAULT NULL,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(nama_outlet, employee_no)
     )
+  `, () => {
+    const empMigrations = [
+      `ALTER TABLE attendance_employees ADD COLUMN email TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN nik TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN jenis_kelamin TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN lama_bekerja TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN bank TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN no_rekening TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN nama_rekening TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN bpjs_kesehatan TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN bpjs_tk TEXT DEFAULT ''`
+    ];
+    for (const sql of empMigrations) {
+      try { sqlite.exec(sql); } catch (e) {}
+    }
+  });
+
+  // Snapshot seluruh modul sinkronisasi realtime dari AttendApp (attd.kovcc.web.id)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendapp_snapshots (
+      module_key TEXT PRIMARY KEY,
+      source_path TEXT NOT NULL,
+      row_count INTEGER DEFAULT 0,
+      headers_json TEXT DEFAULT '[]',
+      rows_json TEXT DEFAULT '[]',
+      synced_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendapp_sync_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trigger_type TEXT DEFAULT 'auto',
+      status TEXT NOT NULL,
+      summary TEXT DEFAULT '',
+      error TEXT DEFAULT '',
+      synced_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
   `);
 });
+
+// Expose raw handle for the SQLite session store (services/sqliteSessionStore.js).
+db.sqlite = sqlite;
+db.dbPath = dbPath;
 
 module.exports = db;

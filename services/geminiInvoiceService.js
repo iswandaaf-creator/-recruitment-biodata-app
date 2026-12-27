@@ -1,6 +1,7 @@
-const { GoogleGenAI } = require('@google/genai');
+// @google/genai is lazy-required inside parseInvoiceWithGemini (heavy, 2s+ at boot).
 const fs = require('fs');
 const db = require('../db');
+const { encryptSecret, decryptSecret } = require('../utils/securityHelpers');
 
 /**
  * Get Gemini API Key from environment or database settings
@@ -12,7 +13,7 @@ async function getGeminiApiKey() {
   return new Promise((resolve) => {
     db.get('SELECT value FROM system_settings WHERE key = ?', ['gemini_api_key'], (err, row) => {
       if (!err && row && row.value && row.value.trim() !== '') {
-        resolve(row.value.trim());
+        resolve(decryptSecret(row.value.trim()));
       } else {
         resolve('');
       }
@@ -29,7 +30,7 @@ async function saveGeminiApiKey(apiKey) {
     db.run(
       `INSERT INTO system_settings (key, value, updated_at) VALUES ('gemini_api_key', ?, CURRENT_TIMESTAMP)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`,
-      [cleanKey],
+      [encryptSecret(cleanKey)],
       (err) => {
         if (err) reject(err);
         else resolve(cleanKey);
@@ -57,6 +58,7 @@ async function parseInvoiceWithGemini(filePath, mimeType, customApiKey = '') {
   const fileBuffer = fs.readFileSync(filePath);
   const base64Data = fileBuffer.toString('base64');
 
+  const { GoogleGenAI } = require('@google/genai');
   const ai = new GoogleGenAI({ apiKey });
 
   const prompt = `

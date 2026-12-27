@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Karyawan - KOV Management</title>
+  <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
+</head>
+<body>
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
+    <%- include('partials/sidebar', { active: 'karyawan_portal', user: typeof user !== 'undefined' ? user : null }) %>
+
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+          </button>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;">Portal Karyawan</span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;"><%= currentEmp ? currentEmp.nama_resmi : (user ? user.nama : 'Karyawan') %></span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <% if (isAdminViewer && allEmployees && allEmployees.length > 0) { %>
+            <select class="kov-pastel-input" style="height: 34px; font-size: 12px; border-radius: 8px; padding: 0 10px;" aria-label="Pilih Karyawan" onchange="window.location.href='/karyawan?emp_id='+this.value;">
+              <% allEmployees.forEach(e => { %>
+                <option value="<%= e.id %>" <%= (currentEmp && currentEmp.id === e.id) ? 'selected' : '' %>><%= e.nama_resmi %> (<%= e.nama_outlet %>)</option>
+              <% }); %>
+            </select>
+            <a href="/admin/karyawan" class="btn-kov-outline btn-kov-sm text-decoration-none">Panel Admin</a>
+          <% } %>
+        </div>
+      </header>
+
+      <div class="kov-portal-body">
+        <div class="mb-3">
+          <h1 class="kov-page-title">Jadwal &amp; Data Saya</h1>
+          <p class="kov-page-sub mb-0">
+            <% if (currentEmp) { %>
+              ID #<%= currentEmp.employee_no %> &bull; <%= currentEmp.jabatan || '-' %> &bull; <%= currentEmp.divisi %> &bull; <%= currentEmp.nama_outlet %>
+            <% } else { %>
+              Profil karyawan belum tertaut ke data master AttendApp. Hubungi Super Admin.
+            <% } %>
+            <% if (syncStatus && syncStatus.latest) { %>
+              &bull; Sync: <%= syncStatus.latest.synced_at %>
+            <% } %>
+          </p>
+        </div>
+
+        <% if (currentEmp) { %>
+          <div class="kov-kpi-strip mb-3">
+            <div class="kov-kpi-cell">
+              <div class="kov-kpi-cell-label">Outlet &amp; Divisi</div>
+              <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.nama_outlet %></div>
+              <div class="kov-kpi-cell-sub"><%= currentEmp.divisi %> &bull; <%= currentEmp.jabatan || '-' %></div>
+            </div>
+            <div class="kov-kpi-cell">
+              <div class="kov-kpi-cell-label">Masa Kerja</div>
+              <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.lama_bekerja || '-' %></div>
+              <div class="kov-kpi-cell-sub"><%= currentEmp.jenis_kelamin || '-' %></div>
+            </div>
+            <div class="kov-kpi-cell">
+              <div class="kov-kpi-cell-label">Rekening Payroll</div>
+              <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.bank || '-' %> <%= currentEmp.no_rekening || '' %></div>
+              <div class="kov-kpi-cell-sub"><%= currentEmp.nama_rekening || '-' %></div>
+            </div>
+            <div class="kov-kpi-cell">
+              <div class="kov-kpi-cell-label">BPJS &amp; NIK</div>
+              <div class="kov-kpi-cell-val" style="font-size: 1.05rem;"><%= currentEmp.nik || '-' %></div>
+              <div class="kov-kpi-cell-sub">Kes: <%= currentEmp.bpjs_kesehatan || '-' %> &bull; TK: <%= currentEmp.bpjs_tk || '-' %></div>
+            </div>
+          </div>
+
+          <!-- Jadwal Mingguan -->
+          <div class="kov-card mb-3">
+            <div class="kov-card-header"><h5 class="kov-card-title m-0">Jadwal Kerja Mingguan</h5></div>
+            <div class="table-responsive">
+              <table class="table kov-table align-middle mb-0">
+                <thead><tr><% scheduleHeaders.forEach(h => { %><th><%= h %></th><% }); %></tr></thead>
+                <tbody>
+                  <% if (!mySchedules.length) { %><tr><td colspan="9" class="text-center py-3 text-muted">Belum ada jadwal mingguan yang cocok.</td></tr><% } %>
+                  <% mySchedules.forEach(row => { %>
+                    <tr><% scheduleHeaders.forEach(h => { %><td class="small fw-semibold"><%= row[h] || '-' %></td><% }); %></tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <!-- Rekap Kehadiran & Tap Absen -->
+            <div class="col-lg-6">
+              <div class="kov-card h-100">
+                <div class="kov-card-header"><h5 class="kov-card-title m-0">Log Tap Absensi Terbaru (<%= myTapLogs.length %>)</h5></div>
+                <div class="table-responsive">
+                  <table class="table kov-table align-middle mb-0">
+                    <thead><tr><th class="ps-3">Waktu</th><th>Status</th><th>Outlet / Mesin</th></tr></thead>
+                    <tbody>
+                      <% if (!myTapLogs.length) { %><tr><td colspan="3" class="text-center py-3 text-muted">Belum ada log tap absensi.</td></tr><% } %>
+                      <% myTapLogs.slice(0, 15).forEach(l => { %>
+                        <tr>
+                          <td class="ps-3 small fw-semibold"><%= l.waktu_absen %></td>
+                          <td><span class="status-pill-modern <%= l.status_absen === 'Check-Out' ? 'pill-warning' : 'pill-success' %>"><%= l.status_absen %></span></td>
+                          <td class="small text-muted"><%= l.nama_outlet %></td>
+                        </tr>
+                      <% }); %>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Evaluasi, Bonus, Lembur & Cuti -->
+            <div class="col-lg-6">
+              <div class="kov-card h-100">
+                <div class="kov-card-header"><h5 class="kov-card-title m-0">Evaluasi, Bonus, Lembur &amp; Cuti</h5></div>
+                <div class="p-3">
+                  <div class="mb-3">
+                    <div class="fw-bold small mb-1">Evaluasi Kinerja</div>
+                    <% if (!myEvaluasi.length) { %><div class="small text-muted">Belum ada catatan evaluasi.</div><% } %>
+                    <% myEvaluasi.forEach(ev => { %>
+                      <div class="p-2 border rounded-2 mb-1 small">
+                        Kehadiran: <strong><%= ev['Kehadiran'] || '-' %></strong> &bull; Attitude: <strong><%= ev['Attitude'] || '-' %></strong> &bull; Jobdesc: <strong><%= ev['Jobdesc'] || '-' %></strong> &bull; Usulan: <strong><%= ev['Usulan'] || '-' %></strong>
+                      </div>
+                    <% }); %>
+                  </div>
+                  <div class="mb-3">
+                    <div class="fw-bold small mb-1">Kelayakan Bonus</div>
+                    <% if (!myBonus.length) { %><div class="small text-muted">Belum ada data bonus.</div><% } %>
+                    <% myBonus.forEach(b => { %>
+                      <div class="p-2 border rounded-2 mb-1 small">
+                        Kelayakan: <strong><%= b['Kelayakan'] || '-' %></strong> &bull; <%= b['Keterangan'] || '-' %>
+                      </div>
+                    <% }); %>
+                  </div>
+                  <div>
+                    <div class="fw-bold small mb-1">Lembur (<%= myOvertimes.length %>) &amp; Cuti (<%= myCuti.length %>)</div>
+                    <% if (!myOvertimes.length && !myCuti.length) { %><div class="small text-muted">Tidak ada pengajuan lembur atau cuti tercatat.</div><% } %>
+                    <% myOvertimes.forEach(o => { %><div class="small">Lembur: <%= o['Tanggal'] %> — <%= o['Keterangan'] %></div><% }); %>
+                    <% myCuti.forEach(c => { %><div class="small">Cuti: <%= c['Tgl Cuti'] %> (<%= c['Status'] %>) — <%= c['Keterangan'] %></div><% }); %>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        <% } %>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/idle-timer.js"></script>
+</body>
+</html>

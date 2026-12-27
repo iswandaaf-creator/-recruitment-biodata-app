@@ -142,44 +142,44 @@
   </style>
 </head>
 <body>
-  <% function renderSignTable() { %>
+  <% function renderSignTable() {
+    const _signers = (Array.isArray(st.signers) && st.signers.length > 0) ? st.signers.slice(0, 6) : [
+      { role_key: 'pembuat', label: 'Dibuat Oleh', nama: st.user_pembuat_nama || '-', jabatan: st.user_pembuat_jabatan || 'Pembuat / Penerima Tugas', signature: st.signature_pembuat || '' },
+      { role_key: 'ka_divisi', label: 'Diperiksa Oleh', nama: st.ka_divisi_nama || ('KA Divisi ' + (st.divisi_terkait || '')), jabatan: st.ka_divisi_jabatan || ('Pemeriksa / KA Divisi ' + (st.divisi_terkait || '')), signature: '' },
+      { role_key: 'gm', label: 'Disetujui Oleh', nama: st.gm_nama || 'Aldo Widarta', jabatan: st.gm_jabatan || 'GENERAL MANAGER', signature: '' }
+    ];
+    const _w = Math.floor(1000 / _signers.length) / 10;
+    const _fs = _signers.length >= 5 ? '8.5px' : '9.5px';
+  %>
     <table class="sign-table">
       <thead>
         <tr>
-          <th style="width: 33.3%;">Dibuat Oleh</th>
-          <th style="width: 33.3%;">Diperiksa Oleh</th>
-          <th style="width: 33.3%;">Disetujui Oleh</th>
+          <% _signers.forEach((s) => { %>
+            <th style="width: <%= _w %>%; font-size: <%= _fs %>;"><%= s.label || 'Mengetahui' %></th>
+          <% }); %>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td class="sign-box">
-            <% if (st.signature_pembuat && (typeof isSafeImg !== 'function' || isSafeImg(st.signature_pembuat))) { %>
-              <img src="<%= st.signature_pembuat %>" class="sign-img" alt="TTD"><br>
-            <% } else { %>
-              <div style="height: 38px;"></div>
-            <% } %>
-            <strong><%= st.user_pembuat_nama || '-' %></strong><br>
-            <span style="font-size: 9.5px; color: #555;"><%= st.user_pembuat_jabatan || 'Pembuat / Penerima Tugas' %></span>
-          </td>
-          <td class="sign-box">
-            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
-              <% if (st.status_ka_divisi === 'Disetujui') { %>
-                <span class="badge-status badge-approved">✓ DISETUJUI</span>
+          <% _signers.forEach((s) => { %>
+            <td class="sign-box" style="font-size: <%= _fs %>;">
+              <% if (s.signature && (typeof isSafeImg !== 'function' || isSafeImg(s.signature))) { %>
+                <img src="<%= s.signature %>" class="sign-img" alt="TTD"><br>
+              <% } else if (s.role_key === 'ka_divisi' && st.status_ka_divisi === 'Disetujui') { %>
+                <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
+                  <span class="badge-status badge-approved">✓ DISETUJUI</span>
+                </div>
+              <% } else if (s.role_key === 'gm' && st.status_gm === 'Disetujui') { %>
+                <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
+                  <span class="badge-status badge-approved">✓ DISETUJUI</span>
+                </div>
+              <% } else { %>
+                <div style="height: 38px;"></div>
               <% } %>
-            </div>
-            <strong><%= st.ka_divisi_nama || ('KA Divisi ' + (st.divisi_terkait || '')) %></strong><br>
-            <span style="font-size: 9.5px; color: #555;"><%= st.ka_divisi_jabatan || ('Pemeriksa / KA Divisi ' + (st.divisi_terkait || '')) %></span>
-          </td>
-          <td class="sign-box">
-            <div style="height: 38px; display: flex; align-items: center; justify-content: center;">
-              <% if (st.status_gm === 'Disetujui') { %>
-                <span class="badge-status badge-approved">✓ DISETUJUI</span>
-              <% } %>
-            </div>
-            <strong><%= st.gm_nama || 'Aldo Widarta' %></strong><br>
-            <span style="font-size: 9.5px; color: #555; text-transform: uppercase;"><%= st.gm_jabatan || 'GENERAL MANAGER' %></span>
-          </td>
+              <strong><%= s.nama || '-' %></strong><br>
+              <span style="font-size: <%= _signers.length >= 5 ? '8px' : '9px' %>; color: #555;"><%= s.jabatan || '-' %></span>
+            </td>
+          <% }); %>
         </tr>
       </tbody>
     </table>
@@ -189,23 +189,35 @@
   <!-- HALAMAN 1: SURAT TUGAS -->
   <!-- ========================================== -->
   <div class="page-content">
-    <!-- Header Kop Surat -->
-    <table class="header-table">
-      <tr>
-        <td style="width: 25%;">
-          <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
-            <img src="<%= logoBase64 %>" alt="KOV Logo" style="height: 52px; object-fit: contain;">
-          <% } else { %>
-            <div style="font-weight: bold; color: #0f5132; font-size: 20px;">KOV KOFFIE</div>
-          <% } %>
-        </td>
-        <td style="width: 75%; text-align: right;">
-          <div class="company-title">KOV GROUP</div>
-          <div class="company-sub">KOV KOFFIE &amp; EATERY</div>
-          <div class="company-addr">Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232<br>IG : KOV KOFFIE</div>
-        </td>
-      </tr>
-    </table>
+    <!-- Header Kop Surat (Unified Executive Kop Surat KOV) -->
+    <div style="margin-bottom: 16px;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="width: 66px; vertical-align: middle; padding-right: 12px;">
+            <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
+              <img src="<%= logoBase64 %>" alt="KOV Logo" style="height: 52px; width: 52px; object-fit: contain; border-radius: 6px; border: 1px solid #e4e2da; padding: 3px; background: #fff;">
+            <% } else { %>
+              <div style="height: 50px; width: 50px; border-radius: 6px; background: #2c3a32; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center;">KOV</div>
+            <% } %>
+          </td>
+          <td style="vertical-align: middle;">
+            <div style="font-size: 8px; font-weight: 700; color: #3b634e; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 1px;">KOV GROUP</div>
+            <div style="font-size: 16px; font-weight: 800; color: #1e2d25; letter-spacing: 0.02em; line-height: 1.15;">KOV KOFFIE &amp; EATERY</div>
+            <div style="font-size: 8.5px; color: #58665e; line-height: 1.35; margin-top: 2px;">
+              Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232<br>
+              IG: @kovkoffie &bull; Portal Internal KOV Groups
+            </div>
+          </td>
+          <td style="width: 28%; vertical-align: middle; text-align: right;">
+            <div style="font-size: 8px; font-weight: 700; color: #58665e; letter-spacing: 0.1em; text-transform: uppercase;">Dokumen Resmi</div>
+            <div style="font-size: 11px; font-weight: 800; color: #2c3a32; margin-top: 2px;">SURAT TUGAS</div>
+            <div style="font-size: 8.5px; color: #58665e; margin-top: 1px;"><%= st.no_surat || ('ST/KOV/' + (st.id || '001')) %></div>
+          </td>
+        </tr>
+      </table>
+      <div style="margin-top: 10px; border-top: 2px solid #2c3a32;"></div>
+      <div style="margin-top: 2px; border-top: 1px solid #3b634e;"></div>
+    </div>
 
     <!-- Judul Dokumen -->
     <div class="doc-title-box">
@@ -320,23 +332,35 @@
   <!-- HALAMAN 2: FORM PERTANGGUNGJAWABAN PERJALANAN DINAS (LPJ) -->
   <!-- ======================================================== -->
   <div class="page-content">
-    <!-- Header Kop Surat -->
-    <table class="header-table">
-      <tr>
-        <td style="width: 25%;">
-          <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
-            <img src="<%= logoBase64 %>" alt="KOV Logo" style="height: 52px; object-fit: contain;">
-          <% } else { %>
-            <div style="font-weight: bold; color: #0f5132; font-size: 20px;">KOV KOFFIE</div>
-          <% } %>
-        </td>
-        <td style="width: 75%; text-align: right;">
-          <div class="company-title">KOV GROUP</div>
-          <div class="company-sub">KOV KOFFIE &amp; EATERY</div>
-          <div class="company-addr">Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232<br>IG : KOV KOFFIE</div>
-        </td>
-      </tr>
-    </table>
+    <!-- Header Kop Surat (Unified Executive Kop Surat KOV) -->
+    <div style="margin-bottom: 16px;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="width: 66px; vertical-align: middle; padding-right: 12px;">
+            <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
+              <img src="<%= logoBase64 %>" alt="KOV Logo" style="height: 52px; width: 52px; object-fit: contain; border-radius: 6px; border: 1px solid #e4e2da; padding: 3px; background: #fff;">
+            <% } else { %>
+              <div style="height: 50px; width: 50px; border-radius: 6px; background: #2c3a32; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center;">KOV</div>
+            <% } %>
+          </td>
+          <td style="vertical-align: middle;">
+            <div style="font-size: 8px; font-weight: 700; color: #3b634e; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 1px;">KOV GROUP</div>
+            <div style="font-size: 16px; font-weight: 800; color: #1e2d25; letter-spacing: 0.02em; line-height: 1.15;">KOV KOFFIE &amp; EATERY</div>
+            <div style="font-size: 8.5px; color: #58665e; line-height: 1.35; margin-top: 2px;">
+              Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232<br>
+              IG: @kovkoffie &bull; Portal Internal KOV Groups
+            </div>
+          </td>
+          <td style="width: 28%; vertical-align: middle; text-align: right;">
+            <div style="font-size: 8px; font-weight: 700; color: #58665e; letter-spacing: 0.1em; text-transform: uppercase;">Dokumen Resmi</div>
+            <div style="font-size: 11px; font-weight: 800; color: #2c3a32; margin-top: 2px;">SURAT TUGAS</div>
+            <div style="font-size: 8.5px; color: #58665e; margin-top: 1px;"><%= st.no_surat || ('ST/KOV/' + (st.id || '001')) %></div>
+          </td>
+        </tr>
+      </table>
+      <div style="margin-top: 10px; border-top: 2px solid #2c3a32;"></div>
+      <div style="margin-top: 2px; border-top: 1px solid #3b634e;"></div>
+    </div>
 
     <!-- Judul Dokumen -->
     <div class="doc-title-box">
@@ -488,6 +512,87 @@
       </ol>
     </div>
   </div>
+
+  <% if (st.lpj_entries && st.lpj_entries.length > 0) { %>
+    <div class="page-break"></div>
+    <div class="page-content">
+      <div style="margin-bottom: 14px;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="width: 58px; vertical-align: middle; padding-right: 12px;">
+              <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
+                <img src="<%= logoBase64 %>" alt="KOV Logo" style="height: 46px; width: 46px; object-fit: contain; border-radius: 6px; border: 1px solid #e4e2da; padding: 3px; background: #fff;">
+              <% } else { %>
+                <div style="height: 44px; width: 44px; border-radius: 6px; background: #2c3a32; color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center;">KOV</div>
+              <% } %>
+            </td>
+            <td style="vertical-align: middle;">
+              <div style="font-size: 8px; font-weight: 700; color: #3b634e; letter-spacing: 0.14em; text-transform: uppercase;">KOV GROUP</div>
+              <div style="font-size: 14px; font-weight: 800; color: #1e2d25;">LAMPIRAN LPJ PER ORANG</div>
+              <div style="font-size: 8.5px; color: #58665e;">No. Surat Tugas: <%= st.no_surat || ('ST/KOV/' + (st.id || '001')) %> &bull; Total <%= st.lpj_entries.length %> Laporan</div>
+            </td>
+          </tr>
+        </table>
+        <div style="margin-top: 8px; border-top: 2px solid #2c3a32;"></div>
+        <div style="margin-top: 2px; border-top: 1px solid #3b634e;"></div>
+      </div>
+
+      <% st.lpj_entries.forEach((lpj, idx) => { %>
+        <div style="border: 1px solid #cbd5d1; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; page-break-inside: avoid;">
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e4e2da; padding-bottom: 5px; margin-bottom: 6px;">
+            <div>
+              <strong style="font-size: 11px; color: #1e2d25;">#<%= idx + 1 %> &nbsp;<%= lpj.nama_pelapor || '-' %></strong>
+              <span style="font-size: 9.5px; color: #58665e;"> &bull; <%= lpj.jabatan_divisi || '-' %></span>
+            </div>
+            <strong style="font-size: 11px; color: #3b634e;">Rp <%= (lpj.total_biaya || 0).toLocaleString('id-ID') %></strong>
+          </div>
+          <% if (lpj.pelaksanaan_tugas && lpj.pelaksanaan_tugas.length > 0) { %>
+            <table class="grid-table" style="margin: 4px 0 6px 0;">
+              <thead>
+                <tr>
+                  <th style="width: 45%;">Tugas</th>
+                  <th>Hasil Pelaksanaan</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% lpj.pelaksanaan_tugas.forEach(t => { %>
+                  <tr>
+                    <td><%= t.tugas || '-' %></td>
+                    <td><%= t.hasil || '-' %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          <% } %>
+          <div style="font-size: 9.5px; color: #334155; margin-bottom: 4px;">
+            <strong>Rincian Biaya:</strong>
+            Uang Dinas Rp <%= (lpj.uang_dinas_total || 0).toLocaleString('id-ID') %> (<%= lpj.uang_dinas_hari || 0 %> hr) &bull;
+            Uang Inap Rp <%= (lpj.uang_menginap_total || 0).toLocaleString('id-ID') %> (<%= lpj.uang_menginap_malam || 0 %> mlm) &bull;
+            Transport Rp <%= (lpj.biaya_transportasi || 0).toLocaleString('id-ID') %> &bull;
+            Penginapan Rp <%= (lpj.biaya_penginapan || 0).toLocaleString('id-ID') %> &bull;
+            Lainnya Rp <%= (lpj.biaya_lainnya || 0).toLocaleString('id-ID') %>
+          </div>
+          <div style="font-size: 9.5px; color: #475569;">
+            <strong>Bukti:</strong> <%= lpj.bukti_dokumen_keterangan || '-' %>
+            <% if (lpj.bukti_dokumen_link) { %>
+              &bull; Link: <%= lpj.bukti_dokumen_link %>
+            <% } %>
+          </div>
+          <% if (lpj.bukti_files && lpj.bukti_files.length > 0) { %>
+            <div style="margin-top: 6px;">
+              <% lpj.bukti_files.forEach(f => { %>
+                <% if (f.dataUri) { %>
+                  <img src="<%= f.dataUri %>" alt="<%= f.originalname %>" style="max-width: 48%; max-height: 260px; width: auto; height: auto; object-fit: contain; background: #ffffff; border: 1px solid #d4d4d8; border-radius: 4px; padding: 3px; margin-right: 6px; margin-top: 6px; vertical-align: top;">
+                <% } else { %>
+                  <span style="display: inline-block; font-size: 8.5px; border: 1px solid #cbd5e1; border-radius: 3px; padding: 2px 6px; margin-right: 5px; margin-top: 4px; background: #f8fafc;">PDF: <%= f.originalname %></span>
+                <% } %>
+              <% }); %>
+            </div>
+          <% } %>
+        </div>
+      <% }); %>
+    </div>
+  <% } %>
 
 </body>
 </html>

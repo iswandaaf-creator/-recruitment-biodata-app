@@ -17,13 +17,20 @@
   
   <!-- Figma Design Token System -->
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
-  <link href="/assets/css/kov-portal.css?v=20261204_framed_v8" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <script src="/assets/js/kov-toast.js"></script>
   <script src="/assets/js/kov-theme.js"></script>
   <script src="/assets/js/kov-motion.js" defer></script>
   <script src="/assets/js/kov-date-dmy.js"></script>
 
   <style>
+    @media (max-width: 991.98px) {
+      .container, .kov-public-nav .container {
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+      }
+    }
+    .text-muted { color: #475569 !important; }
     body {
       background-color: #f6f5f1;
       color: #1e293b;
@@ -194,20 +201,20 @@
               </div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Outlet / Unit Tujuan <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="outlet_divisi" placeholder="Contoh: KOV Detampot / Operasional Bar" required>
+              <label class="form-label" for="outlet-divisi">Outlet / Unit Tujuan <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="outlet_divisi" placeholder="Contoh: KOV Detampot / Operasional Bar" required id="outlet-divisi">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Departemen <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="departemen" placeholder="Contoh: Kitchen / Service / ME" required>
+              <label class="form-label" for="departemen">Departemen <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="departemen" placeholder="Contoh: Kitchen / Service / ME" required id="departemen">
             </div>
             <div class="col-md-4">
-              <label class="form-label">PIC Pengajuan <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="pic_pengajuan" placeholder="Nama Lengkap Penanggung Jawab" required>
+              <label class="form-label" for="pic-pengajuan">PIC Pengajuan <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="pic_pengajuan" placeholder="Nama Lengkap Penanggung Jawab" required id="pic-pengajuan">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Prioritas <span class="text-danger">*</span></label>
-              <select class="form-select" name="prioritas" required>
+              <label class="form-label" for="prioritas">Prioritas <span class="text-danger">*</span></label>
+              <select class="form-select" name="prioritas" required id="prioritas">
                 <option value="Normal" selected>Normal</option>
                 <option value="Urgent">Urgent</option>
                 <option value="Critical">Critical</option>
@@ -238,7 +245,7 @@
         <div class="card-body p-4">
           <div class="row g-3 mb-3">
             <div class="col-md-4">
-              <label class="form-label">Status Barang <span class="text-danger">*</span></label>
+              <label class="form-label" for="status_barang">Status Barang <span class="text-danger">*</span></label>
               <select class="form-select" name="status_barang" id="status_barang" required>
                 <option value="Barang Baru" selected>Barang Baru</option>
                 <option value="Penggantian">Penggantian</option>
@@ -246,17 +253,17 @@
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Lokasi Penempatan</label>
-              <input type="text" class="form-control" name="lokasi_penempatan" placeholder="Area Kitchen Utama / Barista Counter">
+              <label class="form-label" for="lokasi-penempatan">Lokasi Penempatan</label>
+              <input type="text" class="form-control" name="lokasi_penempatan" placeholder="Area Kitchen Utama / Barista Counter" id="lokasi-penempatan">
             </div>
             <div class="col-md-4">
-              <label class="form-label">PIC Pengguna / Operator</label>
-              <input type="text" class="form-control" name="pic_pengguna" placeholder="Staff / Operator pengguna barang">
+              <label class="form-label" for="pic-pengguna">PIC Pengguna / Operator</label>
+              <input type="text" class="form-control" name="pic_pengguna" placeholder="Staff / Operator pengguna barang" id="pic-pengguna">
             </div>
           </div>
 
-          <h6 class="fw-bold text-success border-bottom pb-2 mb-3 small text-uppercase tracking-wider">
-            <i class="fas fa-list-check me-2"></i>Daftar Item / Barang yang Diajukan:
+          <h6 class="fw-bold border-bottom pb-2 mb-3" style="font-size: 13px; color: #166534;">
+            <i class="fas fa-list-check me-2"></i>Daftar item / barang yang diajukan
           </h6>
 
           <div id="itemsContainer">
@@ -270,36 +277,36 @@
               </div>
               <div class="row g-3">
                 <div class="col-md-6">
-                  <label class="form-label">Nama Barang / Equipment <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control item-nama" placeholder="Contoh: Blender Commercial Heavy Duty" required>
+                  <label class="form-label" for="nama-barang-equipment-2">Nama Barang / Equipment <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control item-nama" placeholder="Contoh: Blender Commercial Heavy Duty" required id="nama-barang-equipment-2">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">Kategori Barang</label>
-                  <input type="text" class="form-control item-kategori" placeholder="Kitchen Equipment / Bar Equipment">
+                  <label class="form-label" for="kategori-barang-2">Kategori Barang</label>
+                  <input type="text" class="form-control item-kategori" placeholder="Kitchen Equipment / Bar Equipment" id="kategori-barang-2">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">Merk / Tipe / Model</label>
-                  <input type="text" class="form-control item-merk" placeholder="Contoh: GEA / OMNI-800">
+                  <label class="form-label" for="merk-tipe-model-2">Merk / Tipe / Model</label>
+                  <input type="text" class="form-control item-merk" placeholder="Contoh: GEA / OMNI-800" id="merk-tipe-model-2">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">Spesifikasi Detail</label>
-                  <input type="text" class="form-control item-spesifikasi" placeholder="Ukuran, kapasitas, konsumsi daya...">
+                  <label class="form-label" for="spesifikasi-detail-2">Spesifikasi Detail</label>
+                  <input type="text" class="form-control item-spesifikasi" placeholder="Ukuran, kapasitas, konsumsi daya..." id="spesifikasi-detail-2">
                 </div>
                 <div class="col-md-3">
-                  <label class="form-label">Jumlah <span class="text-danger">*</span></label>
-                  <input type="number" class="form-control item-jumlah text-center" min="1" value="1" required>
+                  <label class="form-label" for="jumlah-2">Jumlah <span class="text-danger">*</span></label>
+                  <input type="number" class="form-control item-jumlah text-center" min="1" value="1" required id="jumlah-2">
                 </div>
                 <div class="col-md-3">
-                  <label class="form-label">Satuan <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control item-satuan text-center" value="Pcs" required>
+                  <label class="form-label" for="satuan-2">Satuan <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control item-satuan text-center" value="Pcs" required id="satuan-2">
                 </div>
                 <div class="col-md-3">
-                  <label class="form-label">Harga Satuan Estimasi (Rp)</label>
-                  <input type="number" class="form-control item-harga text-end" min="0" value="0">
+                  <label class="form-label" for="harga-satuan-estimasi-rp-2">Harga Satuan Estimasi (Rp)</label>
+                  <input type="number" class="form-control item-harga text-end" min="0" value="0" id="harga-satuan-estimasi-rp-2">
                 </div>
                 <div class="col-md-3">
-                  <label class="form-label">Total Subtotal (Rp)</label>
-                  <input type="number" class="form-control bg-white fw-bold item-total text-end font-monospace text-success" value="0" readonly>
+                  <label class="form-label" for="total-subtotal-rp-2">Total Subtotal (Rp)</label>
+                  <input type="number" class="form-control bg-white fw-bold item-total text-end font-monospace text-success" value="0" readonly id="total-subtotal-rp-2">
                 </div>
               </div>
             </div>
@@ -325,8 +332,8 @@
           </div>
 
           <div>
-            <label class="form-label">Link Quotation / Penawaran / Referensi Pembelian</label>
-            <input type="url" class="form-control" name="link_quotation" placeholder="https://tokopedia.com/... atau link penawaran vendor">
+            <label class="form-label" for="link-quotation">Link Quotation / Penawaran / Referensi Pembelian</label>
+            <input type="url" class="form-control" name="link_quotation" placeholder="https://tokopedia.com/... atau link penawaran vendor" id="link-quotation">
           </div>
         </div>
       </div>
@@ -339,20 +346,20 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Tujuan / Kebutuhan Barang <span class="text-danger">*</span></label>
-              <textarea class="form-control" name="tujuan_kebutuhan" rows="3" placeholder="Jelaskan tujuan dan fungsi pengajuan barang ini..." required></textarea>
+              <label class="form-label" for="tujuan-kebutuhan">Tujuan / Kebutuhan Barang <span class="text-danger">*</span></label>
+              <textarea class="form-control" name="tujuan_kebutuhan" rows="3" placeholder="Jelaskan tujuan dan fungsi pengajuan barang ini..." required id="tujuan-kebutuhan"></textarea>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Alasan Pengajuan <span class="text-danger">*</span></label>
-              <textarea class="form-control" name="alasan_pengajuan" rows="3" placeholder="Mengapa barang ini penting diajukan..." required></textarea>
+              <label class="form-label" for="alasan-pengajuan">Alasan Pengajuan <span class="text-danger">*</span></label>
+              <textarea class="form-control" name="alasan_pengajuan" rows="3" placeholder="Mengapa barang ini penting diajukan..." required id="alasan-pengajuan"></textarea>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Dampak Operasional Apabila Tidak Dipenuhi</label>
-              <textarea class="form-control" name="dampak_operasional" rows="2" placeholder="Potensi gangguan operasional jika pengajuan ditunda..."></textarea>
+              <label class="form-label" for="dampak-operasional">Dampak Operasional Apabila Tidak Dipenuhi</label>
+              <textarea class="form-control" name="dampak_operasional" rows="2" placeholder="Potensi gangguan operasional jika pengajuan ditunda..." id="dampak-operasional"></textarea>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Alternatif yang Sudah Dipertimbangkan</label>
-              <textarea class="form-control" name="alternatif_dipertimbangkan" rows="2" placeholder="Solusi alternatif lain jika ada..."></textarea>
+              <label class="form-label" for="alternatif-dipertimbangkan">Alternatif yang Sudah Dipertimbangkan</label>
+              <textarea class="form-control" name="alternatif_dipertimbangkan" rows="2" placeholder="Solusi alternatif lain jika ada..." id="alternatif-dipertimbangkan"></textarea>
             </div>
           </div>
         </div>
@@ -366,8 +373,8 @@
         <div class="card-body p-4" style="background: #fffdfd;">
           <div class="row g-3">
             <div class="col-md-12">
-              <label class="form-label">Kronologi Kerusakan</label>
-              <textarea class="form-control" name="kronologi_kerusakan" rows="3" placeholder="Ceritakan bagaimana dan kapan barang mulai mengalami kerusakan..."></textarea>
+              <label class="form-label" for="kronologi-kerusakan">Kronologi Kerusakan</label>
+              <textarea class="form-control" name="kronologi_kerusakan" rows="3" placeholder="Ceritakan bagaimana dan kapan barang mulai mengalami kerusakan..." id="kronologi-kerusakan"></textarea>
             </div>
             <div class="col-md-4">
               <label class="form-label" for="tgl_kerusakan">Tanggal Kerusakan (dd/mm/yyyy)</label>
@@ -378,32 +385,32 @@
               </div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Jam Kerusakan Diketahui</label>
-              <input type="time" class="form-control" name="jam_kerusakan">
+              <label class="form-label" for="jam-kerusakan">Jam Kerusakan Diketahui</label>
+              <input type="time" class="form-control" name="jam_kerusakan" id="jam-kerusakan">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Diketahui Oleh</label>
-              <input type="text" class="form-control" name="diketahui_oleh" placeholder="Nama staff yang mengetahui pertama kali">
+              <label class="form-label" for="diketahui-oleh">Diketahui Oleh</label>
+              <input type="text" class="form-control" name="diketahui_oleh" placeholder="Nama staff yang mengetahui pertama kali" id="diketahui-oleh">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Kondisi Barang Saat Ini</label>
-              <input type="text" class="form-control" name="kondisi_barang_saat_ini" placeholder="Mati total / Rusak sebagian / Kompresor lemah">
+              <label class="form-label" for="kondisi-barang-saat-ini">Kondisi Barang Saat Ini</label>
+              <input type="text" class="form-control" name="kondisi_barang_saat_ini" placeholder="Mati total / Rusak sebagian / Kompresor lemah" id="kondisi-barang-saat-ini">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Tindakan Awal yang Sudah Dilakukan</label>
-              <input type="text" class="form-control" name="tindakan_awal" placeholder="Contoh: Dimatikan arus listrik / Dipindahkan ke gudang">
+              <label class="form-label" for="tindakan-awal">Tindakan Awal yang Sudah Dilakukan</label>
+              <input type="text" class="form-control" name="tindakan_awal" placeholder="Contoh: Dimatikan arus listrik / Dipindahkan ke gudang" id="tindakan-awal">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Analisa Awal Penyebab Kerusakan</label>
-              <select class="form-select" name="analisa_penyebab">
+              <label class="form-label" for="analisa-penyebab">Analisa Awal Penyebab Kerusakan</label>
+              <select class="form-select" name="analisa_penyebab" id="analisa-penyebab">
                 <option value="Normal Wear & Tear" selected>Normal Wear & Tear (Umur Pakai)</option>
                 <option value="Kelalaian (Human Error)">Kelalaian (Human Error)</option>
                 <option value="Belum Diketahui">Belum Diketahui</option>
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Keterangan Kerusakan Tambahan</label>
-              <input type="text" class="form-control" name="keterangan_kerusakan" placeholder="Catatan tambahan teknisi / pengguna">
+              <label class="form-label" for="keterangan-kerusakan">Keterangan Kerusakan Tambahan</label>
+              <input type="text" class="form-control" name="keterangan_kerusakan" placeholder="Catatan tambahan teknisi / pengguna" id="keterangan-kerusakan">
             </div>
           </div>
         </div>
@@ -417,31 +424,31 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-4">
-              <label class="form-label">Riwayat Repair Sebelum Ini</label>
-              <select class="form-select" name="riwayat_repair_status">
+              <label class="form-label" for="riwayat-repair-status">Riwayat Repair Sebelum Ini</label>
+              <select class="form-select" name="riwayat_repair_status" id="riwayat-repair-status">
                 <option value="Tidak Pernah" selected>Tidak Pernah</option>
                 <option value="Pernah">Pernah</option>
               </select>
             </div>
             <div class="col-md-2">
-              <label class="form-label">Jumlah Kali Repair</label>
-              <input type="number" class="form-control" name="riwayat_repair_kali" min="0" value="0">
+              <label class="form-label" for="riwayat-repair-kali">Jumlah Kali Repair</label>
+              <input type="number" class="form-control" name="riwayat_repair_kali" min="0" value="0" id="riwayat-repair-kali">
             </div>
             <div class="col-md-3">
-              <label class="form-label">Estimasi Biaya Repair (Rp)</label>
-              <input type="number" class="form-control" name="estimasi_biaya_repair" min="0" value="0">
+              <label class="form-label" for="estimasi-biaya-repair">Estimasi Biaya Repair (Rp)</label>
+              <input type="number" class="form-control" name="estimasi_biaya_repair" min="0" value="0" id="estimasi-biaya-repair">
             </div>
             <div class="col-md-3">
-              <label class="form-label">Estimasi Biaya Replacement (Rp)</label>
-              <input type="number" class="form-control" name="estimasi_biaya_replacement" min="0" value="0">
+              <label class="form-label" for="estimasi-biaya-replacement">Estimasi Biaya Replacement (Rp)</label>
+              <input type="number" class="form-control" name="estimasi_biaya_replacement" min="0" value="0" id="estimasi-biaya-replacement">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Kondisi / Umur Barang</label>
-              <input type="text" class="form-control" name="kondisi_umur_barang" placeholder="Contoh: Pemakaian 2 Tahun / Kondisi 70%">
+              <label class="form-label" for="kondisi-umur-barang">Kondisi / Umur Barang</label>
+              <input type="text" class="form-control" name="kondisi_umur_barang" placeholder="Contoh: Pemakaian 2 Tahun / Kondisi 70%" id="kondisi-umur-barang">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Rekomendasi Tindakan <span class="text-danger">*</span></label>
-              <select class="form-select" name="rekomendasi" required>
+              <label class="form-label" for="rekomendasi">Rekomendasi Tindakan <span class="text-danger">*</span></label>
+              <select class="form-select" name="rekomendasi" required id="rekomendasi">
                 <option value="Repair" selected>Repair (Perbaikan)</option>
                 <option value="Replacement">Replacement (Penggantian Baru)</option>
                 <option value="Warranty / Retur">Warranty / Retur Garansi</option>
@@ -449,8 +456,8 @@
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Alasan Rekomendasi</label>
-              <input type="text" class="form-control" name="alasan_rekomendasi" placeholder="Penjelasan singkat pertimbangan rekomendasi">
+              <label class="form-label" for="alasan-rekomendasi">Alasan Rekomendasi</label>
+              <input type="text" class="form-control" name="alasan_rekomendasi" placeholder="Penjelasan singkat pertimbangan rekomendasi" id="alasan-rekomendasi">
             </div>
           </div>
         </div>
@@ -464,32 +471,32 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-4">
-              <label class="form-label">Vendor Pembelian / Service</label>
-              <input type="text" class="form-control" name="vendor_pembelian" placeholder="Nama Toko / Vendor Service">
+              <label class="form-label" for="vendor-pembelian">Vendor Pembelian / Service</label>
+              <input type="text" class="form-control" name="vendor_pembelian" placeholder="Nama Toko / Vendor Service" id="vendor-pembelian">
             </div>
             <div class="col-md-4">
-              <label class="form-label">PIC Vendor / Kontak</label>
-              <input type="text" class="form-control" name="pic_vendor" placeholder="Nama PIC & No HP Vendor">
+              <label class="form-label" for="pic-vendor">PIC Vendor / Kontak</label>
+              <input type="text" class="form-control" name="pic_vendor" placeholder="Nama PIC & No HP Vendor" id="pic-vendor">
             </div>
             <div class="col-md-4">
-              <label class="form-label">No. Quotation / Penawaran</label>
-              <input type="text" class="form-control" name="no_quotation" placeholder="Nomor Surat Penawaran">
+              <label class="form-label" for="no-quotation">No. Quotation / Penawaran</label>
+              <input type="text" class="form-control" name="no_quotation" placeholder="Nomor Surat Penawaran" id="no-quotation">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Sumber Budget / Cost Center</label>
-              <input type="text" class="form-control" name="sumber_budget" placeholder="Budget Operasional Outlet / CAPEX">
+              <label class="form-label" for="sumber-budget">Sumber Budget / Cost Center</label>
+              <input type="text" class="form-control" name="sumber_budget" placeholder="Budget Operasional Outlet / CAPEX" id="sumber-budget">
             </div>
             <div class="col-md-4">
-              <label class="form-label">Ketersediaan Budget</label>
-              <select class="form-select" name="ketersediaan_budget">
+              <label class="form-label" for="ketersediaan-budget">Ketersediaan Budget</label>
+              <select class="form-select" name="ketersediaan_budget" id="ketersediaan-budget">
                 <option value="Tersedia" selected>Tersedia</option>
                 <option value="Tidak Tersedia">Tidak Tersedia</option>
                 <option value="Perlu Konfirmasi">Perlu Konfirmasi</option>
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">Estimasi Waktu Pengadaan</label>
-              <input type="text" class="form-control" name="estimasi_waktu_pengadaan" placeholder="3 - 5 Hari Kerja">
+              <label class="form-label" for="estimasi-waktu-pengadaan">Estimasi Waktu Pengadaan</label>
+              <input type="text" class="form-control" name="estimasi_waktu_pengadaan" placeholder="3 - 5 Hari Kerja" id="estimasi-waktu-pengadaan">
             </div>
 
             <!-- Upload Foto Lebih Dari 1 -->
@@ -529,12 +536,12 @@
             </div>
 
             <div class="col-md-6 mt-3">
-              <label class="form-label">Link Dokumen Pendukung (Cloud / Google Drive)</label>
-              <input type="url" class="form-control" name="link_dokumen_pendukung" placeholder="https://drive.google.com/...">
+              <label class="form-label" for="link-dokumen-pendukung">Link Dokumen Pendukung (Cloud / Google Drive)</label>
+              <input type="url" class="form-control" name="link_dokumen_pendukung" placeholder="https://drive.google.com/..." id="link-dokumen-pendukung">
             </div>
             <div class="col-md-6 mt-3">
-              <label class="form-label">Catatan Tambahan</label>
-              <input type="text" class="form-control" name="catatan_dokumentasi" placeholder="Catatan penting untuk manajemen">
+              <label class="form-label" for="catatan-dokumentasi">Catatan Tambahan</label>
+              <input type="text" class="form-control" name="catatan_dokumentasi" placeholder="Catatan penting untuk manajemen" id="catatan-dokumentasi">
             </div>
           </div>
         </div>
@@ -568,26 +575,26 @@
 
             <div class="col-md-6">
               <div class="auth-panel-box">
-                <h6 class="fw-bold text-success mb-1 small text-uppercase">
-                  <i class="fas fa-users-gear me-1"></i>Alur Otorisasi Persetujuan
+                <h6 class="fw-bold mb-1" style="font-size: 13px; color: #166534;">
+                  <i class="fas fa-users-gear me-1"></i>Alur otorisasi persetujuan
                 </h6>
                 <p class="small text-muted mb-2">Pejabat penanggung jawab persetujuan pengadaan:</p>
                 
                 <div class="mb-2">
-                  <label class="form-label small fw-bold mb-1">Mengetahui (1)</label>
-                  <input type="text" class="form-control form-control-sm" name="mengetahui_1" value="Andre Antariza" placeholder="Nama Pejabat Mengetahui 1" required>
+                  <label class="form-label small fw-bold mb-1" for="mengetahui-1">Mengetahui (1)</label>
+                  <input type="text" class="form-control form-control-sm" name="mengetahui_1" value="Andre Antariza" placeholder="Nama Pejabat Mengetahui 1" required id="mengetahui-1">
                 </div>
                 <div class="mb-2">
-                  <label class="form-label small fw-bold mb-1">Mengetahui (2)</label>
-                  <input type="text" class="form-control form-control-sm" name="mengetahui_2" value="Chusnaeni M" placeholder="Nama Pejabat Mengetahui 2" required>
+                  <label class="form-label small fw-bold mb-1" for="mengetahui-2">Mengetahui (2)</label>
+                  <input type="text" class="form-control form-control-sm" name="mengetahui_2" value="Chusnaeni M" placeholder="Nama Pejabat Mengetahui 2" required id="mengetahui-2">
                 </div>
                 <div class="mb-2">
-                  <label class="form-label small fw-bold mb-1">Mengetahui (3)</label>
-                  <input type="text" class="form-control form-control-sm" name="mengetahui_3" value="Setyo Adhi P" placeholder="Nama Pejabat Mengetahui 3" required>
+                  <label class="form-label small fw-bold mb-1" for="mengetahui-3">Mengetahui (3)</label>
+                  <input type="text" class="form-control form-control-sm" name="mengetahui_3" value="Setyo Adhi P" placeholder="Nama Pejabat Mengetahui 3" required id="mengetahui-3">
                 </div>
                 <div>
-                  <label class="form-label small fw-bold text-success mb-1">Menyetujui (Owner / Direksi)</label>
-                  <input type="text" class="form-control form-control-sm" name="menyetujui_owner" value="Owner" placeholder="Nama Penyetujui / Owner" required>
+                  <label class="form-label small fw-bold text-success mb-1" for="menyetujui-owner">Menyetujui (Owner / Direksi)</label>
+                  <input type="text" class="form-control form-control-sm" name="menyetujui_owner" value="Owner" placeholder="Nama Penyetujui / Owner" required id="menyetujui-owner">
                 </div>
               </div>
             </div>
@@ -718,36 +725,36 @@
         </div>
         <div class="row g-3">
           <div class="col-md-6">
-            <label class="form-label">Nama Barang / Equipment <span class="text-danger">*</span></label>
-            <input type="text" class="form-control item-nama" placeholder="Nama barang yang diajukan" required>
+            <label class="form-label" for="nama-barang-equipment">Nama Barang / Equipment <span class="text-danger">*</span></label>
+            <input type="text" class="form-control item-nama" placeholder="Nama barang yang diajukan" required id="nama-barang-equipment">
           </div>
           <div class="col-md-6">
-            <label class="form-label">Kategori Barang</label>
-            <input type="text" class="form-control item-kategori" placeholder="Kategori barang">
+            <label class="form-label" for="kategori-barang">Kategori Barang</label>
+            <input type="text" class="form-control item-kategori" placeholder="Kategori barang" id="kategori-barang">
           </div>
           <div class="col-md-6">
-            <label class="form-label">Merk / Tipe / Model</label>
-            <input type="text" class="form-control item-merk" placeholder="Merk & Model">
+            <label class="form-label" for="merk-tipe-model">Merk / Tipe / Model</label>
+            <input type="text" class="form-control item-merk" placeholder="Merk & Model" id="merk-tipe-model">
           </div>
           <div class="col-md-6">
-            <label class="form-label">Spesifikasi Detail</label>
-            <input type="text" class="form-control item-spesifikasi" placeholder="Spesifikasi teknis">
+            <label class="form-label" for="spesifikasi-detail">Spesifikasi Detail</label>
+            <input type="text" class="form-control item-spesifikasi" placeholder="Spesifikasi teknis" id="spesifikasi-detail">
           </div>
           <div class="col-md-3">
-            <label class="form-label">Jumlah <span class="text-danger">*</span></label>
-            <input type="number" class="form-control item-jumlah text-center" min="1" value="1" required>
+            <label class="form-label" for="jumlah">Jumlah <span class="text-danger">*</span></label>
+            <input type="number" class="form-control item-jumlah text-center" min="1" value="1" required id="jumlah">
           </div>
           <div class="col-md-3">
-            <label class="form-label">Satuan <span class="text-danger">*</span></label>
-            <input type="text" class="form-control item-satuan text-center" value="Pcs" required>
+            <label class="form-label" for="satuan">Satuan <span class="text-danger">*</span></label>
+            <input type="text" class="form-control item-satuan text-center" value="Pcs" required id="satuan">
           </div>
           <div class="col-md-3">
-            <label class="form-label">Harga Satuan Estimasi (Rp)</label>
-            <input type="number" class="form-control item-harga text-end" min="0" value="0">
+            <label class="form-label" for="harga-satuan-estimasi-rp">Harga Satuan Estimasi (Rp)</label>
+            <input type="number" class="form-control item-harga text-end" min="0" value="0" id="harga-satuan-estimasi-rp">
           </div>
           <div class="col-md-3">
-            <label class="form-label">Total Subtotal (Rp)</label>
-            <input type="number" class="form-control bg-white fw-bold item-total text-end font-monospace text-success" value="0" readonly>
+            <label class="form-label" for="total-subtotal-rp">Total Subtotal (Rp)</label>
+            <input type="number" class="form-control bg-white fw-bold item-total text-end font-monospace text-success" value="0" readonly id="total-subtotal-rp">
           </div>
         </div>
       `;

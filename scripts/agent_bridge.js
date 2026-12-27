@@ -12,6 +12,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execSync, spawnSync } = require('child_process');
 const https = require('https');
@@ -19,9 +20,9 @@ const http = require('http');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const AGENTS_DIR = path.join(REPO_ROOT, '.agents', 'teamwork');
-const HERMES_STATE_DIR = 'C:\\Users\\ACER\\.local\\state\\hermes';
-const HERMES_EXE_PATH = 'C:\\Users\\ACER\\AppData\Local\\hermes\\bin\\hermes.exe';
-const VPS_URL = 'https://internal.kovgroups.com';
+const HERMES_STATE_DIR = process.env.HERMES_STATE_DIR || path.join(os.homedir(), '.local', 'state', 'hermes');
+const HERMES_EXE_PATH = process.env.HERMES_EXE_PATH || path.join(os.homedir(), 'AppData', 'Local', 'hermes', 'bin', 'hermes.exe');
+const VPS_URL = process.env.VPS_URL || 'https://internal.kovgroups.com';
 const DB_PATH = path.join(REPO_ROOT, 'db', 'database.sqlite');
 
 /**

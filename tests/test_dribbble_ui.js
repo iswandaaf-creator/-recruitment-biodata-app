@@ -10,6 +10,7 @@ const path = require('path');
 const http = require('http');
 const os = require('os');
 const puppeteer = require('puppeteer');
+const { resolveBrowserExecutable } = require('./test_helper');
 
 const mockCandidates = [
   {
@@ -162,9 +163,11 @@ async function runEmpiricalAudit() {
   try {
     const tempUserDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kov-ui-' + Date.now() + '-'));
 
+    const executablePath = resolveBrowserExecutable();
     browser = await puppeteer.launch({
       headless: 'new',
       userDataDir: tempUserDataDir,
+      ...(executablePath ? { executablePath } : {}),
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
     });
 
@@ -276,14 +279,20 @@ async function runEmpiricalAudit() {
     report('Tombol "Salin Link" siap berinteraksi', !!btnSalin);
 
     console.log('\n--- 7. VERIFIKASI KALENDER SELEKSI INTERAKTIF ---');
+    const ID_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const now = new Date();
+    const expectedCurrMonth = `${ID_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+    const nextD = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const expectedNextMonth = `${ID_MONTHS[nextD.getMonth()]} ${nextD.getFullYear()}`;
+
     const calDisplay = await page.$eval('#calMonthDisplay', el => el.textContent.trim());
-    report('Kalender seleksi terpasang di Right Panel', calDisplay.includes('Oktober 2026'), `Bulan: ${calDisplay}`);
+    report('Kalender seleksi terpasang di Right Panel', calDisplay.includes(expectedCurrMonth), `Bulan: ${calDisplay} (ekspektasi: ${expectedCurrMonth})`);
 
     // Click next month
     await page.evaluate(() => document.getElementById('btnNextCalMonth').click());
     await new Promise(r => setTimeout(r, 100));
     const nextMonth = await page.$eval('#calMonthDisplay', el => el.textContent.trim());
-    report('Navigasi bulan kalender interaktif', nextMonth.includes('November 2026'), `Navigasi: ${nextMonth}`);
+    report('Navigasi bulan kalender interaktif', nextMonth.includes(expectedNextMonth), `Navigasi: ${nextMonth} (ekspektasi: ${expectedNextMonth})`);
 
     // Switch period to Minggu
     await page.evaluate(() => document.getElementById('calTabWeek').click());
@@ -351,7 +360,9 @@ async function runEmpiricalAudit() {
     await new Promise(r => setTimeout(r, 200));
 
     // Capture visual screenshot of the modernized dashboard
-    const screenshotPath = 'C:\\Users\\ACER\\.gemini\\antigravity-cli\\brain\\4f92e4be-5d20-4796-a2a9-eb659b2f9ff3\\admin_dashboard.png';
+    const screenshotDir = path.join(__dirname, 'screenshots');
+    fs.mkdirSync(screenshotDir, { recursive: true });
+    const screenshotPath = path.join(screenshotDir, 'admin_dashboard.png');
     await page.screenshot({ path: screenshotPath, fullPage: false });
     console.log('📸 Visual screenshot captured at:', screenshotPath);
 

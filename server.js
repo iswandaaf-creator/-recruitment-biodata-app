@@ -36,16 +36,18 @@ const { generateSuratTugasExcel } = require('./utils/suratTugasExcelGenerator');
 const { generateITExcel } = require('./utils/itExcelGenerator');
 const { generateITPDF } = require('./utils/itPdfGenerator');
 const { formatDate, formatDateTime, normalizeDateToIso } = require('./utils/dateFormatter');
-const { safeJsonParse, isSafeImg, safeHttpUrl } = require('./utils/securityHelpers');
+const { safeCompare, safeJsonParse, isSafeImg, safeHttpUrl, encryptSecret, assertSafeDeviceHost, detectFileKind } = require('./utils/securityHelpers');
+const SqliteSessionStore = require('./services/sqliteSessionStore');
 const fs = require('fs');
 const multer = require('multer');
 const { scanInvoiceDocument } = require('./services/invoiceScannerService');
+const { startAutoSyncLoop } = require('./services/attendAppSyncService');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const { getGeminiApiKey, saveGeminiApiKey } = require('./services/geminiInvoiceService');
+const { getGeminiApiKey, saveGeminiApiKey, parseInvoiceWithGemini } = require('./services/geminiInvoiceService');
 const { testDeviceConnection, pullDeviceLogs, parseZkAdmsAttLog, parseHikvisionHttpPush } = require('./services/attendanceDeviceService');
 const { safeExcelRow } = require('./utils/securityHelpers');
-const ExcelJS = require('exceljs');
+// exceljs is lazy-required in the absensi export route (heavy at boot).
 
 // Invoices private storage setup
 const invoiceUploadDir = path.join(__dirname, 'storage', 'invoices');
@@ -88,6 +90,15 @@ const aiScanLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, error: 'Terlalu banyak pemindaian invoice.' }
+});
+
+// Device push channels: generous ceiling, blocks credential-stuffing/spam floods.
+const devicePushLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Terlalu banyak push dari perangkat.' }
 });
 
 const invoiceStorage = multer.diskStorage({
@@ -153,12 +164,41 @@ const uploadLogo = multer({
   }
 });
 
+/**
+ * Verify uploaded file's real type via magic bytes (extension/mimetype are
+ * client claims). Deletes the file and fails when content doesn't match an
+ * allowed kind for the expected extension family.
+ */
+function verifyUploadedMagic(req, allowedKinds) {
+  if (!req.file || !req.file.path) return { ok: true };
+  try {
+    const fd = fs.openSync(req.file.path, 'r');
+    const head = Buffer.alloc(12);
+    const read = fs.readSync(fd, head, 0, 12, 0);
+    fs.closeSync(fd);
+    const kind = detectFileKind(head.subarray(0, read));
+    if (!kind || !allowedKinds.includes(kind)) {
+      try { fs.unlinkSync(req.file.path); } catch (e) {}
+      return { ok: false, kind };
+    }
+    return { ok: true, kind };
+  } catch (e) {
+    return { ok: false, kind: null };
+  }
+}
+
 function handleLogoUpload(req, res, next) {
   uploadLogo.single('logo')(req, res, function (err) {
     if (err instanceof multer.MulterError) {
       return res.redirect('/admin/companies?error=' + encodeURIComponent('Gagal upload logo: ' + err.message));
     } else if (err) {
-      return res.redirect('/admin/companies?error=' + encodeURIComponent(err.message));
+      return res.redirect('/admin/companies?error=' + encodeURIComponent('Terjadi kesalahan pada server.'));
+    }
+    if (req.file) {
+      const check = verifyUploadedMagic(req, ['jpeg', 'png', 'webp']);
+      if (!check.ok) {
+        return res.redirect('/admin/companies?error=' + encodeURIComponent('Isi file bukan gambar yang valid (JPG/PNG/WEBP).'));
+      }
     }
     next();
   });
@@ -175,7 +215,7 @@ app.get('/health', (req, res) => {
       return res.status(503).json({
         status: 'unhealthy',
         database: 'disconnected',
-        error: err.message,
+        error: 'Database tidak dapat diakses.',
         timestamp: new Date().toISOString()
       });
     }
@@ -257,7 +297,8 @@ app.use(cors({
       return callback(null, true);
     }
 
-    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
+    const isLocalDevOrigin = process.env.NODE_ENV !== 'production' && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(originHost);
+    if (allowedOrigins.indexOf(origin) !== -1 || isLocalDevOrigin) {
       return callback(null, true);
     }
 
@@ -272,6 +313,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const SESSION_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 Jam (7,200,000 ms)
 if (!process.env.SESSION_SECRET) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('[SECURITY] SESSION_SECRET wajib diset di production. Generate: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"');
+  }
   console.warn('[SECURITY] SESSION_SECRET belum diset di environment; menggunakan kunci acak sementara.');
 }
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -282,6 +326,7 @@ const cookieSecure = process.env.COOKIE_SECURE === 'true'
 app.use(session({
   name: 'kov_portal_session_id',
   secret: SESSION_SECRET,
+  store: new SqliteSessionStore(),
   resave: false,
   saveUninitialized: false,
   rolling: true, // Reset batas kedaluwarsa cookie pada setiap request baru (aktivitas aktif)
@@ -302,14 +347,6 @@ function getOrCreateCsrfToken(req) {
   return req.session.csrfToken;
 }
 
-function safeCompare(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
 // HMAC-signed candidate invite token helpers
 function createCandidateInviteToken() {
   const nonce = 'c-' + crypto.randomBytes(4).toString('hex');
@@ -328,7 +365,21 @@ function isValidCandidateInviteToken(token) {
 }
 
 // Injeksi CSRF token ke res.locals & cookie untuk seluruh view & frontend script
+// Lewati aset statis & endpoint mesin/health agar tidak membuat baris sesi kosong di SQLite.
+function shouldSkipSessionCsrf(req) {
+  const p = req.path || '';
+  if (p === '/health' || p === '/favicon.ico') return true;
+  if (p.startsWith('/assets/') || p.startsWith('/logo') || p.startsWith('/uploads/')) return true;
+  if (p.startsWith('/iclock/') || p === '/api/absensi/push' || p === '/api/absensi/connector/push' || p.startsWith('/api/absensi/hikvision/push')) return true;
+  if (/\.(css|js|png|jpg|jpeg|webp|svg|ico|woff|woff2|ttf)$/i.test(p)) return true;
+  return false;
+}
+
 app.use((req, res, next) => {
+  if (shouldSkipSessionCsrf(req)) {
+    res.locals.csrfToken = '';
+    return next();
+  }
   if (req.session) {
     const token = getOrCreateCsrfToken(req);
     res.locals.csrfToken = token;
@@ -388,8 +439,15 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // Multipart form pada /admin/companies/* memvalidasi CSRF setelah multer memparsing req.body._csrf
-  if (req.is('multipart/form-data') && (req.path === '/admin/companies/create' || req.path.startsWith('/admin/companies/edit/'))) {
+  // Multipart form pada /admin/companies/* dan /admin/operasional/surat-tugas/* memvalidasi CSRF setelah multer memparsing req.body._csrf
+  if (
+    req.is('multipart/form-data') && (
+      req.path === '/admin/companies/create' ||
+      req.path.startsWith('/admin/companies/edit/') ||
+      req.path.startsWith('/admin/operasional/surat-tugas/lpj/add/') ||
+      req.path.startsWith('/admin/operasional/surat-tugas/update/')
+    )
+  ) {
     return next();
   }
 
@@ -431,8 +489,20 @@ app.get('/api/keep-alive', (req, res) => {
 
 // Global Auth Guard: Rute publik untuk form pelamar ber-token, login, dan asset; rute internal wajib login
 app.use((req, res, next) => {
+  // 0. Upload selain logo TIDAK publik:
+  //    - /uploads/lpj/: wajib sesi Operasional/IT/Admin
+  //    - lainnya (arsip invoice legacy): wajib sesi IT/Admin
+  if (req.path.startsWith('/uploads/') && !req.path.startsWith('/uploads/logos/')) {
+    const role = req.session && req.session.user ? String(req.session.user.role || '').toLowerCase().trim() : '';
+    if (req.path.startsWith('/uploads/lpj/')) {
+      if (['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(role)) return next();
+      return res.status(403).send('Akses ditolak.');
+    }
+    if (role === 'it' || role === 'admin' || role === 'superadmin') return next();
+    return res.status(403).send('Akses ditolak.');
+  }
   // 1. Izinkan file asset statis (logo, uploads, gambar, css, js, fonts, assets figma)
-  if (req.path.startsWith('/logo') || req.path.startsWith('/uploads/') || req.path.startsWith('/assets/') || req.path.match(/\.(css|js|png|jpg|jpeg|svg|ico|woff|woff2|ttf|pdf)$/i)) {
+  if (req.path.startsWith('/logo') || req.path.startsWith('/uploads/logos/') || req.path.startsWith('/assets/') || req.path.match(/\.(css|js|png|jpg|jpeg|svg|ico|woff|woff2|ttf|pdf)$/i)) {
     return next();
   }
 
@@ -442,6 +512,7 @@ app.use((req, res, next) => {
   }
 
   // 3. Akses Formulir Pelamar Kerja: HANYA jika diberikan link oleh HRD (ada parameter ?ref= atau ?token= yang valid)
+  //    atau jika staf HR/Superadmin yang sudah login membuka /form-kandidat secara langsung.
   if (req.path === '/' || req.path === '/index.html' || req.path === '/form-kandidat' || req.path === '/apply') {
     const token = req.query.ref || req.query.token || req.query.ref_code;
     if (isValidCandidateInviteToken(token)) {
@@ -449,23 +520,15 @@ app.use((req, res, next) => {
       return res.sendFile(path.join(__dirname, 'public', 'index.html'));
     }
 
+    // Jika staf sudah login dan membuka /form-kandidat langsung, teruskan ke handler requireHRAuth
+    if (req.path === '/form-kandidat' && req.session && req.session.user) {
+      return next();
+    }
+
     // Jika tanpa link dari HRD dan user sudah login sebagai staf, arahkan ke dashboard rolenya:
     if (req.session && req.session.user) {
-      const role = (req.session.user.role || '').toLowerCase().trim();
-      if (role === 'operasional' || role === 'admin_operasional') {
-        return res.redirect('/admin/operasional');
-      }
-      if (role === 'it') {
-        return res.redirect('/admin/it');
-      }
-      if (role === 'user') {
-        return res.redirect('/reviewer');
-      }
-      if (role === 'superadmin' || role === 'admin' || role === 'hr') {
-        return res.redirect('/admin');
-      }
-      // Role tidak dikenali: bersihkan user agar tidak loop
-      delete req.session.user;
+      if (ROLE_HOME[getSessionRole(req)]) return redirectByRole(req, res);
+      delete req.session.user; // Role tidak dikenali: bersihkan agar tidak loop
     }
 
     // Jika tanpa link dari HRD dan belum login, tampilkan halaman login langsung (URL address bar tetap bersih di '/')
@@ -505,6 +568,7 @@ app.use((req, res, next) => {
     (req.path === '/api/absensi/connector/push' && req.method === 'POST') ||
     req.path === '/iclock/cdata' ||
     req.path === '/iclock/getrequest' ||
+    req.path === '/karyawan/daftar' ||
     req.path === '/api/absensi/hikvision/push' ||
     req.path.startsWith('/api/absensi/hikvision/push/') ||
     req.path.startsWith('/api/operasional/export/pdf/') ||
@@ -527,145 +591,13 @@ app.use((req, res, next) => {
 // Static files (dilindungi di bawah auth guard)
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Favicon route (Official KOV Logo)
-app.get('/favicon.ico', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'logo_kov_2.jpg'));
-});
-
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Authentication Middleware Umum
-function requireAuth(req, res, next) {
-  if (req.session && req.session.user) {
-    return next();
-  }
-  res.redirect('/admin/login');
-}
-
-// Helper: Infer candidate division from applied position if not explicitly set
-function inferDivisi(posisi) {
-  if (!posisi) return 'Operasional';
-  const p = posisi.toLowerCase();
-  if (p.includes('kitchen') || p.includes('cook') || p.includes('koki') || p.includes('chef') || p.includes('pastry') || p.includes('baker') || p.includes('steward')) return 'Kitchen';
-  if (p.includes('barista') || p.includes('bartender') || p.includes('beverage') || p.includes('kopi')) return 'Barista';
-  if (p.includes('teknisi') || p.includes('technician') || p.includes('maintenance') || p.includes('listrik') || p.includes('mekanik') || p.includes('me')) return 'Teknisi';
-  if (p.includes('finance') || p.includes('akunting') || p.includes('accounting') || p.includes('tax') || p.includes('pajak') || p.includes('fat') || p.includes('keuangan')) return 'FAT';
-  if (p.includes('it') || p.includes('programmer') || p.includes('developer') || p.includes('software') || p.includes('edp') || p.includes('network') || p.includes('komputer')) return 'IT';
-  if (p.includes('hr') || p.includes('recruitment') || p.includes('personalia') || p.includes('hrd') || p.includes('ga') || p.includes('general affair')) return 'HR';
-  return 'Operasional';
-}
-
-// Helper: Get user's permitted reviewer divisions
-function getUserReviewerDivisions(user) {
-  if (!user) return [];
-  const role = (user.role || '').toLowerCase().trim();
-  const raw = user.reviewer_divisions || '';
-  if (raw && raw.trim().length > 0) {
-    return raw.split(',').map(s => s.trim()).filter(Boolean);
-  }
-  if (role === 'superadmin' || role === 'admin') {
-    return ['Kitchen', 'Barista', 'Operasional', 'HR', 'Teknisi', 'FAT', 'IT'];
-  }
-  return [];
-}
-
-// HR Authorization Middleware (Otomatis arahkan sesuai role akun)
-function requireHRAuth(req, res, next) {
-  if (req.session && req.session.user) {
-    const role = (req.session.user.role || '').toLowerCase().trim();
-    if (role === 'superadmin' || role === 'admin' || role === 'hr') {
-      return next();
-    }
-    if (role === 'user') {
-      return res.redirect('/reviewer');
-    }
-    if (role === 'operasional' || role === 'admin_operasional') {
-      return res.redirect('/admin/operasional');
-    }
-    if (role === 'it') {
-      return res.redirect('/admin/it');
-    }
-    // Unknown role: hapus agar tidak redirect loop
-    delete req.session.user;
-  }
-  res.redirect('/admin/login');
-}
-
-// Reviewer Authorization Middleware (Role USER atau Akun Lain yang Ditempelkan Hak Reviewer)
-function requireReviewerAuth(req, res, next) {
-  if (req.session && req.session.user) {
-    const user = req.session.user;
-    const role = (user.role || '').toLowerCase().trim();
-    if (role === 'superadmin' || role === 'admin' || role === 'user') {
-      return next();
-    }
-    if (user.reviewer_divisions && user.reviewer_divisions.trim().length > 0) {
-      return next();
-    }
-    if (role === 'operasional' || role === 'admin_operasional') {
-      return res.redirect('/admin/operasional');
-    }
-    if (role === 'it') {
-      return res.redirect('/admin/it');
-    }
-    delete req.session.user;
-  }
-  res.redirect('/admin/login');
-}
-
-// Operasional Authorization Middleware (Otomatis arahkan sesuai role akun)
-function requireOperasionalAuth(req, res, next) {
-  if (req.session && req.session.user) {
-    const role = (req.session.user.role || '').toLowerCase().trim();
-    if (role === 'superadmin' || role === 'admin' || role === 'operasional' || role === 'admin_operasional') {
-      return next();
-    }
-    if (role === 'user') {
-      return res.redirect('/reviewer');
-    }
-    if (role === 'it') {
-      return res.redirect('/admin/it');
-    }
-    if (role === 'hr') {
-      return res.redirect('/admin');
-    }
-    delete req.session.user;
-  }
-  res.redirect('/admin/login');
-}
-
-// IT Authorization Middleware (Otomatis arahkan sesuai role akun)
-function requireITAuth(req, res, next) {
-  if (req.session && req.session.user) {
-    const role = (req.session.user.role || '').toLowerCase().trim();
-    if (role === 'superadmin' || role === 'admin' || role === 'it') {
-      return next();
-    }
-    if (role === 'user') {
-      return res.redirect('/reviewer');
-    }
-    if (role === 'operasional' || role === 'admin_operasional') {
-      return res.redirect('/admin/operasional');
-    }
-    if (role === 'hr') {
-      return res.redirect('/admin');
-    }
-    delete req.session.user;
-  }
-  res.redirect('/admin/login');
-}
-
-// Super Admin & Admin Authorization Middleware
-function requireSuperAdmin(req, res, next) {
-  if (req.session && req.session.user) {
-    const role = (req.session.user.role || '').toLowerCase().trim();
-    if (role === 'superadmin' || role === 'admin') {
-      return next();
-    }
-  }
-  res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses kelola user.</h3><a href="/admin">Kembali ke Dashboard</a>');
-}
+// Auth guards + division helpers (extracted to middleware/auth.js & utils/divisi.js)
+const { ROLE_HOME, getSessionRole, redirectByRole, requireAuth, requireSuperAdmin, requireHRAuth, requireReviewerAuth, requireOperasionalAuth, requireITAuth } = require('./middleware/auth');
+const { inferDivisi, getUserReviewerDivisions } = require('./utils/divisi');
+const { parsePagination, limitClause, limitParams } = require('./utils/pagination');
 
 // Root Page
 app.get('/', (req, res) => {
@@ -673,22 +605,10 @@ app.get('/', (req, res) => {
   if (isValidCandidateInviteToken(token)) {
     return res.sendFile(path.join(__dirname, 'public', 'index.html'));
   }
-  if (req.session && req.session.user) {
-    const role = (req.session.user.role || '').toLowerCase().trim();
-    if (role === 'user') {
-      return res.redirect('/reviewer');
-    }
-    if (role === 'operasional' || role === 'admin_operasional') {
-      return res.redirect('/admin/operasional');
-    }
-    if (role === 'it') {
-      return res.redirect('/admin/it');
-    }
-    if (role === 'superadmin' || role === 'admin' || role === 'hr') {
-      return res.redirect('/admin');
-    }
-    delete req.session.user;
+  if (req.session && req.session.user && ROLE_HOME[getSessionRole(req)]) {
+    return redirectByRole(req, res);
   }
+  if (req.session && req.session.user) delete req.session.user;
   const errorMsg = req.query.expired ? 'Sesi login Anda telah berakhir karena tidak ada aktivitas selama 2 jam. Silakan login kembali.' : null;
   return res.render('login', { error: errorMsg });
 });
@@ -717,21 +637,8 @@ app.get('/form-surat-tugas', (req, res) => {
 // Admin Login Page
 app.get('/admin/login', (req, res) => {
   if (req.session && req.session.user) {
-    const role = (req.session.user.role || '').toLowerCase().trim();
-    if (role === 'user') {
-      return res.redirect('/reviewer');
-    }
-    if (role === 'operasional' || role === 'admin_operasional') {
-      return res.redirect('/admin/operasional');
-    }
-    if (role === 'it') {
-      return res.redirect('/admin/it');
-    }
-    if (role === 'superadmin' || role === 'admin' || role === 'hr') {
-      return res.redirect('/admin');
-    }
-    // Jika ada session dengan role rusak/tidak valid, bersihkan agar bisa render form login
-    delete req.session.user;
+    if (ROLE_HOME[getSessionRole(req)]) return redirectByRole(req, res);
+    delete req.session.user; // role rusak/tidak valid: bersihkan agar bisa render form login
   }
   const errorMsg = req.query.expired ? 'Sesi login Anda telah berakhir karena tidak ada aktivitas selama 2 jam. Silakan login kembali.' : null;
   res.render('login', { error: errorMsg });
@@ -752,6 +659,8 @@ app.post('/admin/login', loginLimiter, (req, res) => {
       return res.render('login', { error: 'Terjadi kesalahan sistem.' });
     }
     if (!user) {
+      // Dummy compare to equalize response timing (anti user-enumeration).
+      try { await bcrypt.compare(password, '$2b$10$WvHh.JKP/.AIGm5Ofp5YguasW/hGYxIvB77eOQHv873IQnUAfjnMG'); } catch (e) {}
       return res.render('login', { error: genericError });
     }
 
@@ -762,6 +671,14 @@ app.post('/admin/login', loginLimiter, (req, res) => {
       }
 
       const cleanRole = (user.role || '').toLowerCase().trim();
+      const accountStatus = (user.account_status || 'active').toLowerCase().trim();
+
+      if (accountStatus === 'pending') {
+        return res.render('login', { error: 'Akun Anda masih menunggu persetujuan (ACC) Super Admin.' });
+      }
+      if (accountStatus === 'rejected') {
+        return res.render('login', { error: 'Pengajuan akun Anda ditolak oleh Super Admin.' });
+      }
 
       req.session.regenerate((regenErr) => {
         if (regenErr) {
@@ -774,14 +691,17 @@ app.post('/admin/login', loginLimiter, (req, res) => {
           username: user.username,
           nama: user.nama,
           role: cleanRole,
-          reviewer_divisions: user.reviewer_divisions || ''
+          reviewer_divisions: user.reviewer_divisions || '',
+          employee_no: user.employee_no || '',
+          nama_outlet: user.nama_outlet || ''
         };
         req.session.lastActivity = Date.now();
         req.session.csrfToken = crypto.randomBytes(32).toString('hex');
         delete req.session.returnTo;
 
-                req.session.save(() => {
+        req.session.save(() => {
           if (cleanRole === 'user') return res.redirect('/reviewer');
+          if (cleanRole === 'karyawan') return res.redirect('/karyawan');
           if (cleanRole === 'operasional' || cleanRole === 'admin_operasional') return res.redirect('/admin/operasional');
           if (cleanRole === 'it') return res.redirect('/admin/it');
           return res.redirect('/admin');
@@ -803,264 +723,9 @@ app.get('/admin/logout', (req, res) => {
   });
 });
 
-// User Management: List Users (Super Admin Only)
-app.get('/admin/users', requireAuth, requireSuperAdmin, (req, res) => {
-  db.all('SELECT id, username, nama, role, reviewer_divisions, created_at FROM users ORDER BY id ASC', [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-    res.render('users', {
-      users: rows,
-      user: req.session.user,
-      success: req.query.success || null,
-      error: req.query.error || null
-    });
-  });
-});
-
-// User Management: Create User (Super Admin Only)
-app.post('/admin/users/create', requireAuth, requireSuperAdmin, (req, res) => {
-  const { username, nama, password, role } = req.body;
-
-  let reviewer_divisions = '';
-  if (Array.isArray(req.body.reviewer_divisions)) {
-    reviewer_divisions = req.body.reviewer_divisions.join(', ');
-  } else if (typeof req.body.reviewer_divisions === 'string') {
-    reviewer_divisions = req.body.reviewer_divisions;
-  }
-
-  if (!username || !password || !nama || !role) {
-    return res.redirect('/admin/users?error=Semua+field+wajib+diisi!');
-  }
-
-  // Khusus role 'it': Hanya boleh ada tepat 1 akun di seluruh sistem
-  if (role === 'it') {
-    db.get("SELECT id, username FROM users WHERE role = 'it'", [], (err, itUser) => {
-      if (err) return res.redirect('/admin/users?error=' + encodeURIComponent(err.message));
-      if (itUser) {
-        return res.redirect('/admin/users?error=' + encodeURIComponent(`Gagal: Hanya diperbolehkan tepat 1 akun khusus IT di sistem! (Akun IT saat ini: @${itUser.username})`));
-      }
-      insertUser();
-    });
-  } else {
-    insertUser();
-  }
-
-  function insertUser() {
-    // Check if username already exists
-    db.get('SELECT id FROM users WHERE username = ?', [username], (err, existing) => {
-      if (err) return res.redirect('/admin/users?error=' + encodeURIComponent(err.message));
-      if (existing) {
-        return res.redirect('/admin/users?error=' + encodeURIComponent(`Username @${username} sudah digunakan!`));
-      }
-
-      const hash = bcrypt.hashSync(password, 10);
-      db.run(
-        'INSERT INTO users (username, password, nama, role, reviewer_divisions) VALUES (?, ?, ?, ?, ?)',
-        [username, hash, nama, role, reviewer_divisions],
-        (err) => {
-          if (err) return res.redirect('/admin/users?error=' + encodeURIComponent(err.message));
-          res.redirect('/admin/users?success=' + encodeURIComponent(`User @${username} (${role}) berhasil dibuat!`));
-        }
-      );
-    });
-  }
-});
-
-// User Management: Edit User & Hak Akses Reviewer (Super Admin Only)
-app.post('/admin/users/edit/:id', requireAuth, requireSuperAdmin, (req, res) => {
-  const targetId = parseInt(req.params.id, 10);
-  const { nama, role, password } = req.body;
-
-  let reviewer_divisions = '';
-  if (Array.isArray(req.body.reviewer_divisions)) {
-    reviewer_divisions = req.body.reviewer_divisions.join(', ');
-  } else if (typeof req.body.reviewer_divisions === 'string') {
-    reviewer_divisions = req.body.reviewer_divisions;
-  }
-
-  if (!nama || !role) {
-    return res.redirect('/admin/users?error=Nama+dan+Role+wajib+diisi!');
-  }
-
-  // Khusus role 'it': Hanya boleh ada tepat 1 akun di seluruh sistem
-  if (role === 'it') {
-    db.get("SELECT id, username FROM users WHERE role = 'it' AND id != ?", [targetId], (err, itUser) => {
-      if (err) return res.redirect('/admin/users?error=' + encodeURIComponent(err.message));
-      if (itUser) {
-        return res.redirect('/admin/users?error=' + encodeURIComponent(`Gagal: Hanya diperbolehkan tepat 1 akun khusus IT di sistem! (Akun IT saat ini: @${itUser.username})`));
-      }
-      executeUpdate();
-    });
-  } else {
-    executeUpdate();
-  }
-
-  function executeUpdate() {
-    if (password && password.trim().length > 0) {
-      const hash = bcrypt.hashSync(password.trim(), 10);
-      db.run(
-        'UPDATE users SET nama = ?, role = ?, reviewer_divisions = ?, password = ? WHERE id = ?',
-        [nama, role, reviewer_divisions, hash, targetId],
-        (err) => {
-          if (err) return res.redirect('/admin/users?error=' + encodeURIComponent(err.message));
-          if (req.session.user && req.session.user.id === targetId) {
-            req.session.user.nama = nama;
-            req.session.user.role = role;
-            req.session.user.reviewer_divisions = reviewer_divisions;
-          }
-          res.redirect('/admin/users?success=' + encodeURIComponent(`User ID #${targetId} dan hak akses reviewer berhasil diperbarui!`));
-        }
-      );
-    } else {
-      db.run(
-        'UPDATE users SET nama = ?, role = ?, reviewer_divisions = ? WHERE id = ?',
-        [nama, role, reviewer_divisions, targetId],
-        (err) => {
-          if (err) return res.redirect('/admin/users?error=' + encodeURIComponent(err.message));
-          if (req.session.user && req.session.user.id === targetId) {
-            req.session.user.nama = nama;
-            req.session.user.role = role;
-            req.session.user.reviewer_divisions = reviewer_divisions;
-          }
-          res.redirect('/admin/users?success=' + encodeURIComponent(`User ID #${targetId} dan hak akses reviewer berhasil diperbarui!`));
-        }
-      );
-    }
-  }
-});
-
-// User Management: Delete User (Super Admin Only)
-app.post('/admin/users/delete/:id', requireAuth, requireSuperAdmin, (req, res) => {
-  const targetId = parseInt(req.params.id, 10);
-
-  if (targetId === req.session.user.id) {
-    return res.redirect('/admin/users?error=Anda+tidak+dapat+menghapus+akun+Anda+sendiri!');
-  }
-
-  db.run('DELETE FROM users WHERE id = ?', [targetId], (err) => {
-    if (err) return res.redirect('/admin/users?error=' + encodeURIComponent(err.message));
-    res.redirect('/admin/users?success=User+berhasil+dihapus!');
-  });
-});
-
-// ==========================================
-// MASTER DATA PERUSAHAAN & OUTLET KOV GROUPS
-// ==========================================
-
-// 1. List All Companies / Outlets (Super Admin Only)
-app.get('/admin/companies', requireAuth, requireSuperAdmin, (req, res) => {
-  db.all('SELECT * FROM companies ORDER BY is_holding DESC, id ASC', [], (err, rows) => {
-    if (err) return res.status(500).send('Database Error: ' + err.message);
-    res.render('companies', {
-      companies: rows || [],
-      user: req.session.user,
-      active: 'companies',
-      success: req.query.success || null,
-      error: req.query.error || null
-    });
-  });
-});
-
-// 2. Create Company / Outlet (Super Admin Only)
-app.post('/admin/companies/create', requireAuth, requireSuperAdmin, handleLogoUpload, verifyCsrfMiddleware, (req, res) => {
-  const { nama_outlet, nama_perusahaan, alamat, telepon, email } = req.body;
-  const is_holding = (req.body.is_holding === '1' || req.body.is_holding === 'on') ? 1 : 0;
-  const status = req.body.status || 'Aktif';
-
-  if (!nama_outlet || !nama_perusahaan || !alamat) {
-    return res.redirect('/admin/companies?error=' + encodeURIComponent('Nama Outlet, Nama Badan Hukum/Perusahaan, dan Alamat wajib diisi!'));
-  }
-
-  let logo_url = '';
-  if (req.file) {
-    logo_url = '/uploads/logos/' + req.file.filename;
-  }
-
-  db.run(
-    `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [nama_outlet.trim(), nama_perusahaan.trim(), alamat.trim(), (telepon || '').trim(), (email || '').trim(), logo_url, is_holding, status],
-    function (err) {
-      if (err) {
-        return res.redirect('/admin/companies?error=' + encodeURIComponent('Gagal menyimpan perusahaan: ' + err.message));
-      }
-      res.redirect('/admin/companies?success=' + encodeURIComponent(`Outlet "${nama_outlet}" (${nama_perusahaan}) berhasil ditambahkan ke Master Database!`));
-    }
-  );
-});
-
-// 3. Edit Company / Outlet (Super Admin Only)
-app.post('/admin/companies/edit/:id', requireAuth, requireSuperAdmin, handleLogoUpload, verifyCsrfMiddleware, (req, res) => {
-  const companyId = parseInt(req.params.id, 10);
-  if (isNaN(companyId)) {
-    return res.redirect('/admin/companies?error=' + encodeURIComponent('ID perusahaan tidak valid!'));
-  }
-
-  db.get('SELECT * FROM companies WHERE id = ?', [companyId], (err, existing) => {
-    if (err || !existing) {
-      return res.redirect('/admin/companies?error=' + encodeURIComponent('Data perusahaan tidak ditemukan!'));
-    }
-
-    const nama_outlet = (req.body.nama_outlet || existing.nama_outlet).trim();
-    const nama_perusahaan = (req.body.nama_perusahaan || existing.nama_perusahaan).trim();
-    const alamat = (req.body.alamat || existing.alamat).trim();
-    const telepon = typeof req.body.telepon !== 'undefined' ? req.body.telepon.trim() : existing.telepon;
-    const email = typeof req.body.email !== 'undefined' ? req.body.email.trim() : existing.email;
-    const is_holding = typeof req.body.is_holding !== 'undefined' 
-      ? ((req.body.is_holding === '1' || req.body.is_holding === 'on') ? 1 : 0)
-      : existing.is_holding;
-    const status = req.body.status || existing.status;
-
-    let logo_url = existing.logo_url || '';
-    if (req.file) {
-      logo_url = '/uploads/logos/' + req.file.filename;
-    } else if (req.body.remove_logo === '1') {
-      logo_url = '';
-    }
-
-    db.run(
-      `UPDATE companies 
-       SET nama_outlet = ?, nama_perusahaan = ?, alamat = ?, telepon = ?, email = ?, logo_url = ?, is_holding = ?, status = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
-      [nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status, companyId],
-      function (updateErr) {
-        if (updateErr) {
-          return res.redirect('/admin/companies?error=' + encodeURIComponent('Gagal memperbarui data: ' + updateErr.message));
-        }
-        res.redirect('/admin/companies?success=' + encodeURIComponent(`Perubahan data "${nama_outlet}" berhasil disimpan!`));
-      }
-    );
-  });
-});
-
-// 4. Delete Company / Outlet (Super Admin Only)
-app.post('/admin/companies/delete/:id', requireAuth, requireSuperAdmin, (req, res) => {
-  const companyId = parseInt(req.params.id, 10);
-  if (isNaN(companyId)) {
-    return res.redirect('/admin/companies?error=' + encodeURIComponent('ID perusahaan tidak valid!'));
-  }
-
-  db.get('SELECT nama_outlet FROM companies WHERE id = ?', [companyId], (err, row) => {
-    const nama = row ? row.nama_outlet : 'Perusahaan';
-    db.run('DELETE FROM companies WHERE id = ?', [companyId], (deleteErr) => {
-      if (deleteErr) {
-        return res.redirect('/admin/companies?error=' + encodeURIComponent('Gagal menghapus data: ' + deleteErr.message));
-      }
-      res.redirect('/admin/companies?success=' + encodeURIComponent(`Data "${nama}" berhasil dihapus dari Master Database.`));
-    });
-  });
-});
-
-// 5. API: Master Companies List (for dynamic dropdowns in PO, Surat Tugas, BA, etc.)
-app.get('/api/companies', requireAuth, (req, res) => {
-  db.all(
-    'SELECT id, nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status FROM companies WHERE status = "Aktif" ORDER BY is_holding DESC, nama_outlet ASC',
-    [],
-    (err, rows) => {
-      if (err) return res.status(500).json({ success: false, error: err.message });
-      res.json({ success: true, data: rows || [] });
-    }
-  );
-});
+// User management + master companies (extracted to routes/)
+app.use(require('./routes/users'));
+app.use(require('./routes/companies')({ handleLogoUpload, verifyCsrfMiddleware }));
 
 // API: Submit Candidate Biodata (Public)
 app.post('/api/submit', publicFormLimiter, (req, res) => {
@@ -1198,7 +863,7 @@ app.post('/api/submit', publicFormLimiter, (req, res) => {
   db.run(sql, params, function (err) {
     if (err) {
       console.error(err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
     }
     const insertedId = this.lastID;
     db.get(
@@ -1219,8 +884,13 @@ app.post('/api/submit', publicFormLimiter, (req, res) => {
 
 // Admin Dashboard (Protected - HR & Superadmin only)
 app.get('/admin', requireHRAuth, (req, res) => {
-  db.all('SELECT * FROM candidates ORDER BY id DESC', [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
+  db.all(
+    `SELECT id, created_at, nama_lengkap, email, no_hp, nomor_ktp, no_rekening,
+            divisi, posisi_dilamar, kesimpulan_status, foto_kandidat, share_token
+     FROM candidates ORDER BY id DESC`,
+    [],
+    (err, rows) => {
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
     db.all('SELECT candidate_id, COUNT(*) as review_count, MAX(catatan) as last_catatan FROM candidate_reviews GROUP BY candidate_id', [], (revErr, reviewCounts) => {
       const revMap = {};
@@ -1408,231 +1078,15 @@ app.post('/admin/candidate/:id/interview', requireHRAuth, (req, res) => {
   ];
 
   db.run(sql, params, (err) => {
-    if (err) return res.status(500).send(err.message);
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
     res.redirect(`/admin/candidate/${req.params.id}`);
   });
 });
 
-// =========================================================================
-// PORTAL REVIEWER PELAMAR (ROLE USER & ACCOUNTS WITH REVIEWER PERMISSIONS)
-// =========================================================================
-
-// Reviewer Dashboard: List candidates matching reviewer's assigned divisions
-app.get('/reviewer', requireReviewerAuth, (req, res) => {
-  const user = req.session.user;
-  const allowedDivs = getUserReviewerDivisions(user);
-  const roleLower = (user.role || '').toLowerCase().trim();
-  const isSuperOrAdmin = (roleLower === 'superadmin' || roleLower === 'admin');
-
-  db.all('SELECT * FROM candidates ORDER BY id DESC', [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-
-    db.all('SELECT * FROM candidate_reviews ORDER BY id DESC', [], (revErr, allReviews) => {
-      const reviewMap = {};
-      (allReviews || []).forEach(r => {
-        if (!reviewMap[r.candidate_id]) {
-          reviewMap[r.candidate_id] = {
-            count: 0,
-            latest_rekomendasi: r.rekomendasi,
-            latest_catatan: r.catatan,
-            latest_reviewer_name: r.reviewer_name,
-            latest_review_date: r.created_at
-          };
-        }
-        reviewMap[r.candidate_id].count++;
-      });
-
-      // Filter candidates based on user's assigned divisions
-      const filtered = rows.filter(c => {
-        if (isSuperOrAdmin && allowedDivs.length >= 7) return true;
-        const candidateDiv = (c.divisi || inferDivisi(c.posisi_dilamar) || '').toLowerCase();
-        return allowedDivs.some(ad => ad.toLowerCase() === candidateDiv);
-      }).map(c => {
-        const rev = reviewMap[c.id] || { count: 0 };
-        return {
-          ...c,
-          divisi: c.divisi || inferDivisi(c.posisi_dilamar),
-          review_count: rev.count,
-          latest_rekomendasi: rev.latest_rekomendasi || null,
-          latest_catatan: rev.latest_catatan || null,
-          latest_reviewer_name: rev.latest_reviewer_name || null,
-          latest_review_date: rev.latest_review_date || null
-        };
-      });
-
-      res.render('reviewer_dashboard', {
-        candidates: filtered,
-        user,
-        allowedDivisions: allowedDivs,
-        success: req.query.success || null,
-        error: req.query.error || null
-      });
-    });
-  });
-});
-
-// Reviewer Candidate Detail: View biodata & submit review note
-app.get('/reviewer/candidate/:id', requireReviewerAuth, (req, res) => {
-  const candidateId = parseInt(req.params.id, 10);
-  const user = req.session.user;
-  const allowedDivs = getUserReviewerDivisions(user);
-  const roleLower = (user.role || '').toLowerCase().trim();
-  const isSuperOrAdmin = (roleLower === 'superadmin' || roleLower === 'admin');
-
-  db.get('SELECT * FROM candidates WHERE id = ?', [candidateId], (err, candidate) => {
-    if (err || !candidate) {
-      return res.status(404).send('Data pelamar tidak ditemukan.');
-    }
-
-    const candidateDiv = candidate.divisi || inferDivisi(candidate.posisi_dilamar);
-    candidate.divisi = candidateDiv;
-
-    // Check permission for division
-    const hasPermission = isSuperOrAdmin || allowedDivs.some(ad => ad.toLowerCase() === candidateDiv.toLowerCase());
-    if (!hasPermission) {
-      return res.status(403).send('<h3>403 Forbidden: Anda tidak memiliki wewenang untuk mereview kandidat divisi ini.</h3><a href="/reviewer">Kembali ke Portal Reviewer</a>');
-    }
-
-    db.all('SELECT * FROM candidate_reviews WHERE candidate_id = ? ORDER BY id DESC', [candidateId], (revErr, reviews) => {
-      res.render('reviewer_candidate_detail', {
-        candidate,
-        reviews: reviews || [],
-        user,
-        allowedDivisions: allowedDivs,
-        success: req.query.success || null,
-        error: req.query.error || null
-      });
-    });
-  });
-});
-
-// Submit Reviewer Note (POST)
-app.post('/reviewer/candidate/:id/review', requireReviewerAuth, (req, res) => {
-  const candidateId = parseInt(req.params.id, 10);
-  const user = req.session.user;
-  const { divisi, rekomendasi, catatan } = req.body;
-
-  if (!catatan || !catatan.trim()) {
-    return res.redirect(`/reviewer/candidate/${candidateId}?error=Catatan+evaluasi+wajib+diisi!`);
-  }
-
-  const allowedDivs = getUserReviewerDivisions(user);
-  const roleLower = (user.role || '').toLowerCase().trim();
-  const isSuperOrAdmin = (roleLower === 'superadmin' || roleLower === 'admin');
-
-  db.get('SELECT id, divisi, posisi_dilamar FROM candidates WHERE id = ?', [candidateId], (err, candidate) => {
-    if (err || !candidate) {
-      return res.status(404).send('Data pelamar tidak ditemukan.');
-    }
-
-    const cDiv = candidate.divisi || inferDivisi(candidate.posisi_dilamar);
-    const hasPermission = isSuperOrAdmin || allowedDivs.some(ad => ad.toLowerCase() === cDiv.toLowerCase());
-    if (!hasPermission) {
-      return res.status(403).send('Akses ditolak: Anda tidak memiliki wewenang pada divisi ini.');
-    }
-
-    const reviewDiv = divisi || cDiv;
-    const reviewerName = user.nama || user.username;
-    const reviewerUsername = user.username;
-    const reviewerRole = user.role || 'user';
-
-    const insertSql = `
-      INSERT INTO candidate_reviews (
-        candidate_id, user_id, reviewer_name, reviewer_username, reviewer_role, divisi, rekomendasi, catatan
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
-    db.run(insertSql, [
-      candidateId, user.id, reviewerName, reviewerUsername, reviewerRole, reviewDiv, rekomendasi || 'Catatan Review', catatan.trim()
-    ], function(insErr) {
-      if (insErr) {
-        return res.redirect(`/reviewer/candidate/${candidateId}?error=` + encodeURIComponent(insErr.message));
-      }
-
-      // Update summary in candidates table
-      db.run(
-        'UPDATE candidates SET catatan_reviewer = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-        [`[${reviewDiv} - ${rekomendasi}] ${catatan.trim()}`, candidateId],
-        () => {
-          res.redirect(`/reviewer/candidate/${candidateId}?success=` + encodeURIComponent('Catatan evaluasi review berhasil disimpan!'));
-        }
-      );
-    });
-  });
-});
-
-// Export PDF (Single Candidate) (Protected: HR/Admin or Reviewer with matching division)
-app.get('/api/export/pdf/:id', requireAuth, (req, res) => {
-  const user = req.session.user;
-  const roleLower = (user.role || '').toLowerCase().trim();
-  const isHR = (roleLower === 'superadmin' || roleLower === 'admin' || roleLower === 'hr');
-  const allowedDivs = getUserReviewerDivisions(user);
-
-  db.get('SELECT * FROM candidates WHERE id = ?', [req.params.id], async (err, row) => {
-    if (err || !row) return res.status(404).send('Candidate not found');
-
-    const candidateDiv = (row.divisi || inferDivisi(row.posisi_dilamar) || '').toLowerCase();
-    const canReviewerView = allowedDivs.some(ad => ad.toLowerCase() === candidateDiv);
-    if (!isHR && !canReviewerView) {
-      return res.status(403).send('Forbidden: Anda tidak memiliki akses untuk mengekspor biodata kandidat ini.');
-    }
-
-    try {
-      const pdfBuffer = await generatePDF(row);
-      const filename = `Biodata_${(row.nama_lengkap || 'Candidate').replace(/[^a-zA-Z0-9]/g, '_')}_#${row.id}.pdf`;
-      
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-      res.send(pdfBuffer);
-    } catch (pdfErr) {
-      console.warn('Puppeteer PDF fallback to printable HTML view:', pdfErr.message);
-      try {
-        const ejs = require('ejs');
-        const templatePath = path.join(__dirname, 'views', 'pdf_template.ejs');
-        const candidate = {
-          ...row,
-          keluarga_kandung: safeJsonParse(row.keluarga_kandung, {}),
-          keluarga_menikah: safeJsonParse(row.keluarga_menikah, {}),
-          pendidikan_formal: safeJsonParse(row.pendidikan_formal, {}),
-          pendidikan_non_formal: safeJsonParse(row.pendidikan_non_formal, []),
-          referensi: safeJsonParse(row.referensi, []),
-          riwayat_pekerjaan: safeJsonParse(row.riwayat_pekerjaan, []),
-          social_media: safeJsonParse(row.social_media, {}),
-          catatan_wawancara_1: safeJsonParse(row.catatan_wawancara_1, {}),
-          catatan_wawancara_2: safeJsonParse(row.catatan_wawancara_2, {}),
-          catatan_wawancara_3: safeJsonParse(row.catatan_wawancara_3, {})
-        };
-        const logoPath = path.join(__dirname, 'public', 'logo_kov_2.jpg');
-        const logoBase64 = fs.existsSync(logoPath) ? ('data:image/jpeg;base64,' + fs.readFileSync(logoPath).toString('base64')) : '';
-        let html = await ejs.renderFile(templatePath, { candidate, logoBase64, formatDate, formatDateTime, isSafeImg, safeHttpUrl });
-        html = html.replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print();},350);};</script></body>');
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.send(html);
-      } catch (fallbackErr) {
-        return res.status(500).send('Error generating PDF: ' + fallbackErr.message);
-      }
-    }
-  });
-});
-
-// Export Excel (All Candidates) (Protected - HR/Admin only)
-app.get('/api/export/excel', requireHRAuth, (req, res) => {
-  db.all('SELECT * FROM candidates ORDER BY id DESC', [], async (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-
-    try {
-      const buffer = await generateExcel(rows);
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', 'attachment; filename="Record_Biodata_Pelamar.xlsx"');
-      res.send(buffer);
-    } catch (excelErr) {
-      console.error('Excel Generation Error:', excelErr);
-      res.status(500).send('Error generating Excel: ' + excelErr.message);
-    }
-  });
-});
-
-// =========================================================================
+// Reviewer portal (extracted to routes/reviewer.js)
+app.use(require('./routes/reviewer')({ pdfExportLimiter }));
+// Employee workforce hub & self-service portal (routes/karyawan.js)
+app.use('/', require('./routes/karyawan')({ loginLimiter }));
 // DIVISI OPERASIONAL: BERITA ACARA PENGAJUAN BARANG ROUTES
 // =========================================================================
 
@@ -1640,11 +1094,13 @@ app.get('/api/export/excel', requireHRAuth, (req, res) => {
 app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
   const body = req.body;
   
-  // Generate No BA automatically: BA/OPS/YYYYMM/XXXX
+  // Generate No BA automatically: BA/OPS/YYYYMM/XXXX (sequence-backed to prevent UNIQUE collisions)
   const dateObj = new Date();
   const yyyymm = dateObj.getFullYear().toString() + String(dateObj.getMonth() + 1).padStart(2, '0');
-  const randomCode = Math.floor(1000 + Math.random() * 9000);
-  const generatedNoBa = body.no_ba || `BA/OPS/${yyyymm}/${randomCode}`;
+  db.get('SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM pengajuan_barang', [], (seqErr, seqRow) => {
+  const nextSeq = String((seqRow && seqRow.next_id) || 1).padStart(4, '0');
+  const randomSuffix = Math.floor(10 + Math.random() * 90);
+  const generatedNoBa = body.no_ba || `BA/OPS/${yyyymm}/${nextSeq}${randomSuffix}`;
 
   const jumlah = parseInt(body.jumlah || 1, 10);
   const hargaSatuan = parseFloat(body.harga_satuan_estimasi || 0);
@@ -1764,7 +1220,7 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
   db.run(sql, params, function (err) {
     if (err) {
       console.error('Error inserting pengajuan_barang:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
     }
     res.json({
       success: true,
@@ -1774,12 +1230,18 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
       message: 'Berita Acara Pengajuan Barang berhasil terkirim.'
     });
   });
+  });
 });
 
 // Admin Operasional Dashboard (Protected)
 app.get('/admin/operasional', requireOperasionalAuth, (req, res) => {
-  db.all('SELECT * FROM pengajuan_barang ORDER BY id DESC', [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
+  db.all(
+    `SELECT id, no_ba, tanggal_pengajuan, outlet_divisi, departemen, pic_pengajuan,
+            prioritas, nama_barang, status_barang, total_estimasi, status_approval
+     FROM pengajuan_barang ORDER BY id DESC`,
+    [],
+    (err, rows) => {
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
     const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
     const host = req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000';
     const baseUrl = `${protocol}://${host}`;
@@ -1844,7 +1306,7 @@ app.post('/admin/operasional/update/:id', requireOperasionalAuth, (req, res) => 
     ];
 
     db.run(sql, params, (err) => {
-      if (err) return res.status(500).send(err.message);
+      if (err) return res.status(500).send('Terjadi kesalahan pada server.');
       res.redirect(`/admin/operasional/detail/${req.params.id}`);
     });
   });
@@ -1853,7 +1315,7 @@ app.post('/admin/operasional/update/:id', requireOperasionalAuth, (req, res) => 
 // Admin Operasional Delete Record (Super Admin Only)
 app.post('/admin/operasional/delete/:id', requireAuth, requireSuperAdmin, (req, res) => {
   db.run('DELETE FROM pengajuan_barang WHERE id = ?', [req.params.id], (err) => {
-    if (err) return res.status(500).send(err.message);
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
     res.redirect('/admin/operasional');
   });
 });
@@ -1881,7 +1343,7 @@ app.get('/api/operasional/export/pdf/:id', pdfExportLimiter, (req, res) => {
       res.send(pdfBuffer);
     } catch (pdfErr) {
       console.error('Operasional PDF Error:', pdfErr);
-      res.status(500).send('Error generating Operasional PDF: ' + pdfErr.message);
+      res.status(500).send('Terjadi kesalahan pada server.');
     }
   });
 });
@@ -1889,7 +1351,7 @@ app.get('/api/operasional/export/pdf/:id', pdfExportLimiter, (req, res) => {
 // Export Operasional Excel All BA (Protected)
 app.get('/api/operasional/export/excel', requireOperasionalAuth, (req, res) => {
   db.all('SELECT * FROM pengajuan_barang ORDER BY id DESC', [], async (err, rows) => {
-    if (err) return res.status(500).send(err.message);
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
     try {
       const buffer = await generateOperasionalExcel(rows);
@@ -1898,7 +1360,7 @@ app.get('/api/operasional/export/excel', requireOperasionalAuth, (req, res) => {
       res.send(buffer);
     } catch (excelErr) {
       console.error('Operasional Excel Error:', excelErr);
-      res.status(500).send('Error generating Operasional Excel: ' + excelErr.message);
+      res.status(500).send('Terjadi kesalahan pada server.');
     }
   });
 });
@@ -2052,509 +1514,19 @@ function autoSyncAllPOsToIT(cb = () => {}) {
 
 // =========================================================================
 // OPERASIONAL: PURCHASE ORDER (PO) ROUTES
-// =========================================================================
-
-// PO Admin Dashboard
-app.get('/admin/operasional/po', requireOperasionalAuth, (req, res) => {
-  db.all('SELECT * FROM purchase_orders ORDER BY id DESC', [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-    const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-    const host = req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000';
-    const baseUrl = `${protocol}://${host}`;
-    res.render('po_admin', { records: rows || [], user: req.session.user, baseUrl });
-  });
-});
-
-// Create PO Form Page (Supports optional ?copy_from=ID or ?from_po=ID for duplication)
-app.get('/admin/operasional/po/create', requireOperasionalAuth, (req, res) => {
-  const copyId = req.query.copy_from || req.query.from_po;
-  db.all('SELECT id, nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding FROM companies WHERE status = "Aktif" ORDER BY is_holding DESC, nama_outlet ASC', [], (err, companies) => {
-    if (copyId) {
-      db.get('SELECT * FROM purchase_orders WHERE id = ?', [copyId], (err, poToCopy) => {
-        res.render('po_form', { user: req.session.user, companies: companies || [], poToCopy: poToCopy || null });
-      });
-    } else {
-      res.render('po_form', { user: req.session.user, companies: companies || [], poToCopy: null });
-    }
-  });
-});
-
-
-// Submit PO API
-app.post('/api/operasional/po/submit', requireOperasionalAuth, (req, res) => {
-  const body = req.body;
-  const now = new Date();
-  const monthRoman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][now.getMonth()];
-  const randNum = Math.floor(10 + Math.random() * 90);
-  const generatedNoPo = body.no_po || `PO/WHM/${monthRoman}/${now.getFullYear()}/${randNum}`;
-
-  const subtotal = parseFloat(body.subtotal || 0);
-  const ppnPersen = parseFloat(body.ppn_persen || 0);
-  const ppnNominal = parseFloat(body.ppn_nominal || 0);
-  const diskonNominal = parseFloat(body.diskon_nominal || 0);
-  const totalNetto = parseFloat(body.total_netto || (subtotal + ppnNominal - diskonNominal));
-
-  const sql = `
-    INSERT INTO purchase_orders (
-      no_po, tanggal_po, vendor_nama, vendor_nama_dagang, perihal, unit_kerja, status_po,
-      lokasi_kirim, tgl_pengiriman, termin_bayar, mata_uang, items_json,
-      subtotal, ppn_persen, ppn_nominal, diskon_nominal, total_netto, catatan_syarat,
-      dibuat_oleh_nama, dibuat_oleh_jabatan, signature_dibuat,
-      disetujui_oleh_nama, disetujui_oleh_jabatan,
-      vendor_konfirmasi_nama, vendor_konfirmasi_jabatan, share_token
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `;
-
-  const params = [
-    generatedNoPo,
-    body.tanggal_po || new Date().toISOString().split('T')[0],
-    body.vendor_nama || '',
-    body.vendor_nama_dagang || '',
-    body.perihal || '',
-    body.unit_kerja || 'PT SUMBER CITA INDONESIA',
-    body.status_po || 'Reguler / Approved',
-    body.lokasi_kirim || '',
-    body.tgl_pengiriman || '',
-    body.termin_bayar || '',
-    body.mata_uang || 'IDR (Rupiah)',
-    body.items_json || '[]',
-    subtotal,
-    ppnPersen,
-    ppnNominal,
-    diskonNominal,
-    totalNetto,
-    body.catatan_syarat || '',
-    body.dibuat_oleh_nama || 'ISWANDA ADITYA F.',
-    body.dibuat_oleh_jabatan || 'Procurement / Staff IT',
-    body.signature_dibuat || '',
-    body.disetujui_oleh_nama || 'KEN',
-    body.disetujui_oleh_jabatan || 'Finance Manager',
-    body.vendor_konfirmasi_nama || body.vendor_nama || '',
-    body.vendor_konfirmasi_jabatan || 'Perwakilan Resmi',
-    body.share_token || ''
-  ];
-
-  db.run(sql, params, function(err) {
-    if (err) {
-      console.error('Error inserting purchase order:', err);
-      return res.status(500).json({ success: false, error: err.message });
-    }
-    const newId = this.lastID;
-    const newNoPo = generatedNoPo;
-
-    // Otomatis sinkronisasi data Purchase Order ke Rekap Pembelanjaan IT (it_expenses)
-    const poForSync = {
-      id: newId,
-      no_po: newNoPo,
-      tanggal_po: body.tanggal_po || new Date().toISOString().split('T')[0],
-      vendor_nama: body.vendor_nama,
-      vendor_nama_dagang: body.vendor_nama_dagang,
-      perihal: body.perihal,
-      unit_kerja: body.unit_kerja,
-      status_po: body.status_po,
-      lokasi_kirim: body.lokasi_kirim,
-      termin_bayar: body.termin_bayar,
-      items_json: body.items_json,
-      subtotal: subtotal,
-      total_netto: totalNetto,
-      catatan_syarat: body.catatan_syarat,
-      dibuat_oleh_nama: body.dibuat_oleh_nama
-    };
-
-    syncPOToITExpenses(poForSync, newId, (syncErr) => {
-      if (syncErr) {
-        console.error('Warning: Gagal otomatis mencatat PO ke Rekap IT:', syncErr);
-      }
-      res.json({
-        success: true,
-        id: newId,
-        no_po: newNoPo,
-        message: 'Purchase Order berhasil diterbitkan dan otomatis tercatat di Rekap IT.'
-      });
-    });
-  });
-});
-
-// PO Detail View
-app.get('/admin/operasional/po/detail/:id', requireOperasionalAuth, (req, res) => {
-  db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], (err, row) => {
-    if (err || !row) return res.status(404).send('Purchase Order tidak ditemukan.');
-    res.render('po_detail', { po: row, user: req.session.user });
-  });
-});
-
-// Update PO Status (Approve / Reject / Pending / Selesai)
-app.post('/api/operasional/po/status/:id', requireOperasionalAuth, (req, res) => {
-  const { status_po } = req.body;
-  if (!status_po) {
-    return res.status(400).json({ error: 'Status PO diperlukan' });
-  }
-  db.run(
-    'UPDATE purchase_orders SET status_po = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [status_po, req.params.id],
-    function(err) {
-      if (err) return res.status(500).json({ error: err.message });
-
-      // Sinkronkan pembaruan status ke Rekap IT
-      db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], (getErr, row) => {
-        if (!getErr && row) {
-          syncPOToITExpenses(row, req.params.id);
-        }
-      });
-
-      if (req.headers.accept && req.headers.accept.includes('application/json')) {
-        return res.json({ success: true, message: 'Status PO berhasil diperbarui', status_po });
-      }
-      res.redirect('/admin/operasional/po/detail/' + req.params.id);
-    }
-  );
-});
-
-// Delete PO (Super Admin Only)
-app.post('/admin/operasional/po/delete/:id', requireAuth, requireSuperAdmin, (req, res) => {
-  db.get('SELECT no_po FROM purchase_orders WHERE id = ?', [req.params.id], (findErr, poRow) => {
-    const poNum = poRow ? poRow.no_po : null;
-    db.run('DELETE FROM purchase_orders WHERE id = ?', [req.params.id], (err) => {
-      if (err) return res.status(500).send(err.message);
-      if (poNum) {
-        db.run('DELETE FROM it_expenses WHERE no_transaksi = ?', [poNum], () => {});
-      }
-      res.redirect('/admin/operasional/po');
-    });
-  });
-});
-
-// Export Official PO PDF
-app.get('/api/operasional/po/export/pdf/:id', requireOperasionalAuth, (req, res) => {
-  db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], async (err, row) => {
-    if (err || !row) return res.status(404).send('Purchase Order tidak ditemukan.');
-
-    try {
-      const pdfBuffer = await generatePOPDF(row);
-      const filename = `PO_${(row.no_po || 'PO_KOV_' + row.id).replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-      res.send(pdfBuffer);
-    } catch (pdfErr) {
-      console.error('PO PDF Error:', pdfErr);
-      res.status(500).send('Error generating PO PDF: ' + pdfErr.message);
-    }
-  });
-});
-
-// Export All POs Excel
-app.get('/api/operasional/po/export/excel', requireOperasionalAuth, (req, res) => {
-  db.all('SELECT * FROM purchase_orders ORDER BY id DESC', [], async (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-
-    try {
-      const buffer = await generatePOExcel(rows);
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', 'attachment; filename="Record_Purchase_Orders_Operasional.xlsx"');
-      res.send(buffer);
-    } catch (excelErr) {
-      console.error('PO Excel Error:', excelErr);
-      res.status(500).send('Error generating PO Excel: ' + excelErr.message);
-    }
-  });
-});
-
-// =========================================================================
-// OPERASIONAL: SURAT TUGAS & FORM PERTANGGUNGJAWABAN (LPJ) ROUTES
-// =========================================================================
-
-// Public API: Submit Surat Tugas & LPJ
-app.post('/api/operasional/surat-tugas/submit', publicFormLimiter, (req, res) => {
-  const body = req.body;
-  const now = new Date();
-  const yyyymm = now.getFullYear().toString() + String(now.getMonth() + 1).padStart(2, '0');
-  const randNum = Math.floor(100 + Math.random() * 900);
-  const generatedNoSurat = body.no_surat || `ST/KOV/${yyyymm}/${randNum}`;
-
-  let petugasJsonStr = '[]';
-  if (typeof body.petugas === 'string') {
-    petugasJsonStr = body.petugas;
-  } else if (Array.isArray(body.petugas)) {
-    petugasJsonStr = JSON.stringify(body.petugas);
-  }
-
-  let pelaksanaanJsonStr = '[]';
-  if (typeof body.pelaksanaan_tugas === 'string') {
-    pelaksanaanJsonStr = body.pelaksanaan_tugas;
-  } else if (Array.isArray(body.pelaksanaan_tugas)) {
-    pelaksanaanJsonStr = JSON.stringify(body.pelaksanaan_tugas);
-  }
-
-  const uangDinasHari = parseInt(body.uang_dinas_hari || 0, 10);
-  const uangDinasTotal = parseFloat(body.uang_dinas_total || (uangDinasHari * 50000));
-  const uangMenginapMalam = parseInt(body.uang_menginap_malam || 0, 10);
-  const uangMenginapTotal = parseFloat(body.uang_menginap_total || (uangMenginapMalam * 25000));
-  const biayaTransport = parseFloat(body.biaya_transportasi || 0);
-  const biayaInap = parseFloat(body.biaya_penginapan || 0);
-  const biayaLain = parseFloat(body.biaya_lainnya || 0);
-  const totalBiaya = parseFloat(body.total_biaya || (uangDinasTotal + uangMenginapTotal + biayaTransport + biayaInap + biayaLain));
-
-  const sql = `
-    INSERT INTO surat_tugas (
-      no_surat, tanggal_surat, kota_surat,
-      pemberi_tugas_nama, pemberi_tugas_jabatan,
-      petugas_json, divisi_terkait,
-      lokasi_tujuan, kota_tujuan,
-      tanggal_berangkat, tanggal_kembali, keperluan,
-      user_pembuat_nama, user_pembuat_jabatan, signature_pembuat,
-      ka_divisi_nama, ka_divisi_jabatan, status_ka_divisi,
-      gm_nama, gm_jabatan, status_gm, status_surat,
-      lpj_diisi, lpj_nama, lpj_jabatan_divisi,
-      realisasi_tgl_berangkat, realisasi_jam_berangkat,
-      realisasi_tgl_kembali, realisasi_jam_kembali,
-      realisasi_jumlah_hari, pelaksanaan_tugas_json,
-      bukti_dokumen_keterangan, bukti_dokumen_link,
-      uang_dinas_hari, uang_dinas_total,
-      uang_menginap_malam, uang_menginap_total,
-      biaya_transportasi, biaya_penginapan, biaya_lainnya,
-      keterangan_biaya_lain, total_biaya,
-      status_lpj, share_token
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `;
-
-  const gmNama = body.gm_nama !== undefined ? String(body.gm_nama).trim() : 'Aldo Widarta';
-  const gmJabatan = body.gm_jabatan !== undefined ? String(body.gm_jabatan).trim() : 'GENERAL MANAGER';
-  const pembuatNama = body.user_pembuat_nama !== undefined
-    ? String(body.user_pembuat_nama).trim()
-    : (body.pemberi_tugas_nama || '');
-  const pembuatJabatan = body.user_pembuat_jabatan !== undefined
-    ? String(body.user_pembuat_jabatan).trim()
-    : (body.pemberi_tugas_jabatan || '');
-
-  const params = [
-    generatedNoSurat,
-    normalizeDateToIso(body.tanggal_surat) || now.toISOString().split('T')[0],
-    body.kota_surat || 'Semarang',
-    body.pemberi_tugas_nama || pembuatNama || '',
-    body.pemberi_tugas_jabatan || pembuatJabatan || 'KA Outlet',
-    petugasJsonStr,
-    body.divisi_terkait || '',
-    body.lokasi_tujuan || '',
-    body.kota_tujuan || '',
-    normalizeDateToIso(body.tanggal_berangkat) || '',
-    normalizeDateToIso(body.tanggal_kembali) || '',
-    body.keperluan || '',
-    pembuatNama,
-    pembuatJabatan,
-    body.signature_pembuat || '',
-    String(body.ka_divisi_nama || '').trim(),
-    String(body.ka_divisi_jabatan || '').trim(),
-    'Pending',
-    gmNama,
-    gmJabatan,
-    'Pending',
-    'Menunggu Approval',
-    body.lpj_diisi ? 1 : 0,
-    body.lpj_nama || pembuatNama || '',
-    body.lpj_jabatan_divisi || pembuatJabatan || '',
-    normalizeDateToIso(body.realisasi_tgl_berangkat) || '',
-    body.realisasi_jam_berangkat || '',
-    normalizeDateToIso(body.realisasi_tgl_kembali) || '',
-    body.realisasi_jam_kembali || '',
-    parseInt(body.realisasi_jumlah_hari || 0, 10),
-    pelaksanaanJsonStr,
-    body.bukti_dokumen_keterangan || '',
-    body.bukti_dokumen_link || '',
-    uangDinasHari,
-    uangDinasTotal,
-    uangMenginapMalam,
-    uangMenginapTotal,
-    biayaTransport,
-    biayaInap,
-    biayaLain,
-    body.keterangan_biaya_lain || '',
-    totalBiaya,
-    'Draft',
-    crypto.randomBytes(16).toString('hex')
-  ];
-
-  const stShareToken = params[params.length - 1];
-  db.run(sql, params, function(err) {
-    if (err) {
-      console.error('Error inserting surat_tugas:', err);
-      return res.status(500).json({ success: false, error: err.message });
-    }
-    res.json({
-      success: true,
-      id: this.lastID,
-      no_surat: generatedNoSurat,
-      share_token: stShareToken,
-      message: 'Surat Tugas & Form Pertanggungjawaban berhasil tersimpan.'
-    });
-  });
-});
-
-// Admin Dashboard: Surat Tugas & LPJ List
-app.get('/admin/operasional/surat-tugas', requireOperasionalAuth, (req, res) => {
-  db.all('SELECT * FROM surat_tugas ORDER BY id DESC', [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-    const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-    const host = req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000';
-    const baseUrl = `${protocol}://${host}`;
-    res.render('surat_tugas_admin', { records: rows || [], user: req.session.user, baseUrl });
-  });
-});
-
-// Admin Create Surat Tugas Form Page
-app.get('/admin/operasional/surat-tugas/create', requireOperasionalAuth, (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'surat_tugas.html'));
-});
-
-// Admin Detail & Approval Page
-app.get('/admin/operasional/surat-tugas/detail/:id', requireOperasionalAuth, (req, res) => {
-  db.get('SELECT * FROM surat_tugas WHERE id = ?', [req.params.id], (err, row) => {
-    if (err || !row) return res.status(404).send('Surat Tugas tidak ditemukan.');
-    res.render('surat_tugas_detail', { item: row, user: req.session.user });
-  });
-});
-
-// Admin Update Approval & LPJ
-app.post('/admin/operasional/surat-tugas/update/:id', requireOperasionalAuth, (req, res) => {
-  const body = req.body;
-  const now = new Date().toISOString().split('T')[0];
-
-  const uangDinasHari = parseInt(body.uang_dinas_hari || 0, 10);
-  const uangDinasTotal = uangDinasHari * 50000;
-  const uangMenginapMalam = parseInt(body.uang_menginap_malam || 0, 10);
-  const uangMenginapTotal = uangMenginapMalam * 25000;
-  const biayaTransport = parseFloat(body.biaya_transportasi || 0);
-  const biayaInap = parseFloat(body.biaya_penginapan || 0);
-  const biayaLain = parseFloat(body.biaya_lainnya || 0);
-  const totalBiaya = uangDinasTotal + uangMenginapTotal + biayaTransport + biayaInap + biayaLain;
-
-  const sql = `
-    UPDATE surat_tugas SET
-      status_ka_divisi = ?,
-      tgl_ka_divisi = CASE WHEN ? = 'Disetujui' THEN ? ELSE tgl_ka_divisi END,
-      catatan_ka_divisi = ?,
-      status_gm = ?,
-      tgl_gm = CASE WHEN ? = 'Disetujui' THEN ? ELSE tgl_gm END,
-      catatan_gm = ?,
-      status_surat = ?,
-      realisasi_tgl_berangkat = ?,
-      realisasi_jam_berangkat = ?,
-      realisasi_tgl_kembali = ?,
-      realisasi_jam_kembali = ?,
-      realisasi_jumlah_hari = ?,
-      uang_dinas_hari = ?,
-      uang_dinas_total = ?,
-      uang_menginap_malam = ?,
-      uang_menginap_total = ?,
-      biaya_transportasi = ?,
-      biaya_penginapan = ?,
-      biaya_lainnya = ?,
-      keterangan_biaya_lain = ?,
-      total_biaya = ?,
-      bukti_dokumen_keterangan = ?,
-      status_lpj = ?,
-      lpj_diisi = CASE WHEN ? > 0 OR ? != 'Draft' THEN 1 ELSE lpj_diisi END,
-      updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `;
-
-  const params = [
-    body.status_ka_divisi || 'Pending',
-    body.status_ka_divisi, now,
-    body.catatan_ka_divisi || '',
-    body.status_gm || 'Pending',
-    body.status_gm, now,
-    body.catatan_gm || '',
-    body.status_surat || 'Menunggu Approval',
-    normalizeDateToIso(body.realisasi_tgl_berangkat) || '',
-    body.realisasi_jam_berangkat || '',
-    normalizeDateToIso(body.realisasi_tgl_kembali) || '',
-    body.realisasi_jam_kembali || '',
-    uangDinasHari,
-    uangDinasHari,
-    uangDinasTotal,
-    uangMenginapMalam,
-    uangMenginapTotal,
-    biayaTransport,
-    biayaInap,
-    biayaLain,
-    body.keterangan_biaya_lain || '',
-    totalBiaya,
-    body.bukti_dokumen_keterangan || '',
-    body.status_lpj || 'Draft',
-    totalBiaya, body.status_lpj || 'Draft',
-    req.params.id
-  ];
-
-  db.run(sql, params, (err) => {
-    if (err) return res.status(500).send(err.message);
-    res.redirect(`/admin/operasional/surat-tugas/detail/${req.params.id}`);
-  });
-});
-
-// Admin Delete Surat Tugas (Super Admin Only)
-app.post('/admin/operasional/surat-tugas/delete/:id', requireAuth, requireSuperAdmin, (req, res) => {
-  db.run('DELETE FROM surat_tugas WHERE id = ?', [req.params.id], (err) => {
-    if (err) return res.status(500).send(err.message);
-    res.redirect('/admin/operasional/surat-tugas');
-  });
-});
-
-// Export PDF Single Surat Tugas & LPJ (Requires Operasional Auth OR matching share_token)
-app.get('/api/operasional/surat-tugas/export/pdf/:id', pdfExportLimiter, (req, res) => {
-  const user = req.session && req.session.user;
-  const roleLower = user ? (user.role || '').toLowerCase().trim() : '';
-  const isOpsUser = ['superadmin', 'admin', 'operasional', 'admin_operasional'].includes(roleLower);
-
-  db.get('SELECT * FROM surat_tugas WHERE id = ?', [req.params.id], async (err, row) => {
-    if (err || !row) return res.status(404).send('Surat Tugas tidak ditemukan.');
-
-    const tokenParam = typeof req.query.token === 'string' ? req.query.token : '';
-    const hasValidToken = Boolean(row.share_token && tokenParam && safeCompare(tokenParam, String(row.share_token)));
-    if (!isOpsUser && !hasValidToken) {
-      return res.status(403).send('Akses ditolak: Silakan login atau gunakan tautan dokumen resmi.');
-    }
-
-    try {
-      const pdfBuffer = await generateSuratTugasPDF(row);
-      const filename = `Surat_Tugas_${(row.no_surat || 'ST_KOV_' + row.id).replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-      res.send(pdfBuffer);
-    } catch (pdfErr) {
-      console.error('Surat Tugas PDF Error:', pdfErr);
-      res.status(500).send('Error generating Surat Tugas PDF: ' + pdfErr.message);
-    }
-  });
-});
-
-// Export All Surat Tugas Excel (Protected)
-app.get('/api/operasional/surat-tugas/export/excel', requireOperasionalAuth, (req, res) => {
-  db.all('SELECT * FROM surat_tugas ORDER BY id DESC', [], async (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-
-    try {
-      const buffer = await generateSuratTugasExcel(rows);
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', 'attachment; filename="Record_Surat_Tugas_dan_LPJ_Operasional.xlsx"');
-      res.send(buffer);
-    } catch (excelErr) {
-      console.error('Surat Tugas Excel Error:', excelErr);
-      res.status(500).send('Error generating Surat Tugas Excel: ' + excelErr.message);
-    }
-  });
-});
-
-// ==========================================
+// Purchase Order routes (extracted to routes/po.js; sync helpers stay in server.js)
+app.use(require('./routes/po')({ syncPOToITExpenses, pdfExportLimiter }));
+// Surat Tugas & LPJ (extracted to routes/suratTugas.js)
+app.use(require('./routes/suratTugas')({ publicFormLimiter, pdfExportLimiter, verifyCsrfMiddleware }));
 // MODUL REKAP PEMBELANJAAN KHUSUS IT
 // (Eksklusif & hanya tersedia 1 akun khusus IT)
 // ==========================================
 
 // Dashboard Rekap Pembelanjaan IT (Mendukung Multi-Item per Vendor & Berbasis Outlet)
 app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
-  // Pastikan seluruh PO yang ada tersinkronisasi sebelum data ditarik
-  autoSyncAllPOsToIT(() => {
+  // PO telah disinkronisasi saat server booting dan setiap mutasi PO
   db.all('SELECT * FROM it_expenses ORDER BY tanggal DESC, id DESC', [], async (err, rows) => {
-    if (err) return res.status(500).send(err.message);
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
     const expenses = (rows || []).map(row => {
       let parsedItems = [];
@@ -2655,7 +1627,6 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
       error: req.query.error || null
     });
   });
-  });
 });
 
 // API: Tambah Belanja IT Baru (Multi-Item per Nota)
@@ -2719,7 +1690,7 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
     ], (err) => {
       if (err) {
         console.error('Error insert IT expense:', err);
-        return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal menyimpan pembelanjaan: ' + err.message));
+        return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal menyimpan pembelanjaan: ' + 'Terjadi kesalahan pada server.'));
       }
       res.redirect('/admin/it?success=' + encodeURIComponent(`Catatan belanja ${finalNo} (${unit_outlet}) berhasil disimpan!`));
     });
@@ -2727,9 +1698,14 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
 
   if (!no_transaksi || no_transaksi.trim() === '') {
     const ym = (tanggal || new Date().toISOString().slice(0, 10)).slice(0, 7).replace('-', '');
-    db.get('SELECT COUNT(*) as cnt FROM it_expenses WHERE no_transaksi LIKE ?', [`IT-${ym}-%`], (err, row) => {
-      const nextNum = (row ? row.cnt : 0) + 1;
-      const autoNo = `IT-${ym}-${String(nextNum).padStart(3, '0')}`;
+    db.all('SELECT no_transaksi FROM it_expenses WHERE no_transaksi LIKE ?', [`IT-${ym}-%`], (err, rows) => {
+      let maxNum = 0;
+      const re = new RegExp(`^IT-${ym}-(\\d+)$`);
+      for (const r of (rows || [])) {
+        const m = String(r.no_transaksi || '').match(re);
+        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 0);
+      }
+      const autoNo = `IT-${ym}-${String(maxNum + 1).padStart(3, '0')}`;
       saveItem(autoNo);
     });
   } else {
@@ -2798,7 +1774,7 @@ app.post('/api/it/expenses/update/:id', requireAuth, requireITAuth, (req, res) =
   ], (err) => {
     if (err) {
       console.error('Error update IT expense:', err);
-      return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal memperbarui: ' + err.message));
+      return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal memperbarui: ' + 'Terjadi kesalahan pada server.'));
     }
     res.redirect('/admin/it?success=' + encodeURIComponent(`Transaksi #${targetId} (${unit_outlet}) berhasil diperbarui!`));
   });
@@ -2809,7 +1785,7 @@ app.post('/api/it/expenses/delete/:id', requireAuth, requireITAuth, (req, res) =
   const targetId = parseInt(req.params.id, 10);
   db.run('DELETE FROM it_expenses WHERE id = ?', [targetId], (err) => {
     if (err) {
-      return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal menghapus: ' + err.message));
+      return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal menghapus: ' + 'Terjadi kesalahan pada server.'));
     }
     res.redirect('/admin/it?success=' + encodeURIComponent('Data transaksi pembelanjaan berhasil dihapus!'));
   });
@@ -2829,7 +1805,7 @@ app.get('/api/it/ai/status', requireAuth, requireITAuth, async (req, res) => {
       keyPreview: key ? (key.slice(0, 6) + '...' + key.slice(-4)) : ''
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
   }
 });
 
@@ -2846,23 +1822,41 @@ app.post('/api/it/ai/save-key', requireAuth, requireITAuth, async (req, res) => 
       message: 'Google Gemini API Key berhasil disimpan dan siap digunakan!'
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
   }
 });
 
 // API: Upload & Scan Invoice secara langsung dengan AI OCR Otomatis (Tanpa API Key)
-app.post('/api/it/ai/scan-invoice', requireAuth, requireITAuth, uploadInvoice.single('invoice_file'), async (req, res) => {
+app.post('/api/it/ai/scan-invoice', aiScanLimiter, requireAuth, requireITAuth, uploadInvoice.single('invoice_file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, error: 'Silakan pilih file foto invoice / nota (JPG, PNG, atau PDF) terlebih dahulu.' });
     }
+    const magicCheck = verifyUploadedMagic(req, ['jpeg', 'png', 'webp', 'pdf']);
+    if (!magicCheck.ok) {
+      return res.status(400).json({ success: false, error: 'Isi file bukan gambar/PDF yang valid.' });
+    }
 
-    const fileUrl = '/uploads/invoices/' + req.file.filename;
+    const fileUrl = '/api/it/invoices/download/' + encodeURIComponent(req.file.filename);
 
-    const extractedData = await scanInvoiceDocument(req.file.path, req.file.mimetype, req.file.originalname);
+    let extractedData;
+    let engine = 'ocr_local';
+    const geminiKey = await getGeminiApiKey();
+    if (geminiKey && geminiKey.trim() !== '') {
+      try {
+        extractedData = await parseInvoiceWithGemini(req.file.path, req.file.mimetype, geminiKey);
+        engine = 'gemini';
+      } catch (gemErr) {
+        console.warn('[AI Invoice Scan] Gemini gagal, fallback ke OCR lokal:', gemErr.message);
+      }
+    }
+    if (!extractedData) {
+      extractedData = await scanInvoiceDocument(req.file.path, req.file.mimetype, req.file.originalname);
+    }
 
     res.json({
       success: true,
+      engine,
       data: extractedData,
       fileUrl: fileUrl,
       filename: req.file.originalname
@@ -2871,7 +1865,7 @@ app.post('/api/it/ai/scan-invoice', requireAuth, requireITAuth, uploadInvoice.si
     console.error('[AI Invoice Scan Error]:', err);
     res.status(500).json({
       success: false,
-      error: err.message || 'Terjadi kesalahan saat membaca invoice dengan AI Scanner.'
+      error: 'Terjadi kesalahan pada server.'
     });
   }
 });
@@ -2938,7 +1932,7 @@ app.get('/api/it/export/excel', requireAuth, requireITAuth, (req, res) => {
   const { sql, params, filterOptions } = buildITFilterQuery(req.query);
 
   db.all(sql, params, async (err, rows) => {
-    if (err) return res.status(500).send(err.message);
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
     try {
       const buffer = await generateITExcel(rows || [], filterOptions);
@@ -2949,17 +1943,17 @@ app.get('/api/it/export/excel', requireAuth, requireITAuth, (req, res) => {
       res.send(buffer);
     } catch (excelErr) {
       console.error('IT Excel Error:', excelErr);
-      res.status(500).send('Error generating IT Excel: ' + excelErr.message);
+      res.status(500).send('Terjadi kesalahan pada server.');
     }
   });
 });
 
 // API: Export Rekap Pembelanjaan IT to PDF (Mendukung Filter per Outlet, Tanggal, Item)
-app.get('/api/it/export/pdf', requireAuth, requireITAuth, (req, res) => {
+app.get('/api/it/export/pdf', pdfExportLimiter, requireAuth, requireITAuth, (req, res) => {
   const { sql, params, filterOptions } = buildITFilterQuery(req.query);
 
   db.all(sql, params, async (err, rows) => {
-    if (err) return res.status(500).send(err.message);
+    if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
     try {
       const pdfBuffer = await generateITPDF(rows || [], filterOptions);
@@ -2970,13 +1964,13 @@ app.get('/api/it/export/pdf', requireAuth, requireITAuth, (req, res) => {
       res.send(pdfBuffer);
     } catch (pdfErr) {
       console.error('IT PDF Error:', pdfErr);
-      res.status(500).send('Error generating IT PDF: ' + pdfErr.message);
+      res.status(500).send('Terjadi kesalahan pada server.');
     }
   });
 });
 
 // API: Ganti Password Akun Khusus IT
-app.post('/api/it/change-password', requireAuth, requireITAuth, (req, res) => {
+app.post('/api/it/change-password', requireAuth, requireITAuth, async (req, res) => {
   const { new_password, confirm_password } = req.body;
   if (!new_password || new_password.trim() === '') {
     return res.redirect('/admin/it?error=' + encodeURIComponent('Password baru tidak boleh kosong!'));
@@ -2985,13 +1979,17 @@ app.post('/api/it/change-password', requireAuth, requireITAuth, (req, res) => {
     return res.redirect('/admin/it?error=' + encodeURIComponent('Konfirmasi password tidak cocok!'));
   }
 
-  const hash = bcrypt.hashSync(new_password, 10);
-  db.run('UPDATE users SET password = ? WHERE id = ?', [hash, req.session.user.id], (err) => {
-    if (err) {
-      return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal mengubah password: ' + err.message));
-    }
-    res.redirect('/admin/it?success=' + encodeURIComponent('Password akun khusus IT berhasil diperbarui!'));
-  });
+  try {
+    const hash = await bcrypt.hash(new_password, 10);
+    db.run('UPDATE users SET password = ? WHERE id = ?', [hash, req.session.user.id], (err) => {
+      if (err) {
+        return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal mengubah password: Terjadi kesalahan pada server.'));
+      }
+      res.redirect('/admin/it?success=' + encodeURIComponent('Password akun khusus IT berhasil diperbarui!'));
+    });
+  } catch (hashErr) {
+    return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal mengubah password: Terjadi kesalahan pada server.'));
+  }
 });
 
 // Download invoice terlindungi (Diproteksi Session & IT Auth)
@@ -3012,80 +2010,9 @@ app.get('/api/it/invoices/download/:filename', requireAuth, requireITAuth, (req,
 
 
 
-// =========================================================================
-// API: HR INVITE TOKEN & KALENDER MEMO (HRD Only)
-// =========================================================================
-app.get('/api/hr/invite-token', requireHRAuth, (req, res) => {
-  res.json({ ok: true, token: createCandidateInviteToken() });
-});
+// HR invite-token & memo calendar API (extracted to routes/hrMemos.js)
+app.use(require('./routes/hrMemos')({ createCandidateInviteToken }));
 
-app.get('/api/hr/memos', requireHRAuth, (req, res) => {
-  db.all('SELECT * FROM hr_memos ORDER BY tanggal ASC, waktu ASC, id DESC', [], (err, rows) => {
-    if (err) return res.status(500).json({ ok: false, error: err.message });
-    res.json({ ok: true, memos: rows || [] });
-  });
-});
-
-app.post('/api/hr/memos', requireHRAuth, (req, res) => {
-  const { tanggal, waktu, kategori, judul, catatan, pic } = req.body || {};
-  if (!judul || !String(judul).trim()) {
-    return res.status(400).json({ ok: false, error: 'Judul memo atau agenda wajib diisi.' });
-  }
-  if (!tanggal || !String(tanggal).trim()) {
-    return res.status(400).json({ ok: false, error: 'Tanggal agenda wajib dipilih.' });
-  }
-  const cleanTanggal = String(tanggal).trim();
-  const cleanWaktu = String(waktu || '09:00').trim();
-  const cleanKategori = String(kategori || 'Interview').trim();
-  const cleanJudul = String(judul).trim();
-  const cleanCatatan = String(catatan || '').trim();
-  const cleanPic = String(pic || (req.session.user && req.session.user.nama) || 'Tim HRD').trim();
-
-  db.run(
-    `INSERT INTO hr_memos (tanggal, waktu, kategori, judul, catatan, pic, selesai) VALUES (?, ?, ?, ?, ?, ?, 0)`,
-    [cleanTanggal, cleanWaktu, cleanKategori, cleanJudul, cleanCatatan, cleanPic],
-    function(err) {
-      if (err) return res.status(500).json({ ok: false, error: err.message });
-      res.json({
-        ok: true,
-        memo: {
-          id: this.lastID,
-          tanggal: cleanTanggal,
-          waktu: cleanWaktu,
-          kategori: cleanKategori,
-          judul: cleanJudul,
-          catatan: cleanCatatan,
-          pic: cleanPic,
-          selesai: 0
-        }
-      });
-    }
-  );
-});
-
-app.patch('/api/hr/memos/:id/toggle', requireHRAuth, (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  if (!id) return res.status(400).json({ ok: false, error: 'ID memo tidak valid.' });
-  db.get('SELECT * FROM hr_memos WHERE id = ?', [id], (err, row) => {
-    if (err || !row) return res.status(404).json({ ok: false, error: 'Memo tidak ditemukan.' });
-    const nextVal = row.selesai ? 0 : 1;
-    db.run('UPDATE hr_memos SET selesai = ? WHERE id = ?', [nextVal, id], (upErr) => {
-      if (upErr) return res.status(500).json({ ok: false, error: upErr.message });
-      res.json({ ok: true, id, selesai: nextVal });
-    });
-  });
-});
-
-app.delete('/api/hr/memos/:id', requireHRAuth, (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  if (!id) return res.status(400).json({ ok: false, error: 'ID memo tidak valid.' });
-  db.run('DELETE FROM hr_memos WHERE id = ?', [id], (err) => {
-    if (err) return res.status(500).json({ ok: false, error: err.message });
-    res.json({ ok: true, id });
-  });
-});
-
-// =========================================================================
 // ALAT & DATA ABSENSI OUTLET (HIKVISION ISAPI & ZKTECO TCP)
 // =========================================================================
 function requireAttendanceAuth(req, res, next) {
@@ -3107,7 +2034,7 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
     'SELECT id, nama_outlet, nama_alat, merk, tipe, connector_code, ip_address, port, username, comm_key, status_koneksi, last_sync_at, created_at FROM attendance_devices ORDER BY nama_outlet ASC, id DESC',
     [],
     (devErr, devices) => {
-      if (devErr) return res.status(500).send(devErr.message);
+      if (devErr) return res.status(500).send('Terjadi kesalahan pada server.');
       db.all('SELECT nama_outlet FROM companies ORDER BY is_holding DESC, nama_outlet ASC', [], (compErr, companies) => {
         db.all(
           `SELECT nama_outlet, MAX(merk) AS merk, COUNT(*) AS total_tap, COUNT(DISTINCT employee_no) AS total_karyawan,
@@ -3209,7 +2136,7 @@ app.post('/admin/absensi/employee/link', requireAttendanceAuth, (req, res) => {
     [cleanOutlet, cleanEmpNo, cleanRaw, cleanNama, cleanDivisi, cleanJabatan, isNaN(cleanCandId) ? null : cleanCandId],
     (err) => {
       if (err) {
-        return res.redirect('/admin/absensi?tab=tabDaily&error=' + encodeURIComponent('Gagal menyimpan relasi: ' + err.message));
+        return res.redirect('/admin/absensi?tab=tabDaily&error=' + encodeURIComponent('Gagal menyimpan relasi: ' + 'Terjadi kesalahan pada server.'));
       }
       res.redirect('/admin/absensi?tab=tabDaily&success=' + encodeURIComponent(`Relasi karyawan "${cleanNama}" (${cleanDivisi}) berhasil disimpan!`));
     }
@@ -3226,22 +2153,33 @@ app.post('/admin/absensi/device/create', requireAttendanceAuth, (req, res) => {
   if (cleanPort < 1 || cleanPort > 65535) {
     return res.redirect('/admin/absensi?error=' + encodeURIComponent('Port tidak valid (1 - 65535).'));
   }
+  const cleanIp = String(ip_address).trim();
+  if (cleanIp !== 'connector') {
+    try {
+      const host = /^https?:\/\//i.test(cleanIp) ? new URL(cleanIp).hostname : cleanIp.split('/')[0].split(':')[0];
+      assertSafeDeviceHost(host);
+    } catch (e) {
+      return res.redirect('/admin/absensi?error=' + encodeURIComponent('Host/IP mesin ditolak: ' + e.message));
+    }
+  }
+  const connectorCode = crypto.randomBytes(16).toString('hex');
 
   db.run(
-    `INSERT INTO attendance_devices (nama_outlet, nama_alat, merk, ip_address, port, username, password_enc, comm_key)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO attendance_devices (nama_outlet, nama_alat, merk, ip_address, port, username, password_enc, comm_key, connector_code)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       String(nama_outlet).trim(),
       String(nama_alat).trim(),
       cleanMerk,
-      String(ip_address).trim(),
+      cleanIp,
       cleanPort,
       String(username || 'admin').trim(),
-      String(password_enc || ''),
-      parseInt(comm_key, 10) || 0
+      encryptSecret(String(password_enc || '')),
+      parseInt(comm_key, 10) || 0,
+      connectorCode
     ],
     (err) => {
-      if (err) return res.redirect('/admin/absensi?error=' + encodeURIComponent('Gagal menambah alat: ' + err.message));
+      if (err) return res.redirect('/admin/absensi?error=' + encodeURIComponent('Gagal menambah alat: ' + 'Terjadi kesalahan pada server.'));
       res.redirect('/admin/absensi?success=' + encodeURIComponent(`Mesin ${cleanMerk} "${nama_alat}" berhasil ditambahkan.`));
     }
   );
@@ -3259,16 +2197,24 @@ app.post('/admin/absensi/device/update/:id', requireAttendanceAuth, (req, res) =
   const cleanUser = String(username || 'admin').trim();
   const cleanComm = parseInt(comm_key, 10) || 0;
   const newPass = String(password_enc || '');
+  if (cleanIp !== 'connector') {
+    try {
+      const host = /^https?:\/\//i.test(cleanIp) ? new URL(cleanIp).hostname : cleanIp.split('/')[0].split(':')[0];
+      assertSafeDeviceHost(host);
+    } catch (e) {
+      return res.redirect('/admin/absensi?tab=tabDevices&error=' + encodeURIComponent('Host/IP mesin ditolak: ' + e.message));
+    }
+  }
 
   const sql = newPass
     ? 'UPDATE attendance_devices SET ip_address = ?, port = ?, username = ?, password_enc = ?, comm_key = ? WHERE id = ?'
     : 'UPDATE attendance_devices SET ip_address = ?, port = ?, username = ?, comm_key = ? WHERE id = ?';
   const args = newPass
-    ? [cleanIp, cleanPort, cleanUser, newPass, cleanComm, id]
+    ? [cleanIp, cleanPort, cleanUser, encryptSecret(newPass), cleanComm, id]
     : [cleanIp, cleanPort, cleanUser, cleanComm, id];
 
   db.run(sql, args, (err) => {
-    if (err) return res.redirect('/admin/absensi?tab=tabDevices&error=' + encodeURIComponent('Gagal update mesin: ' + err.message));
+    if (err) return res.redirect('/admin/absensi?tab=tabDevices&error=' + encodeURIComponent('Gagal update mesin: ' + 'Terjadi kesalahan pada server.'));
     res.redirect('/admin/absensi?tab=tabDevices&success=' + encodeURIComponent('Konfigurasi IP mesin berhasil diperbarui.'));
   });
 });
@@ -3277,7 +2223,7 @@ app.post('/admin/absensi/device/delete/:id', requireAuth, requireSuperAdmin, (re
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) return res.redirect('/admin/absensi?error=ID+tidak+valid');
   db.run('DELETE FROM attendance_devices WHERE id = ?', [id], (err) => {
-    if (err) return res.redirect('/admin/absensi?error=' + encodeURIComponent(err.message));
+    if (err) return res.redirect('/admin/absensi?error=' + encodeURIComponent('Terjadi kesalahan pada server.'));
     res.redirect('/admin/absensi?success=' + encodeURIComponent('Mesin absen berhasil dihapus.'));
   });
 });
@@ -3343,7 +2289,7 @@ app.post('/api/absensi/device/:id/sync', requireAttendanceAuth, (req, res) => {
   });
 });
 
-app.post('/api/absensi/push', (req, res) => {
+app.post('/api/absensi/push', devicePushLimiter, (req, res) => {
   const expectedKey = process.env.ATTENDANCE_PUSH_KEY || '';
   const providedKey = String(req.headers['x-attendance-key'] || '');
   if (!expectedKey || !providedKey || !safeCompare(providedKey, expectedKey)) {
@@ -3413,7 +2359,7 @@ async function insertDeviceLogsBatch(device, logs) {
 }
 
 // Direct Self-Hosted Connector Push (Outlet Connector Script -> Portal)
-app.post('/api/absensi/connector/push', (req, res) => {
+app.post('/api/absensi/connector/push', devicePushLimiter, (req, res) => {
   const code = String(req.headers['x-connector-code'] || (req.body && req.body.connector_code) || '').trim();
   const logs = req.body && req.body.logs;
   if (!code) {
@@ -3423,7 +2369,7 @@ app.post('/api/absensi/connector/push', (req, res) => {
     return res.status(400).json({ ok: false, error: 'Payload logs harus berupa array.' });
   }
   db.get('SELECT * FROM attendance_devices WHERE connector_code = ?', [code], async (err, device) => {
-    if (err) return res.status(500).json({ ok: false, error: err.message });
+    if (err) return res.status(500).json({ ok: false, error: 'Terjadi kesalahan pada server.' });
     if (!device) return res.status(403).json({ ok: false, error: 'connector_code tidak terdaftar di Daftar Mesin.' });
     const inserted = await insertDeviceLogsBatch(device, logs);
     return res.json({ ok: true, device: device.nama_alat, outlet: device.nama_outlet, received: logs.length, inserted });
@@ -3434,7 +2380,7 @@ app.post('/api/absensi/connector/push', (req, res) => {
 app.get('/iclock/cdata', (req, res) => {
   const sn = String(req.query.SN || '').trim();
   if (sn) {
-    db.run("UPDATE attendance_devices SET status_koneksi = 'Online' WHERE connector_code = ? OR nama_alat = ?", [sn, sn], () => {});
+    db.run("UPDATE attendance_devices SET status_koneksi = 'Online' WHERE connector_code = ?", [sn], () => {});
   }
   res.type('text/plain').send('OK');
 });
@@ -3443,12 +2389,12 @@ app.get('/iclock/getrequest', (req, res) => {
   res.type('text/plain').send('OK');
 });
 
-app.post('/iclock/cdata', express.text({ type: '*/*', limit: '5mb' }), (req, res) => {
+app.post('/iclock/cdata', devicePushLimiter, express.text({ type: '*/*', limit: '5mb' }), (req, res) => {
   const sn = String(req.query.SN || '').trim();
   const table = String(req.query.table || 'ATTLOG').toUpperCase();
   if (!sn) return res.status(400).type('text/plain').send('ERROR: Missing SN');
 
-  db.get('SELECT * FROM attendance_devices WHERE connector_code = ? OR nama_alat = ?', [sn, sn], async (err, device) => {
+  db.get('SELECT * FROM attendance_devices WHERE connector_code = ?', [sn], async (err, device) => {
     if (err || !device) return res.status(403).type('text/plain').send('ERROR: Unknown SN');
     if (table !== 'ATTLOG') {
       db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?", [device.id], () => {});
@@ -3462,22 +2408,19 @@ app.post('/iclock/cdata', express.text({ type: '*/*', limit: '5mb' }), (req, res
 
 // Hikvision HTTP Listening / ISAPI Event Direct Push Listener (Mesin Hikvision -> Portal)
 function handleHikvisionDirectPush(req, res) {
-  const code = String(req.params.connectorCode || req.query.connector_code || req.headers['x-connector-code'] || '').trim();
-  const lookupSql = code
-    ? 'SELECT * FROM attendance_devices WHERE connector_code = ? OR nama_alat = ?'
-    : 'SELECT * FROM attendance_devices WHERE ip_address = ?';
-  const lookupArgs = code ? [code, code] : [String(req.ip || '').replace('::ffff:', '')];
+  const code = String(req.headers['x-connector-code'] || req.params.connectorCode || req.query.connector_code || '').trim();
+  if (!code) return res.status(401).json({ ok: false, error: 'connector_code wajib dikirim (header X-Connector-Code).' });
 
-  db.get(lookupSql, lookupArgs, async (err, device) => {
-    if (err) return res.status(500).json({ ok: false, error: err.message });
+  db.get('SELECT * FROM attendance_devices WHERE connector_code = ?', [code], async (err, device) => {
+    if (err) return res.status(500).json({ ok: false, error: 'Terjadi kesalahan pada server.' });
     if (!device) return res.status(403).json({ ok: false, error: 'Mesin Hikvision tidak dikenali (sertakan connector_code).' });
     const logs = parseHikvisionHttpPush(req.body);
     const inserted = await insertDeviceLogsBatch(device, logs);
     return res.json({ ok: true, device: device.nama_alat, received: logs.length, inserted });
   });
 }
-app.post('/api/absensi/hikvision/push', express.text({ type: '*/*', limit: '5mb' }), handleHikvisionDirectPush);
-app.post('/api/absensi/hikvision/push/:connectorCode', express.text({ type: '*/*', limit: '5mb' }), handleHikvisionDirectPush);
+app.post('/api/absensi/hikvision/push', devicePushLimiter, express.text({ type: '*/*', limit: '5mb' }), handleHikvisionDirectPush);
+app.post('/api/absensi/hikvision/push/:connectorCode', devicePushLimiter, express.text({ type: '*/*', limit: '5mb' }), handleHikvisionDirectPush);
 
 let isAttendanceSyncRunning = false;
 
@@ -3536,7 +2479,7 @@ app.post('/api/absensi/sync-all', requireAttendanceAuth, async (req, res) => {
     const result = await syncAllAttendanceDevices();
     return res.json({ ok: true, ...result });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
+    return res.status(500).json({ ok: false, error: 'Terjadi kesalahan pada server.' });
   }
 });
 
@@ -3556,8 +2499,9 @@ app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
          ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 5000`,
         [],
         async (err, rows) => {
-          if (err) return res.status(500).send(err.message);
+          if (err) return res.status(500).send('Terjadi kesalahan pada server.');
           try {
+            const ExcelJS = require('exceljs');
             const workbook = new ExcelJS.Workbook();
 
             const recapSheet = workbook.addWorksheet('Rekap Per Outlet');
@@ -3614,7 +2558,7 @@ app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
           res.setHeader('Content-Disposition', 'attachment; filename="Rekap_Log_Absensi_Outlet.xlsx"');
           res.send(buf);
         } catch (exErr) {
-          res.status(500).send('Gagal export Excel absensi: ' + exErr.message);
+          res.status(500).send('Terjadi kesalahan pada server.');
         }
       });
     }
@@ -3628,6 +2572,7 @@ app.listen(PORT, '0.0.0.0', () => {
   if (process.env.NODE_ENV !== 'test') {
     setTimeout(() => { syncAllAttendanceDevices().catch(() => {}); }, 15000);
     setInterval(() => { syncAllAttendanceDevices().catch(() => {}); }, 2 * 60 * 1000);
+    startAutoSyncLoop(2 * 60 * 1000);
     console.log('[ATTENDANCE AUTO-SYNC] Scheduler aktif: menarik data absensi outlet setiap 2 menit.');
   }
   console.log(`==================================================`);

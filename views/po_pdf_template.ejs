@@ -210,27 +210,38 @@
 </head>
 <body>
 
-  <!-- Header Section -->
-  <table class="header-table">
-    <tr>
-      <td style="width: 55%;">
-        <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
-          <img src="<%= logoBase64 %>" style="height: 42px; max-width: 160px; object-fit: contain; margin-bottom: 4px;">
-        <% } %>
-        <div class="company-title">KOV GROUP / KOV KOFFIE</div>
-        <div class="company-sub"><%= po.unit_kerja || 'Divisi Finance, Accounting & Procurement Operasional' %></div>
-        <div class="company-addr"><%= (typeof po !== 'undefined' && po.company_addr) ? po.company_addr : 'Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232' %><br>IG : KOV KOFFIE</div>
-      </td>
-      <td style="width: 45%;" class="po-title-box">
-        <div class="po-title">PURCHASE ORDER</div>
-        <div class="po-meta">No. PO : <%= po.no_po || ('PO/KOV/' + po.id) %></div>
-        <div class="po-meta">Tanggal : <%= formatDate(po.tanggal_po) %></div>
-        <div class="po-meta" style="margin-top: 4px;">
-          Status : <span style="color: #0f5132; background: #e8f5e9; padding: 2px 6px; border-radius: 3px;"><%= po.status_po || 'Reguler / Approved' %></span>
-        </div>
-      </td>
-    </tr>
-  </table>
+  <!-- Header Section (Unified Executive Kop Surat KOV) -->
+  <div style="margin-bottom: 14px;">
+    <table style="width: 100%; border-collapse: collapse;">
+      <tr>
+        <td style="width: 62px; vertical-align: middle; padding-right: 12px;">
+          <% if (typeof logoBase64 !== 'undefined' && logoBase64) { %>
+            <img src="<%= logoBase64 %>" alt="KOV Logo" style="height: 50px; width: 50px; object-fit: contain; border-radius: 6px; border: 1px solid #e4e2da; padding: 3px; background: #fff;">
+          <% } else { %>
+            <div style="height: 48px; width: 48px; border-radius: 6px; background: #2c3a32; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center;">KOV</div>
+          <% } %>
+        </td>
+        <td style="vertical-align: middle;">
+          <div style="font-size: 8px; font-weight: 700; color: #3b634e; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 1px;">KOV GROUP</div>
+          <div style="font-size: 15px; font-weight: 800; color: #1e2d25; letter-spacing: 0.02em; line-height: 1.15;">KOV KOFFIE &amp; EATERY</div>
+          <div style="font-size: 9px; font-weight: 600; color: #3b634e; margin-top: 1px;"><%= po.unit_kerja || 'Divisi Finance, Accounting & Procurement Operasional' %></div>
+          <div style="font-size: 8px; color: #58665e; line-height: 1.35; margin-top: 2px;">
+            <%= (typeof po !== 'undefined' && po.company_addr) ? po.company_addr : 'Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Kota Semarang, Jawa Tengah 50232' %> &bull; IG: @kovkoffie
+          </div>
+        </td>
+        <td style="width: 36%; vertical-align: middle; text-align: right; padding-left: 10px;">
+          <div style="font-size: 16px; font-weight: 800; color: #2c3a32; letter-spacing: 0.06em; line-height: 1.1;">PURCHASE ORDER</div>
+          <div style="font-size: 9.5px; font-weight: 700; color: #1e2d25; margin-top: 3px;">No: <%= po.no_po || ('PO/KOV/' + po.id) %></div>
+          <div style="font-size: 8.5px; color: #58665e; margin-top: 1px;">Tanggal: <%= formatDate(po.tanggal_po) %></div>
+          <div style="margin-top: 4px;">
+            <span style="display: inline-block; font-size: 8px; font-weight: 700; color: #2c3a32; background: #e6efe9; border: 1px solid #c6dacd; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.03em;"><%= po.status_po || 'Reguler / Approved' %></span>
+          </div>
+        </td>
+      </tr>
+    </table>
+    <div style="margin-top: 9px; border-top: 2px solid #2c3a32;"></div>
+    <div style="margin-top: 2px; border-top: 1px solid #3b634e;"></div>
+  </div>
 
   <!-- Vendor & Delivery Info Grid -->
   <table class="grid-box-table">

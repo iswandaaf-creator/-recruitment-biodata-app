@@ -13,8 +13,9 @@ const { DatabaseSync } = require('node:sqlite');
 const ejs = require('ejs');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const DB_PATH = path.join(ROOT_DIR, 'db', 'database.sqlite');
-const PORT = 3000;
+const DATA_DIR = process.env.DATA_DIR || path.join(ROOT_DIR, 'db');
+const DB_PATH = path.join(DATA_DIR, 'database.sqlite');
+const PORT = Number(process.env.PORT) || 3000;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 let totalAssertions = 0;

@@ -1,10 +1,10 @@
-const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { formatDate, formatDateTime } = require('./dateFormatter');
 const { safeExcelCell } = require('./securityHelpers');
 
 async function generateITExcel(records, filterOptions = {}) {
+  const ExcelJS = require('exceljs'); // lazy: heavy at boot, only needed for Excel export
   const workbook = new ExcelJS.Workbook();
 
   // Parse filter options
