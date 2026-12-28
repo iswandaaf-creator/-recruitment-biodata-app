@@ -723,9 +723,10 @@ app.get('/admin/logout', (req, res) => {
   });
 });
 
-// User management + master companies (extracted to routes/)
+// User management + master companies + CCTV monitoring (extracted to routes/)
 app.use(require('./routes/users'));
 app.use(require('./routes/companies')({ handleLogoUpload, verifyCsrfMiddleware }));
+app.use(require('./routes/cctv'));
 
 // API: Submit Candidate Biodata (Public)
 app.post('/api/submit', publicFormLimiter, (req, res) => {

@@ -166,6 +166,17 @@
           <span class="hide-on-collapse">Rekap Belanja IT</span>
         </a>
       <% } %>
+      <% if (canOperasional || canIT) { %>
+        <a href="/admin/cctv" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'cctv') ? 'active' : '' %>" title="Monitoring CCTV (Hik-Connect)">
+          <!-- Hand-Crafted CCTV Camera SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M4.2 9.4L15.4 5.6L19.6 10.2L15.8 15.6L7.6 13.8L4.2 9.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="15.6" cy="11.2" r="1.4" fill="currentColor"/>
+            <path d="M8.2 14.2V18.8H4.6" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="hide-on-collapse">Monitoring CCTV</span>
+        </a>
+      <% } %>
     <% } %>
 
     <% if (canUsers) { %>
@@ -211,6 +222,9 @@
         <% } %>
         <% if (canIT) { %>
           <option value="/admin/it" <%= (typeof active !== 'undefined' && active === 'it') ? 'selected' : '' %>>Staff IT</option>
+        <% } %>
+        <% if (canOperasional || canIT) { %>
+          <option value="/admin/cctv" <%= (typeof active !== 'undefined' && active === 'cctv') ? 'selected' : '' %>>Monitoring CCTV</option>
         <% } %>
         <% if (canUsers) { %>
           <option value="/admin/companies" <%= (typeof active !== 'undefined' && active === 'companies') ? 'selected' : '' %>>Master Outlet</option>

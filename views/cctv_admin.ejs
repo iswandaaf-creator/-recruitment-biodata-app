@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoring CCTV (Hik-Connect) — KOV Portal</title>
+  <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
+  <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
+  <style>
+    .cctv-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .cctv-filter-pill {
+      border: 1px solid var(--kov-border, #e2e8f0);
+      background: #ffffff;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .cctv-filter-pill:hover {
+      border-color: rgba(22, 101, 52, 0.35);
+      color: #166534;
+    }
+    .cctv-filter-pill.active {
+      background: #166534;
+      border-color: #166534;
+      color: #ffffff;
+    }
+    .cctv-card {
+      background: #ffffff;
+      border: 1px solid var(--kov-border, #e2e8f0);
+      border-radius: 12px;
+      padding: 16px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cctv-card:hover {
+      border-color: #cbd5e1;
+      background: #fcfcfb;
+    }
+    .cctv-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .cctv-status-dot.online {
+      background: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    }
+    .cctv-status-dot.offline {
+      background: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+    }
+    .cctv-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      font-size: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .cctv-meta-label {
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .cctv-meta-val {
+      color: #0f172a;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      word-break: break-all;
+    }
+    .cctv-channel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #ffffff;
+      margin-bottom: 8px;
+    }
+    .cctv-channel-row:last-child {
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
+    <%- include('partials/sidebar', { active: 'cctv', user: typeof user !== 'undefined' ? user : null }) %>
+
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+          </button>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;">Operasional &amp; IT</span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Monitoring CCTV (Hik-Connect)</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <div class="atelier-search-box">
+            <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
+            <input type="text" class="atelier-search-input" id="cctvSearchInput" placeholder="Cari nama, serial, IP..." aria-label="Cari Perangkat CCTV" oninput="applyCctvFilters()">
+          </div>
+          <button type="button" class="btn-kov-outline" id="btnSyncCctv" onclick="syncHikConnect(true)" title="Sinkronkan ulang dari Hik-Connect Cloud">
+            <i class="fas fa-rotate" style="color: #166534;" aria-hidden="true"></i>
+            <span class="d-none d-sm-inline">Sinkronkan</span>
+          </button>
+          <button type="button" class="btn-kov-outline" data-bs-toggle="modal" data-bs-target="#modalHikConfig" title="Pengaturan Akun Hik-Connect">
+            <i class="fas fa-key" aria-hidden="true"></i>
+            <span class="d-none d-md-inline">Akun</span>
+          </button>
+          <a href="https://<%= (snapshot && snapshot.webDomain) ? snapshot.webDomain : 'isgp.hik-connect.com' %>" target="_blank" rel="noopener noreferrer" class="btn-kov-primary" title="Buka Portal Web Hik-Connect">
+            <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
+            <span class="d-none d-sm-inline">Hik-Connect Web</span>
+          </a>
+        </div>
+      </header>
+
+      <div class="kov-portal-body">
+        <% if (success) { %>
+          <div class="alert alert-success alert-dismissible fade show mb-3 rounded-3" role="alert">
+            <i class="fas fa-circle-check me-2" aria-hidden="true"></i> <%= success %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        <% } %>
+        <% if (error) { %>
+          <div class="alert alert-danger alert-dismissible fade show mb-3 rounded-3" role="alert">
+            <i class="fas fa-circle-exclamation me-2" aria-hidden="true"></i> <%= error %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        <% } %>
+        <div id="liveErrorBanner" class="alert alert-warning mb-3 rounded-3 <%= liveError ? '' : 'd-none' %>" role="alert">
+          <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>
+          <span id="liveErrorText"><%= liveError ? ('Sinkronisasi live gagal (' + liveError + '). Menampilkan snapshot terakhir.') : '' %></span>
+        </div>
+
+        <!-- Page Heading -->
+        <div class="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <h1 class="kov-page-title">Monitoring CCTV Outlet</h1>
+            <p class="kov-page-sub mb-0">
+              Akun Hik-Connect: <strong id="lblAccount"><%= hikAccount || '-' %></strong>
+              &bull; Region: <strong id="lblArea"><%= snapshot ? snapshot.areaName : 'Indonesia' %></strong>
+              &bull; Sinkron terakhir: <strong id="lblSyncedAt"><%= snapshot && snapshot.syncedAt ? new Date(snapshot.syncedAt).toLocaleString('id-ID') : '-' %></strong>
+            </p>
+          </div>
+          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" id="badgeConnection">
+            <i class="fas fa-cloud me-1" aria-hidden="true"></i> Hik-Connect Cloud API
+          </span>
+        </div>
+
+        <!-- KPI Strip -->
+        <% const sum = (snapshot && snapshot.summary) ? snapshot.summary : { totalDevices: 0, onlineDevices: 0, offlineDevices: 0, totalChannels: 0, encryptedDevices: 0, totalStorageGB: 0 }; %>
+        <div class="kov-kpi-strip mb-4">
+          <div class="kov-kpi-cell">
+            <div class="kov-kpi-cell-label">Total Perangkat</div>
+            <div class="kov-kpi-cell-val" id="kpiTotalDevices"><%= sum.totalDevices %></div>
+            <div class="kov-kpi-cell-sub">NVR, IPC &amp; Access Control</div>
+          </div>
+          <div class="kov-kpi-cell">
+            <div class="kov-kpi-cell-label">Perangkat Online</div>
+            <div class="kov-kpi-cell-val" style="color: #166534 !important;" id="kpiOnline"><%= sum.onlineDevices %></div>
+            <div class="kov-kpi-cell-sub">Terhubung ke Cloud</div>
+          </div>
+          <div class="kov-kpi-cell">
+            <div class="kov-kpi-cell-label">Perangkat Offline</div>
+            <div class="kov-kpi-cell-val" style="color: #dc2626 !important;" id="kpiOffline"><%= sum.offlineDevices %></div>
+            <div class="kov-kpi-cell-sub">Perlu pengecekan</div>
+          </div>
+          <div class="kov-kpi-cell">
+            <div class="kov-kpi-cell-label">Total Channel Kamera</div>
+            <div class="kov-kpi-cell-val" id="kpiChannels"><%= sum.totalChannels %></div>
+            <div class="kov-kpi-cell-sub">Termasuk channel NVR</div>
+          </div>
+          <div class="kov-kpi-cell">
+            <div class="kov-kpi-cell-label">Storage Terpasang</div>
+            <div class="kov-kpi-cell-val" id="kpiStorage"><%= sum.totalStorageGB %> GB</div>
+            <div class="kov-kpi-cell-sub">Total SD Card / HDD</div>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <div class="cctv-filter-bar" id="filterStatusBar">
+            <button type="button" class="cctv-filter-pill active" data-status="all" onclick="setStatusFilter('all', this)">Semua</button>
+            <button type="button" class="cctv-filter-pill" data-status="online" onclick="setStatusFilter('online', this)">
+              <span class="cctv-status-dot online"></span> Online
+            </button>
+            <button type="button" class="cctv-filter-pill" data-status="offline" onclick="setStatusFilter('offline', this)">
+              <span class="cctv-status-dot offline"></span> Offline
+            </button>
+            <span class="text-muted mx-1">|</span>
+            <button type="button" class="cctv-filter-pill" data-cat="IPC" onclick="setCategoryFilter('IPC', this)">Kamera IPC</button>
+            <button type="button" class="cctv-filter-pill" data-cat="NVR" onclick="setCategoryFilter('NVR', this)">NVR</button>
+          </div>
+          <div class="text-muted" style="font-size: 12px;" id="deviceCountLabel">
+            Menampilkan <%= (snapshot && snapshot.devices) ? snapshot.devices.length : 0 %> perangkat
+          </div>
+        </div>
+
+        <!-- Device Grid -->
+        <div class="row g-3" id="cctvDeviceGrid">
+          <!-- Rendered by client JS from initialSnapshot / API -->
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal: Channel & Stream Detail -->
+  <div class="modal fade" id="modalDeviceChannels" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="modalDevTitle">Detail Perangkat</h5>
+            <small class="text-muted" id="modalDevSub">-</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="cctv-meta-grid mb-3" id="modalDevMeta"></div>
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <h6 class="fw-bold mb-0" style="font-size: 13.5px;">Daftar Channel Kamera</h6>
+            <small class="text-muted">Klik RTSP untuk menyalin URL stream jaringan lokal</small>
+          </div>
+          <div id="modalDevChannelsList"></div>
+        </div>
+        <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
+          <a href="https://isgp.hik-connect.com" target="_blank" rel="noopener noreferrer" class="btn-kov-primary">
+            <i class="fas fa-play" aria-hidden="true"></i> Buka Live View di Hik-Connect Web
+          </a>
+          <button type="button" class="btn-kov-outline" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Pengaturan Akun Hik-Connect -->
+  <div class="modal fade" id="modalHikConfig" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+          <h5 class="modal-title fw-bold mb-0">Pengaturan Akun Hik-Connect</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div id="hikConfigAlert" class="alert d-none mb-3" role="alert"></div>
+          <div class="mb-3">
+            <label for="hikAccountInput" class="form-label fw-semibold" style="font-size: 13px;">Nomor HP / Email Hik-Connect</label>
+            <input type="text" class="form-control" id="hikAccountInput" value="<%= hikAccount || '' %>" placeholder="Contoh: +628562721889 atau 628562721889">
+            <div class="form-text">Format nomor Indonesia (+62 / 08 / 62) otomatis dinormalisasi.</div>
+          </div>
+          <div class="mb-3">
+            <label for="hikPasswordInput" class="form-label fw-semibold" style="font-size: 13px;">Password Akun</label>
+            <input type="password" class="form-control" id="hikPasswordInput" placeholder="<%= hasPassword ? '•••••••• (kosongkan jika tidak diubah)' : 'Masukkan password Hik-Connect' %>">
+          </div>
+        </div>
+        <div class="modal-footer d-flex justify-content-between" style="border-top: 1px solid #e2e8f0;">
+          <button type="button" class="btn-kov-outline" onclick="testHikConnection(this)">
+            <i class="fas fa-plug" aria-hidden="true"></i> Tes Koneksi
+          </button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn-kov-outline" data-bs-dismiss="modal">Batal</button>
+            <button type="button" class="btn-kov-primary" onclick="saveHikConfig(this)">
+              <i class="fas fa-floppy-disk" aria-hidden="true"></i> Simpan &amp; Sinkron
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const CSRF_TOKEN = <%- JSON.stringify(typeof csrfToken !== 'undefined' ? csrfToken : '') %>;
+    let currentSnapshot = <%- JSON.stringify(snapshot || null) %>;
+    let activeStatusFilter = 'all';
+    let activeCategoryFilter = 'all';
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setStatusFilter(status, btn) {
+      activeStatusFilter = status;
+      document.querySelectorAll('#filterStatusBar [data-status]').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      applyCctvFilters();
+    }
+
+    function setCategoryFilter(cat, btn) {
+      if (activeCategoryFilter === cat) {
+        activeCategoryFilter = 'all';
+        if (btn) btn.classList.remove('active');
+      } else {
+        activeCategoryFilter = cat;
+        document.querySelectorAll('#filterStatusBar [data-cat]').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+      }
+      applyCctvFilters();
+    }
+
+    function applyCctvFilters() {
+      const devices = (currentSnapshot && Array.isArray(currentSnapshot.devices)) ? currentSnapshot.devices : [];
+      const q = (document.getElementById('cctvSearchInput')?.value || '').toLowerCase().trim();
+
+      const filtered = devices.filter(d => {
+        if (activeStatusFilter === 'online' && !d.online) return false;
+        if (activeStatusFilter === 'offline' && d.online) return false;
+        if (activeCategoryFilter !== 'all') {
+          const cat = (d.deviceCategory || '').toUpperCase();
+          if (activeCategoryFilter === 'NVR' && !cat.includes('NVR') && !cat.includes('DVR')) return false;
+          if (activeCategoryFilter === 'IPC' && (cat.includes('NVR') || cat.includes('DVR'))) return false;
+        }
+        if (q) {
+          const hay = [
+            d.name,
+            d.deviceSerial,
+            d.deviceType,
+            d.connection?.localIp,
+            d.connection?.wanIp,
+            ...(d.channels || []).map(c => c.name)
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      renderDevices(filtered);
+    }
+
+    function renderDevices(devices) {
+      const grid = document.getElementById('cctvDeviceGrid');
+      const countLabel = document.getElementById('deviceCountLabel');
+      if (countLabel) countLabel.textContent = `Menampilkan ${devices.length} perangkat`;
+
+      if (!devices.length) {
+        grid.innerHTML = `
+          <div class="col-12">
+            <div class="cctv-card text-center py-5">
+              <div class="text-muted mb-2"><i class="fas fa-video-slash fa-2x"></i></div>
+              <div class="fw-bold">Tidak ada perangkat CCTV ditemukan</div>
+              <div class="text-muted" style="font-size: 13px;">Ubah filter pencarian atau klik Sinkronkan untuk mengambil data terbaru dari Hik-Connect.</div>
+            </div>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = devices.map(d => {
+        const chCount = (d.channels && d.channels.length) ? d.channels.length : (d.channelNumber || 1);
+        const storageTxt = d.health?.diskTotalGB > 0 ? `${d.health.diskTotalGB} GB` : 'Cloud / NVR';
+        const isNvr = (d.deviceCategory || '').toUpperCase().includes('NVR') || chCount > 1;
+        return `
+          <div class="col-12 col-md-6 col-xl-4">
+            <div class="cctv-card">
+              <div>
+                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                  <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="cctv-status-dot ${d.online ? 'online' : 'offline'}" title="${d.online ? 'Online' : 'Offline'}"></span>
+                    <div class="min-w-0">
+                      <div class="fw-bold text-truncate" style="font-size: 14.5px; color: #0f172a;" title="${esc(d.name)}">${esc(d.name)}</div>
+                      <div class="text-muted" style="font-size: 11.5px;">${esc(d.deviceType)} &bull; ${esc(d.deviceSerial)}</div>
+                    </div>
+                  </div>
+                  <span class="badge ${d.online ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'}" style="font-size: 11px;">
+                    ${d.online ? 'Online' : 'Offline'}
+                  </span>
+                </div>
+
+                <div class="cctv-meta-grid mb-3">
+                  <div>
+                    <div class="cctv-meta-label">IP Lokal</div>
+                    <div class="cctv-meta-val">${esc(d.connection?.localIp || '-')}</div>
+                  </div>
+                  <div>
+                    <div class="cctv-meta-label">IP Publik (WAN)</div>
+                    <div class="cctv-meta-val">${esc(d.connection?.wanIp || '-')}</div>
+                  </div>
+                  <div>
+                    <div class="cctv-meta-label">Channel</div>
+                    <div class="cctv-meta-val">${chCount} ${isNvr ? 'Channel' : 'Cam'}</div>
+                  </div>
+                  <div>
+                    <div class="cctv-meta-label">Storage</div>
+                    <div class="cctv-meta-val">${esc(storageTxt)}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex align-items-center justify-content-between gap-2 pt-2" style="border-top: 1px solid #f1f5f9;">
+                <span class="text-muted" style="font-size: 11.5px;">
+                  ${d.health?.isEncrypt ? '<i class="fas fa-lock text-success me-1"></i>Terenkripsi' : '<i class="fas fa-lock-open text-warning me-1"></i>Non-Enkripsi'}
+                </span>
+                <button type="button" class="btn-kov-outline py-1 px-2" style="font-size: 12px;" onclick="openDeviceModal('${esc(d.deviceSerial)}')">
+                  <i class="fas fa-list-ul" aria-hidden="true"></i> Detail &amp; Channel (${chCount})
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openDeviceModal(serial) {
+      const devices = currentSnapshot?.devices || [];
+      const dev = devices.find(d => d.deviceSerial === serial);
+      if (!dev) return;
+
+      document.getElementById('modalDevTitle').textContent = dev.name;
+      document.getElementById('modalDevSub').textContent = `${dev.deviceType} • Serial: ${dev.deviceSerial} • Firmware: ${dev.version}`;
+
+      document.getElementById('modalDevMeta').innerHTML = `
+        <div><div class="cctv-meta-label">Status</div><div class="cctv-meta-val">${dev.online ? 'ONLINE' : 'OFFLINE (' + esc(dev.offlineTime || '-') + ')'}</div></div>
+        <div><div class="cctv-meta-label">MAC Address</div><div class="cctv-meta-val">${esc(dev.mac || '-')}</div></div>
+        <div><div class="cctv-meta-label">IP Lokal / Port</div><div class="cctv-meta-val">${esc(dev.connection?.localIp || '-')}:${dev.connection?.localCmdPort || 9010}</div></div>
+        <div><div class="cctv-meta-label">IP WAN / Port</div><div class="cctv-meta-val">${esc(dev.connection?.wanIp || '-')}:${dev.connection?.netCmdPort || 0}</div></div>
+        <div><div class="cctv-meta-label">Rekam Pertama</div><div class="cctv-meta-val">${esc(dev.health?.storageFirstRecordTime || '-')}</div></div>
+        <div><div class="cctv-meta-label">Zona Waktu</div><div class="cctv-meta-val">${esc(dev.health?.timeZone || 'UTC+07:00')}</div></div>
+      `;
+
+      const channels = (dev.channels && dev.channels.length) ? dev.channels : [{
+        name: dev.name,
+        channelNo: 1,
+        globalState: dev.online ? 1 : 0,
+        videoLevel: 2
+      }];
+
+      const localIp = dev.connection?.localIp || '192.168.1.x';
+      document.getElementById('modalDevChannelsList').innerHTML = channels.map(ch => {
+        const chCode = String(ch.channelNo || 1) + '01';
+        const rtspUrl = `rtsp://admin:VERIFICATION_CODE@${localIp}:554/Streaming/channels/${chCode}`;
+        const isUp = Number(ch.globalState) === 1;
+        return `
+          <div class="cctv-channel-row">
+            <div class="min-w-0">
+              <div class="d-flex align-items-center gap-2">
+                <span class="cctv-status-dot ${isUp ? 'online' : 'offline'}"></span>
+                <span class="fw-bold text-truncate" style="font-size: 13px;">CH ${ch.channelNo}: ${esc(ch.name)}</span>
+              </div>
+              <div class="text-muted text-truncate" style="font-size: 11px; font-family: monospace;">${esc(rtspUrl)}</div>
+            </div>
+            <button type="button" class="btn-kov-outline py-1 px-2 flex-shrink-0" style="font-size: 11.5px;" onclick="copyRtsp('${esc(rtspUrl)}', this)">
+              <i class="fas fa-copy" aria-hidden="true"></i> Salin RTSP
+            </button>
+          </div>`;
+      }).join('');
+
+      new bootstrap.Modal(document.getElementById('modalDeviceChannels')).show();
+    }
+
+    function copyRtsp(url, btn) {
+      navigator.clipboard.writeText(url).then(() => {
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check text-success"></i> Tersalin';
+        setTimeout(() => { btn.innerHTML = orig; }, 1500);
+      });
+    }
+
+    function updateDashboard(data) {
+      currentSnapshot = data;
+      document.getElementById('lblAccount').textContent = data.account || '-';
+      document.getElementById('lblArea').textContent = data.areaName || 'Indonesia';
+      document.getElementById('lblSyncedAt').textContent = data.syncedAt ? new Date(data.syncedAt).toLocaleString('id-ID') : '-';
+      document.getElementById('kpiTotalDevices').textContent = data.summary?.totalDevices ?? 0;
+      document.getElementById('kpiOnline').textContent = data.summary?.onlineDevices ?? 0;
+      document.getElementById('kpiOffline').textContent = data.summary?.offlineDevices ?? 0;
+      document.getElementById('kpiChannels').textContent = data.summary?.totalChannels ?? 0;
+      document.getElementById('kpiStorage').textContent = (data.summary?.totalStorageGB ?? 0) + ' GB';
+      document.getElementById('liveErrorBanner').classList.add('d-none');
+      applyCctvFilters();
+    }
+
+    async function syncHikConnect(forceRefresh) {
+      const btn = document.getElementById('btnSyncCctv');
+      const icon = btn?.querySelector('i');
+      if (btn) btn.disabled = true;
+      if (icon) icon.classList.add('fa-spin');
+
+      try {
+        const res = await fetch('/admin/cctv/api/devices?refresh=' + (forceRefresh ? '1' : '0'));
+        const json = await res.json();
+        if (json.success && json.data) {
+          updateDashboard(json.data);
+          if (window.kovToast) kovToast('Data CCTV berhasil disinkronkan dari Hik-Connect.', 'success');
+        } else {
+          if (json.fallback) updateDashboard(json.fallback);
+          document.getElementById('liveErrorText').textContent = json.error || 'Gagal sinkronisasi Hik-Connect.';
+          document.getElementById('liveErrorBanner').classList.remove('d-none');
+        }
+      } catch (err) {
+        document.getElementById('liveErrorText').textContent = err.message;
+        document.getElementById('liveErrorBanner').classList.remove('d-none');
+      } finally {
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove('fa-spin');
+      }
+    }
+
+    function showConfigAlert(type, msg) {
+      const el = document.getElementById('hikConfigAlert');
+      el.className = `alert alert-${type} mb-3`;
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+
+    async function testHikConnection(btn) {
+      const account = document.getElementById('hikAccountInput').value;
+      const password = document.getElementById('hikPasswordInput').value;
+      btn.disabled = true;
+      try {
+        const res = await fetch('/admin/cctv/api/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ account, password })
+        });
+        const json = await res.json();
+        showConfigAlert(json.success ? 'success' : 'danger', json.success ? json.message : json.error);
+      } catch (err) {
+        showConfigAlert('danger', err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function saveHikConfig(btn) {
+      const account = document.getElementById('hikAccountInput').value;
+      const password = document.getElementById('hikPasswordInput').value;
+      btn.disabled = true;
+      try {
+        const res = await fetch('/admin/cctv/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ account, password })
+        });
+        const json = await res.json();
+        if (json.success && json.data) {
+          updateDashboard(json.data);
+          showConfigAlert('success', json.message);
+          setTimeout(() => {
+            const modalEl = document.getElementById('modalHikConfig');
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+          }, 900);
+        } else {
+          showConfigAlert('danger', json.error || 'Gagal menyimpan konfigurasi.');
+        }
+      } catch (err) {
+        showConfigAlert('danger', err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Initial render
+    applyCctvFilters();
+  </script>
+</body>
+</html>
