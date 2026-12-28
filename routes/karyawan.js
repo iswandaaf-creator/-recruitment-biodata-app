@@ -14,6 +14,7 @@ const {
   getSessionRole
 } = require('../middleware/auth');
 const { syncAllFromAttendApp, getSnapshot, getSyncStatus } = require('../services/attendAppSyncService');
+const { buildAutoAttendanceRecap } = require('../services/attendanceRecapService');
 
 function normName(s) {
   return String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
@@ -150,6 +151,24 @@ module.exports = function ({ loginLimiter } = {}) {
 
     const { all: whAll, summary: workingHoursSummary } = getWorkingHoursSummary();
     const dbSchedules = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
+    const rawLogs = db.sqlite.prepare(`
+      SELECT id, device_id, nama_outlet, merk, employee_no, employee_id, nama_karyawan, waktu_absen, status_absen, verify_mode
+      FROM attendance_logs
+      ORDER BY waktu_absen DESC, id DESC
+      LIMIT 5000
+    `).all();
+    const attendanceDevices = db.sqlite.prepare(`
+      SELECT id, nama_outlet, nama_alat, merk, status_koneksi, last_sync_at
+      FROM attendance_devices
+      ORDER BY nama_outlet ASC, id ASC
+    `).all();
+    const { rows: autoRecapRows, summary: autoRecapSummary } = buildAutoAttendanceRecap({
+      rawLogs,
+      employees,
+      schedules: dbSchedules,
+      workingHours: whAll,
+      toleranceMinutes: 3
+    });
 
     res.render('karyawan_admin', {
       user: req.session.user,
@@ -164,6 +183,9 @@ module.exports = function ({ loginLimiter } = {}) {
       workingHours,
       workingHoursSummary,
       whAll,
+      autoRecapRows,
+      autoRecapSummary,
+      attendanceDevices,
       dailyAttendance,
       rekapAbsensi,
       overtimes,

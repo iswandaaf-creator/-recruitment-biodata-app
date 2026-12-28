@@ -199,7 +199,12 @@
           const isExactSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
           const empList = Array.isArray(employees) ? employees : [];
           const accList = Array.isArray(employeeAccounts) ? employeeAccounts : [];
-          const outletSet = [...new Set(empList.map(e => e.nama_outlet).filter(Boolean))].sort();
+          const autoRecapList = (typeof autoRecapRows !== 'undefined' && Array.isArray(autoRecapRows)) ? autoRecapRows : [];
+          const autoRecapSum = (typeof autoRecapSummary !== 'undefined' && autoRecapSummary) ? autoRecapSummary : { total_rekap: 0, total_raw_taps: 0, total_redundant_removed: 0, tepat_waktu: 0, toleransi: 0, terlambat: 0 };
+          const deviceList = (typeof attendanceDevices !== 'undefined' && Array.isArray(attendanceDevices)) ? attendanceDevices : [];
+          const onlineDevicesCount = deviceList.filter(d => String(d.status_koneksi || '').toLowerCase() === 'online').length;
+          const outletSet = [...new Set([...empList.map(e => e.nama_outlet), ...autoRecapList.map(r => r.nama_outlet)].filter(Boolean))].sort();
+          const divisiSet = [...new Set([...empList.map(e => e.divisi), ...autoRecapList.map(r => r.divisi)].filter(Boolean))].sort();
           const outletsCount = outletSet.length;
           const latestSync = syncStatus && syncStatus.latest ? syncStatus.latest : null;
           const schedRows = (schedules && Array.isArray(schedules.rows)) ? schedules.rows : [];
@@ -272,9 +277,9 @@
             <div class="kov-kpi-cell-sub"><%= whSumList.length %> pola shift unik</div>
           </div>
           <div class="kov-kpi-cell" onclick="switchTab('tabKehadiran')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Lembur &amp; cuti</div>
-            <div class="kov-kpi-cell-val"><%= otRows.length %> / <%= cutiRows.length %></div>
-            <div class="kov-kpi-cell-sub">Log harian: <%= dailyRows.length %> baris</div>
+            <div class="kov-kpi-cell-label">Auto rekap mesin</div>
+            <div class="kov-kpi-cell-val"><%= autoRecapList.length %></div>
+            <div class="kov-kpi-cell-sub"><%= autoRecapSum.tepat_waktu + autoRecapSum.toleransi %> tepat/tol. 3m &bull; <%= autoRecapSum.terlambat %> telat</div>
           </div>
           <div class="kov-kpi-cell" onclick="switchTab('tabAcc')" role="button" tabindex="0">
             <div class="kov-kpi-cell-label">Menunggu ACC</div>
@@ -293,12 +298,21 @@
                 <input type="text" id="filterKeyword" class="form-control form-control-sm" placeholder="Nama, jabatan, NIK, divisi..." oninput="syncKeywordSearch(this.value)">
               </div>
             </div>
-            <div style="min-width: 180px; flex: 1;">
+            <div style="min-width: 165px; flex: 1;">
               <label for="filterOutlet" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #58665e;">Outlet / Unit</label>
               <select id="filterOutlet" class="form-select form-select-sm" onchange="applyAllFilters()">
                 <option value="">Semua Outlet (<%= outletsCount %>)</option>
                 <% outletSet.forEach(o => { %>
                   <option value="<%= o.toLowerCase() %>"><%= o %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div style="min-width: 155px; flex: 0.9;">
+              <label for="filterDivisi" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #58665e;">Divisi</label>
+              <select id="filterDivisi" class="form-select form-select-sm" onchange="applyAllFilters()">
+                <option value="">Semua Divisi (<%= divisiSet.length %>)</option>
+                <% divisiSet.forEach(d => { %>
+                  <option value="<%= d.toLowerCase() %>"><%= d %></option>
                 <% }); %>
               </select>
             </div>
@@ -336,8 +350,8 @@
           </li>
           <li class="nav-item" role="presentation">
             <button class="nav-link" id="tabKehadiran-tab" data-bs-toggle="tab" data-bs-target="#tabKehadiran" type="button" role="tab">
-              <span>Kehadiran, Lembur &amp; Cuti</span>
-              <span class="kov-tab-count"><%= absenRows.length %></span>
+              <span>Rekap &amp; Absen Mesin</span>
+              <span class="kov-tab-count"><%= autoRecapList.length || absenRows.length %></span>
             </button>
           </li>
           <li class="nav-item" role="presentation">
@@ -397,6 +411,7 @@
                     %>
                       <tr class="emp-directory-row"
                           data-outlet="<%= String(emp.nama_outlet || '').toLowerCase() %>"
+                          data-divisi="<%= String(emp.divisi || '').toLowerCase() %>"
                           data-acc-status="<%= accState %>">
                         <td class="ps-3 font-mono-num text-muted fw-semibold">#<%= emp.employee_no %></td>
                         <td>
@@ -574,11 +589,103 @@
             </div>
           </div>
 
-          <!-- TAB 3: KEHADIRAN, LEMBUR & CUTI -->
+          <!-- TAB 3: KEHADIRAN, REKAP MESIN, LEMBUR & CUTI -->
           <div class="tab-pane fade" id="tabKehadiran" role="tabpanel">
             <div class="kov-card mb-3">
               <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Rekap Absensi</h5>
+                <div>
+                  <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h5 class="kov-card-title m-0">Auto Rekap Absen Mesin (Toleransi Masuk 3 Menit)</h5>
+                    <span class="status-pill-modern pill-success font-mono-num" id="autoRecapVisibleBadge"><%= autoRecapList.length %> rekap unik</span>
+                    <% if (autoRecapSum.total_redundant_removed > 0) { %>
+                      <span class="badge bg-light text-secondary border font-mono-num" title="Tap ganda dalam jeda 5 menit otomatis disaring">
+                        <%= autoRecapSum.total_redundant_removed %> tap ganda disaring
+                      </span>
+                    <% } %>
+                  </div>
+                  <div class="small text-muted mt-1">
+                    Sumber langsung: <strong><%= onlineDevicesCount %>/<%= deviceList.length %> mesin online</strong> &bull;
+                    Anti-redundansi otomatis (1 baris per karyawan/hari, jeda tap ganda 5 menit)
+                  </div>
+                </div>
+                <a href="/admin/absensi" class="btn-kov-outline btn-kov-sm text-decoration-none">
+                  <i class="fas fa-server" aria-hidden="true"></i><span>Kelola Mesin</span>
+                </a>
+              </div>
+              <div class="table-responsive kov-scroll-table">
+                <table class="table kov-table align-middle mb-0" id="autoRecapTable">
+                  <thead>
+                    <tr>
+                      <th class="ps-3">Tanggal</th>
+                      <th>Karyawan</th>
+                      <th>Outlet &amp; Divisi</th>
+                      <th>Shift Jadwal</th>
+                      <th>Masuk Aktual</th>
+                      <th>Pulang Aktual</th>
+                      <th>Tap Raw</th>
+                      <th class="pe-3">Status Masuk (Tol. 3m)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% if (!autoRecapList.length) { %>
+                      <tr>
+                        <td colspan="8" class="kov-empty-cell">
+                          Belum ada data raw dari mesin absen yang terkoneksi. Pastikan mesin di <a href="/admin/absensi">/admin/absensi</a> sudah online &amp; tersinkron.
+                        </td>
+                      </tr>
+                    <% } %>
+                    <% autoRecapList.forEach(r => { %>
+                      <tr class="auto-recap-row"
+                          data-outlet="<%= String(r.nama_outlet || '').toLowerCase() %>"
+                          data-divisi="<%= String(r.divisi || '').toLowerCase() %>">
+                        <td class="ps-3 font-mono-num fw-semibold text-dark" style="white-space: nowrap;"><%= r.tanggal %></td>
+                        <td>
+                          <div class="fw-semibold text-dark"><%= r.nama_resmi %></div>
+                          <div class="small text-muted">#<%= r.employee_no %> &bull; <%= r.jabatan || 'Staff' %></div>
+                        </td>
+                        <td>
+                          <span class="status-pill pill-emerald"><%= r.nama_outlet %></span>
+                          <div class="small text-muted mt-1"><%= r.divisi %></div>
+                        </td>
+                        <td>
+                          <div class="small fw-semibold"><%= r.shift_nama %></div>
+                          <div class="small text-muted font-mono-num">
+                            <%= r.shift_jam_masuk !== '—' ? (r.shift_jam_masuk + ' - ' + r.shift_jam_pulang) : 'Jadwal belum diatur' %>
+                          </div>
+                        </td>
+                        <td class="font-mono-num fw-semibold text-dark"><%= r.jam_masuk_aktual %></td>
+                        <td class="font-mono-num text-muted"><%= r.jam_pulang_aktual %></td>
+                        <td class="font-mono-num small">
+                          <span class="badge bg-light text-secondary border">
+                            <%= r.unique_tap_count %> unik<%= r.redundant_removed > 0 ? ' / ' + r.raw_tap_count + ' raw' : '' %>
+                          </span>
+                        </td>
+                        <td class="pe-3">
+                          <% if (r.status_masuk === 'Tepat Waktu') { %>
+                            <span class="status-pill-modern pill-success">Tepat Waktu</span>
+                          <% } else if (r.status_masuk === 'Toleransi') { %>
+                            <span class="status-pill-modern pill-success">Toleransi (+<%= r.terlambat_menit %>m &le;3m)</span>
+                          <% } else if (r.status_masuk === 'Terlambat') { %>
+                            <span class="status-pill-modern pill-warning">Terlambat (+<%= r.terlambat_menit %>m)</span>
+                          <% } else if (r.status_masuk === 'Hadir (Hari Libur)') { %>
+                            <span class="status-pill-modern pill-info">Hadir (Libur)</span>
+                          <% } else { %>
+                            <span class="badge bg-light text-secondary border">Tanpa Jadwal</span>
+                          <% } %>
+                        </td>
+                      </tr>
+                    <% }); %>
+                    <tr id="autoRecapEmptyFilterRow" style="display: none;">
+                      <td colspan="8" class="kov-empty-cell">Tidak ada data rekap mesin yang cocok dengan filter Outlet / Divisi saat ini.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="kov-card mb-3">
+              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h5 class="kov-card-title m-0">Rekap Absensi AttendApp</h5>
                 <span class="badge bg-light text-secondary border font-mono-num"><%= absenRows.length %> baris</span>
               </div>
               <div class="table-responsive kov-scroll-table">
@@ -997,6 +1104,7 @@
     function applyAllFilters() {
       const q = (document.getElementById('filterKeyword')?.value || '').toLowerCase().trim();
       const outlet = (document.getElementById('filterOutlet')?.value || '').toLowerCase().trim();
+      const divisi = (document.getElementById('filterDivisi')?.value || '').toLowerCase().trim();
       const accStatus = (document.getElementById('filterAccStatus')?.value || '').toLowerCase().trim();
 
       // 1. Filter Employee Directory
@@ -1005,8 +1113,9 @@
       empRows.forEach(tr => {
         const textMatch = !q || tr.innerText.toLowerCase().includes(q);
         const outletMatch = !outlet || (tr.getAttribute('data-outlet') || '') === outlet;
+        const divisiMatch = !divisi || (tr.getAttribute('data-divisi') || '') === divisi;
         const accMatch = !accStatus || (tr.getAttribute('data-acc-status') || '') === accStatus;
-        const show = textMatch && outletMatch && accMatch;
+        const show = textMatch && outletMatch && divisiMatch && accMatch;
         tr.style.display = show ? '' : 'none';
         if (show) empVisible++;
       });
@@ -1015,15 +1124,33 @@
       const empEmpty = document.getElementById('empEmptyFilterRow');
       if (empEmpty) empEmpty.style.display = (empRows.length > 0 && empVisible === 0) ? '' : 'none';
 
-      // 2. Filter other searchable tables (Jadwal, Kehadiran, Evaluasi)
+      // 2. Filter Auto Rekap Absen Mesin
+      let recapVisible = 0;
+      const recapRows = document.querySelectorAll('#autoRecapTable tbody tr.auto-recap-row');
+      recapRows.forEach(tr => {
+        const textMatch = !q || tr.innerText.toLowerCase().includes(q);
+        const outletMatch = !outlet || (tr.getAttribute('data-outlet') || '') === outlet;
+        const divisiMatch = !divisi || (tr.getAttribute('data-divisi') || '') === divisi;
+        const show = textMatch && outletMatch && divisiMatch;
+        tr.style.display = show ? '' : 'none';
+        if (show) recapVisible++;
+      });
+      const recapBadge = document.getElementById('autoRecapVisibleBadge');
+      if (recapBadge) recapBadge.textContent = recapVisible + ' rekap unik';
+      const recapEmpty = document.getElementById('autoRecapEmptyFilterRow');
+      if (recapEmpty) recapEmpty.style.display = (recapRows.length > 0 && recapVisible === 0) ? '' : 'none';
+
+      // 3. Filter other searchable tables (Jadwal, AttendApp Absensi, Lembur, Cuti, Evaluasi)
       document.querySelectorAll('.searchable-table tbody tr').forEach(tr => {
         if (tr.querySelector('.kov-empty-cell')) return;
-        const textMatch = !q || tr.innerText.toLowerCase().includes(q);
-        const outletMatch = !outlet || tr.innerText.toLowerCase().includes(outlet);
-        tr.style.display = (textMatch && outletMatch) ? '' : 'none';
+        const rowText = tr.innerText.toLowerCase();
+        const textMatch = !q || rowText.includes(q);
+        const outletMatch = !outlet || rowText.includes(outlet);
+        const divisiMatch = !divisi || rowText.includes(divisi);
+        tr.style.display = (textMatch && outletMatch && divisiMatch) ? '' : 'none';
       });
 
-      // 3. Filter ACC Queue Table
+      // 4. Filter ACC Queue Table
       filterAccQueueTable(q);
     }
 
@@ -1052,8 +1179,10 @@
     function resetAllFilters() {
       syncKeywordSearch('');
       const outletEl = document.getElementById('filterOutlet');
+      const divisiEl = document.getElementById('filterDivisi');
       const accEl = document.getElementById('filterAccStatus');
       if (outletEl) outletEl.value = '';
+      if (divisiEl) divisiEl.value = '';
       if (accEl) accEl.value = '';
       applyAllFilters();
     }
