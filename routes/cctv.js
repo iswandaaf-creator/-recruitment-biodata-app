@@ -11,6 +11,14 @@ const {
   fetchCameraDetail,
   getLastSnapshotFromDb
 } = require('../services/hikConnectService');
+const {
+  isFfmpegAvailable,
+  saveStreamConfig,
+  getSanitizedStreamConfigs,
+  getStreamConfig,
+  buildRtspUrl,
+  streamRtspAsMjpeg
+} = require('../services/cctvStreamService');
 
 const router = express.Router();
 
@@ -31,6 +39,8 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       snapshot = await getLastSnapshotFromDb();
     }
 
+    const streamConfigs = await getSanitizedStreamConfigs();
+
     res.render('cctv_admin', {
       active: 'cctv',
       user: req.session.user,
@@ -38,6 +48,8 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       hasPassword: Boolean(cfg.password),
       snapshot,
       liveError,
+      streamConfigs,
+      ffmpegAvailable: isFfmpegAvailable(),
       success: req.query.success || null,
       error: req.query.error || null
     });
@@ -49,6 +61,8 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       hasPassword: false,
       snapshot: null,
       liveError: err.message,
+      streamConfigs: {},
+      ffmpegAvailable: false,
       success: null,
       error: 'Gagal memuat dashboard monitoring CCTV: ' + err.message
     });
@@ -123,6 +137,67 @@ router.post('/admin/cctv/api/config', requireCctvAuth, async (req, res) => {
     });
   } catch (err) {
     return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// GET /admin/cctv/api/stream-configs — List sanitized stream configs
+router.get('/admin/cctv/api/stream-configs', requireCctvAuth, async (req, res) => {
+  try {
+    const configs = await getSanitizedStreamConfigs();
+    return res.json({ success: true, configs, ffmpegAvailable: isFfmpegAvailable() });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /admin/cctv/api/stream-config — Save stream config for a device channel
+router.post('/admin/cctv/api/stream-config', requireCctvAuth, async (req, res) => {
+  try {
+    const saved = await saveStreamConfig(req.body || {});
+    return res.json({ success: true, config: saved });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// GET /admin/cctv/api/stream/:serial/:channel — Live MJPEG relay (for RTSP) or redirect (for HTTP/HLS)
+router.get('/admin/cctv/api/stream/:serial/:channel', requireCctvAuth, async (req, res) => {
+  const { serial, channel } = req.params;
+  const chNo = Number(channel) || 1;
+  try {
+    const cfg = await getStreamConfig(serial, chNo);
+    if (!cfg) {
+      return res.status(404).json({ success: false, error: 'Konfigurasi stream kamera belum diatur.' });
+    }
+
+    if (cfg.mode === 'custom_url' && cfg.customUrl && !cfg.customUrl.startsWith('rtsp://')) {
+      return res.redirect(cfg.customUrl);
+    }
+
+    let device = null;
+    try {
+      const snap = await fetchHikConnectDevices({ forceRefresh: false });
+      device = snap.devices.find(d => d.deviceSerial === serial) || null;
+    } catch {
+      const snap = await getLastSnapshotFromDb();
+      device = snap?.devices?.find(d => d.deviceSerial === serial) || null;
+    }
+
+    const rtspUrl = buildRtspUrl(cfg, device);
+    if (!rtspUrl) {
+      return res.status(400).json({ success: false, error: 'URL RTSP tidak lengkap (isi Verification Code / Password kamera dan IP/Host).' });
+    }
+
+    if (!isFfmpegAvailable()) {
+      return res.status(503).json({
+        success: false,
+        error: 'FFmpeg tidak terpasang di server ini untuk transcode RTSP ke MJPEG. Gunakan URL HLS/go2rtc/MediaMTX atau pasang FFmpeg di server.'
+      });
+    }
+
+    return streamRtspAsMjpeg(rtspUrl, req, res);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 

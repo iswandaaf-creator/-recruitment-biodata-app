@@ -107,6 +107,52 @@
     .cctv-channel-row:last-child {
       margin-bottom: 0;
     }
+    .cctv-player-stage {
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #cbd5e1;
+    }
+    .cctv-player-stage img,
+    .cctv-player-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000000;
+    }
+    .cctv-live-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(220, 38, 38, 0.9);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+      z-index: 2;
+    }
+    .cctv-multiview-tile {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .cctv-multiview-head {
+      padding: 8px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -173,9 +219,15 @@
               &bull; Sinkron terakhir: <strong id="lblSyncedAt"><%= snapshot && snapshot.syncedAt ? new Date(snapshot.syncedAt).toLocaleString('id-ID') : '-' %></strong>
             </p>
           </div>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" id="badgeConnection">
-            <i class="fas fa-cloud me-1" aria-hidden="true"></i> Hik-Connect Cloud API
-          </span>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn-kov-outline" id="btnToggleViewMode" onclick="toggleViewMode()">
+              <i class="fas fa-table-cells" aria-hidden="true"></i>
+              <span id="lblViewMode">Live View Grid</span>
+            </button>
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+              <i class="fas fa-cloud me-1" aria-hidden="true"></i> Hik-Connect Cloud
+            </span>
+          </div>
         </div>
 
         <!-- KPI Strip -->
@@ -228,8 +280,20 @@
         </div>
 
         <!-- Device Grid -->
-        <div class="row g-3" id="cctvDeviceGrid">
-          <!-- Rendered by client JS from initialSnapshot / API -->
+        <div class="row g-3" id="cctvDeviceGrid"></div>
+
+        <!-- Multi-View Live Grid (hidden by default) -->
+        <div class="d-none" id="cctvLiveGridContainer">
+          <div class="alert alert-info py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="font-size: 12.5px;">
+            <span>
+              <i class="fas fa-circle-info me-1" aria-hidden="true"></i>
+              Menampilkan kamera yang sudah memiliki konfigurasi Live Stream (HLS/go2rtc/MJPEG atau RTSP).
+              <% if (!ffmpegAvailable) { %>
+                <strong>Catatan:</strong> FFmpeg belum terpasang di server ini, gunakan URL Web Stream (HLS/go2rtc/MediaMTX) atau buka Hik-Connect Web.
+              <% } %>
+            </span>
+          </div>
+          <div class="row g-3" id="cctvLiveGrid"></div>
         </div>
       </div>
     </main>
@@ -250,15 +314,94 @@
           <div class="cctv-meta-grid mb-3" id="modalDevMeta"></div>
           <div class="d-flex align-items-center justify-content-between mb-2">
             <h6 class="fw-bold mb-0" style="font-size: 13.5px;">Daftar Channel Kamera</h6>
-            <small class="text-muted">Klik RTSP untuk menyalin URL stream jaringan lokal</small>
+            <small class="text-muted">Klik <strong>Live</strong> untuk menonton atau mengatur sumber stream</small>
           </div>
           <div id="modalDevChannelsList"></div>
         </div>
         <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
-          <a href="https://isgp.hik-connect.com" target="_blank" rel="noopener noreferrer" class="btn-kov-primary">
-            <i class="fas fa-play" aria-hidden="true"></i> Buka Live View di Hik-Connect Web
+          <a href="https://isgp.hik-connect.com" target="_blank" rel="noopener noreferrer" class="btn-kov-outline">
+            <i class="fas fa-up-right-from-square" aria-hidden="true"></i> Hik-Connect Web
           </a>
           <button type="button" class="btn-kov-outline" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Live Stream Player & Stream Config -->
+  <div class="modal fade" id="modalLivePlayer" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="livePlayerTitle">Live Streaming CCTV</h5>
+            <small class="text-muted" id="livePlayerSub">-</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup" onclick="stopLivePlayer()"></button>
+        </div>
+        <div class="modal-body">
+          <div class="cctv-player-stage mb-3" id="livePlayerStage">
+            <div class="text-center p-4">
+              <i class="fas fa-video fa-2x mb-2 opacity-50"></i>
+              <div class="fw-semibold">Pilih atau atur sumber stream di bawah</div>
+            </div>
+          </div>
+
+          <div class="card border rounded-3 p-3 bg-light-subtle">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="fw-bold" style="font-size: 13.5px;"><i class="fas fa-sliders me-1 text-success"></i> Pengaturan Sumber Live Stream</span>
+              <span class="badge bg-secondary-subtle text-secondary" style="font-size: 11px;">
+                FFmpeg Relay: <%= ffmpegAvailable ? 'Aktif' : 'Tidak Terpasang' %>
+              </span>
+            </div>
+            <div id="streamConfigAlert" class="alert d-none mb-2 py-2" style="font-size: 12.5px;"></div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-4">
+                <label class="form-label fw-semibold" style="font-size: 12px;">Mode Sumber Stream</label>
+                <select class="form-select form-select-sm" id="cfgStreamMode" onchange="toggleStreamModeFields()">
+                  <option value="custom_url">Web Stream URL (HLS .m3u8 / go2rtc / MJPEG)</option>
+                  <option value="auto_rtsp">RTSP Direct / Relay (IP + Verification Code)</option>
+                </select>
+              </div>
+              <div class="col-md-8" id="wrapCustomUrl">
+                <label class="form-label fw-semibold" style="font-size: 12px;">URL Stream (HLS `.m3u8`, MP4, MJPEG HTTP, atau `rtsp://`)</label>
+                <input type="text" class="form-control form-control-sm" id="cfgCustomUrl" placeholder="Contoh: https://cctv.kovgroups.com/api/stream.m3u8?src=kasir">
+              </div>
+            </div>
+
+            <div class="row g-2 d-none" id="wrapAutoRtsp">
+              <div class="col-md-3">
+                <label class="form-label fw-semibold" style="font-size: 12px;">IP / Host Kamera</label>
+                <input type="text" class="form-control form-control-sm" id="cfgRtspHost" placeholder="192.168.x.x / WAN IP">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label fw-semibold" style="font-size: 12px;">Port RTSP</label>
+                <input type="number" class="form-control form-control-sm" id="cfgRtspPort" value="554">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label fw-semibold" style="font-size: 12px;">Username</label>
+                <input type="text" class="form-control form-control-sm" id="cfgRtspUser" value="admin">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-semibold" style="font-size: 12px;">Verification Code / Password</label>
+                <input type="password" class="form-control form-control-sm" id="cfgRtspPass" placeholder="Kode verifikasi di stiker">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label fw-semibold" style="font-size: 12px;">Kualitas</label>
+                <select class="form-select form-select-sm" id="cfgStreamType">
+                  <option value="02">Sub Stream (Lancar)</option>
+                  <option value="01">Main Stream (HD)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-3">
+              <button type="button" class="btn-kov-primary py-1 px-3" onclick="saveAndPlayStream(this)">
+                <i class="fas fa-play" aria-hidden="true"></i> Simpan &amp; Putar Live
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -302,9 +445,13 @@
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script>
     const CSRF_TOKEN = <%- JSON.stringify(typeof csrfToken !== 'undefined' ? csrfToken : '') %>;
+    const FFMPEG_AVAILABLE = <%- JSON.stringify(Boolean(ffmpegAvailable)) %>;
     let currentSnapshot = <%- JSON.stringify(snapshot || null) %>;
+    let streamConfigs = <%- JSON.stringify(streamConfigs || {}) %>;
     let activeStatusFilter = 'all';
     let activeCategoryFilter = 'all';
+    let viewMode = 'devices'; // 'devices' | 'live'
+    let activeLiveTarget = { serial: '', channelNo: 1, name: '' };
 
     function esc(str) {
       return String(str ?? '')
@@ -313,6 +460,24 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function toggleViewMode() {
+      viewMode = viewMode === 'devices' ? 'live' : 'devices';
+      const devGrid = document.getElementById('cctvDeviceGrid');
+      const liveCont = document.getElementById('cctvLiveGridContainer');
+      const lbl = document.getElementById('lblViewMode');
+      if (viewMode === 'live') {
+        devGrid.classList.add('d-none');
+        liveCont.classList.remove('d-none');
+        lbl.textContent = 'Daftar Perangkat';
+        renderLiveGrid();
+      } else {
+        liveCont.classList.add('d-none');
+        document.getElementById('cctvLiveGrid').innerHTML = ''; // stop background streams
+        devGrid.classList.remove('d-none');
+        lbl.textContent = 'Live View Grid';
+      }
     }
 
     function setStatusFilter(status, btn) {
@@ -348,11 +513,8 @@
         }
         if (q) {
           const hay = [
-            d.name,
-            d.deviceSerial,
-            d.deviceType,
-            d.connection?.localIp,
-            d.connection?.wanIp,
+            d.name, d.deviceSerial, d.deviceType,
+            d.connection?.localIp, d.connection?.wanIp,
             ...(d.channels || []).map(c => c.name)
           ].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
@@ -384,6 +546,7 @@
         const chCount = (d.channels && d.channels.length) ? d.channels.length : (d.channelNumber || 1);
         const storageTxt = d.health?.diskTotalGB > 0 ? `${d.health.diskTotalGB} GB` : 'Cloud / NVR';
         const isNvr = (d.deviceCategory || '').toUpperCase().includes('NVR') || chCount > 1;
+        const firstCh = (d.channels && d.channels[0]) ? d.channels[0].channelNo : 1;
         return `
           <div class="col-12 col-md-6 col-xl-4">
             <div class="cctv-card">
@@ -422,16 +585,70 @@
               </div>
 
               <div class="d-flex align-items-center justify-content-between gap-2 pt-2" style="border-top: 1px solid #f1f5f9;">
-                <span class="text-muted" style="font-size: 11.5px;">
-                  ${d.health?.isEncrypt ? '<i class="fas fa-lock text-success me-1"></i>Terenkripsi' : '<i class="fas fa-lock-open text-warning me-1"></i>Non-Enkripsi'}
-                </span>
+                <button type="button" class="btn-kov-primary py-1 px-2" style="font-size: 12px;" onclick="openLivePlayer('${esc(d.deviceSerial)}', ${firstCh}, '${esc(d.name)}')">
+                  <i class="fas fa-play" aria-hidden="true"></i> Live
+                </button>
                 <button type="button" class="btn-kov-outline py-1 px-2" style="font-size: 12px;" onclick="openDeviceModal('${esc(d.deviceSerial)}')">
-                  <i class="fas fa-list-ul" aria-hidden="true"></i> Detail &amp; Channel (${chCount})
+                  <i class="fas fa-list-ul" aria-hidden="true"></i> Channel (${chCount})
                 </button>
               </div>
             </div>
           </div>`;
       }).join('');
+    }
+
+    function renderLiveGrid() {
+      const grid = document.getElementById('cctvLiveGrid');
+      const entries = Object.values(streamConfigs || {});
+      if (!entries.length) {
+        grid.innerHTML = `
+          <div class="col-12">
+            <div class="cctv-card text-center py-5">
+              <div class="text-muted mb-2"><i class="fas fa-tv fa-2x"></i></div>
+              <div class="fw-bold">Belum ada kamera yang dikonfigurasi untuk Live View Grid</div>
+              <div class="text-muted" style="font-size: 13px;">Klik tombol <strong>Live</strong> pada salah satu perangkat untuk memasukkan URL Stream atau RTSP kamera.</div>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const devices = currentSnapshot?.devices || [];
+      grid.innerHTML = entries.map(cfg => {
+        const dev = devices.find(d => d.deviceSerial === cfg.serial);
+        const chObj = dev?.channels?.find(c => c.channelNo === cfg.channelNo);
+        const title = chObj ? `${dev.name} — ${chObj.name}` : `${dev ? dev.name : cfg.serial} (CH ${cfg.channelNo})`;
+        const mediaHtml = buildPlayerMediaHtml(cfg);
+        return `
+          <div class="col-12 col-md-6">
+            <div class="cctv-multiview-tile">
+              <div class="cctv-multiview-head">
+                <span class="text-truncate"><span class="cctv-status-dot online me-1"></span> ${esc(title)}</span>
+                <button type="button" class="btn-kov-outline py-0 px-2" style="font-size: 11px;" onclick="openLivePlayer('${esc(cfg.serial)}', ${cfg.channelNo}, '${esc(title)}')">
+                  <i class="fas fa-expand"></i>
+                </button>
+              </div>
+              <div class="cctv-player-stage">
+                <span class="cctv-live-badge">LIVE</span>
+                ${mediaHtml}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function buildPlayerMediaHtml(cfg) {
+      if (!cfg) return '';
+      if (cfg.mode === 'custom_url' && cfg.customUrl) {
+        const u = cfg.customUrl.toLowerCase();
+        if (u.endsWith('.m3u8') || u.endsWith('.mp4') || u.endsWith('.webm') || u.includes('m3u8')) {
+          return `<video src="${esc(cfg.customUrl)}" autoplay muted playsinline controls></video>`;
+        }
+        if (u.startsWith('http://') || u.startsWith('https://')) {
+          return `<img src="${esc(cfg.customUrl)}" alt="Live Stream">`;
+        }
+      }
+      // Fallback to backend MJPEG relay for RTSP
+      return `<img src="/admin/cctv/api/stream/${encodeURIComponent(cfg.serial)}/${encodeURIComponent(cfg.channelNo)}?t=${Date.now()}" alt="Live Stream">`;
     }
 
     function openDeviceModal(serial) {
@@ -452,10 +669,7 @@
       `;
 
       const channels = (dev.channels && dev.channels.length) ? dev.channels : [{
-        name: dev.name,
-        channelNo: 1,
-        globalState: dev.online ? 1 : 0,
-        videoLevel: 2
+        name: dev.name, channelNo: 1, globalState: dev.online ? 1 : 0, videoLevel: 2
       }];
 
       const localIp = dev.connection?.localIp || '192.168.1.x';
@@ -472,19 +686,128 @@
               </div>
               <div class="text-muted text-truncate" style="font-size: 11px; font-family: monospace;">${esc(rtspUrl)}</div>
             </div>
-            <button type="button" class="btn-kov-outline py-1 px-2 flex-shrink-0" style="font-size: 11.5px;" onclick="copyRtsp('${esc(rtspUrl)}', this)">
-              <i class="fas fa-copy" aria-hidden="true"></i> Salin RTSP
-            </button>
+            <div class="d-flex gap-1 flex-shrink-0">
+              <button type="button" class="btn-kov-primary py-1 px-2" style="font-size: 11.5px;" onclick="openLivePlayer('${esc(dev.deviceSerial)}', ${ch.channelNo}, '${esc(dev.name + ' - ' + ch.name)}')">
+                <i class="fas fa-play" aria-hidden="true"></i> Live
+              </button>
+              <button type="button" class="btn-kov-outline py-1 px-2" style="font-size: 11.5px;" onclick="copyRtsp('${esc(rtspUrl)}', this)">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>`;
       }).join('');
 
       new bootstrap.Modal(document.getElementById('modalDeviceChannels')).show();
     }
 
+    function toggleStreamModeFields() {
+      const mode = document.getElementById('cfgStreamMode').value;
+      document.getElementById('wrapCustomUrl').classList.toggle('d-none', mode !== 'custom_url');
+      document.getElementById('wrapAutoRtsp').classList.toggle('d-none', mode !== 'auto_rtsp');
+    }
+
+    function openLivePlayer(serial, channelNo, title) {
+      const chModal = bootstrap.Modal.getInstance(document.getElementById('modalDeviceChannels'));
+      if (chModal) chModal.hide();
+
+      activeLiveTarget = { serial, channelNo: Number(channelNo) || 1, name: title };
+      document.getElementById('livePlayerTitle').textContent = title || `${serial} (CH ${channelNo})`;
+      document.getElementById('livePlayerSub').textContent = `Serial: ${serial} • Channel ${channelNo}`;
+      document.getElementById('streamConfigAlert').classList.add('d-none');
+
+      const dev = (currentSnapshot?.devices || []).find(d => d.deviceSerial === serial);
+      const cfg = streamConfigs[`${serial}_${channelNo}`];
+
+      document.getElementById('cfgStreamMode').value = cfg?.mode || 'custom_url';
+      document.getElementById('cfgCustomUrl').value = cfg?.customUrl || '';
+      document.getElementById('cfgRtspHost').value = cfg?.rtspHost || dev?.connection?.localIp || dev?.connection?.wanIp || '';
+      document.getElementById('cfgRtspPort').value = cfg?.rtspPort || 554;
+      document.getElementById('cfgRtspUser').value = cfg?.rtspUsername || 'admin';
+      document.getElementById('cfgRtspPass').value = '';
+      document.getElementById('cfgStreamType').value = cfg?.streamType || '02';
+      toggleStreamModeFields();
+
+      renderLivePlayerStage(cfg);
+      new bootstrap.Modal(document.getElementById('modalLivePlayer')).show();
+    }
+
+    function renderLivePlayerStage(cfg) {
+      const stage = document.getElementById('livePlayerStage');
+      if (!cfg || (cfg.mode === 'custom_url' && !cfg.customUrl) || (cfg.mode === 'auto_rtsp' && !cfg.hasPassword)) {
+        stage.innerHTML = `
+          <div class="text-center p-4">
+            <i class="fas fa-video fa-2x mb-2 opacity-50"></i>
+            <div class="fw-semibold">Sumber stream untuk channel ini belum diatur</div>
+            <div style="font-size: 12.5px; opacity: 0.75;">Masukkan URL Web Stream (HLS/go2rtc/MJPEG) atau konfigurasi RTSP di panel bawah lalu klik <strong>Simpan &amp; Putar Live</strong>.</div>
+          </div>`;
+        return;
+      }
+
+      if (cfg.mode === 'auto_rtsp' && !FFMPEG_AVAILABLE) {
+        stage.innerHTML = `
+          <div class="text-center p-4">
+            <i class="fas fa-triangle-exclamation fa-2x mb-2 text-warning"></i>
+            <div class="fw-semibold">FFmpeg belum terpasang di server VPS</div>
+            <div style="font-size: 12.5px; opacity: 0.8;">Untuk memutar RTSP langsung di browser, gunakan URL HLS/go2rtc/MediaMTX di mode <strong>Web Stream URL</strong> atau pasang <code>ffmpeg</code> di server.</div>
+          </div>`;
+        return;
+      }
+
+      stage.innerHTML = `<span class="cctv-live-badge">LIVE</span>${buildPlayerMediaHtml(cfg)}`;
+    }
+
+    function stopLivePlayer() {
+      const stage = document.getElementById('livePlayerStage');
+      if (stage) stage.innerHTML = '';
+    }
+
+    document.getElementById('modalLivePlayer').addEventListener('hidden.bs.modal', stopLivePlayer);
+
+    async function saveAndPlayStream(btn) {
+      const alertEl = document.getElementById('streamConfigAlert');
+      btn.disabled = true;
+      try {
+        const payload = {
+          serial: activeLiveTarget.serial,
+          channelNo: activeLiveTarget.channelNo,
+          mode: document.getElementById('cfgStreamMode').value,
+          customUrl: document.getElementById('cfgCustomUrl').value,
+          rtspHost: document.getElementById('cfgRtspHost').value,
+          rtspPort: document.getElementById('cfgRtspPort').value,
+          rtspUsername: document.getElementById('cfgRtspUser').value,
+          rtspPassword: document.getElementById('cfgRtspPass').value,
+          streamType: document.getElementById('cfgStreamType').value
+        };
+        const res = await fetch('/admin/cctv/api/stream-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (!json.success) {
+          alertEl.className = 'alert alert-danger mb-2 py-2';
+          alertEl.textContent = json.error || 'Gagal menyimpan konfigurasi stream.';
+          alertEl.classList.remove('d-none');
+          return;
+        }
+        streamConfigs[`${activeLiveTarget.serial}_${activeLiveTarget.channelNo}`] = json.config;
+        alertEl.className = 'alert alert-success mb-2 py-2';
+        alertEl.textContent = 'Konfigurasi stream tersimpan!';
+        alertEl.classList.remove('d-none');
+        renderLivePlayerStage(json.config);
+      } catch (err) {
+        alertEl.className = 'alert alert-danger mb-2 py-2';
+        alertEl.textContent = err.message;
+        alertEl.classList.remove('d-none');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     function copyRtsp(url, btn) {
       navigator.clipboard.writeText(url).then(() => {
         const orig = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-check text-success"></i> Tersalin';
+        btn.innerHTML = '<i class="fas fa-check text-success"></i>';
         setTimeout(() => { btn.innerHTML = orig; }, 1500);
       });
     }
@@ -583,7 +906,6 @@
       }
     }
 
-    // Initial render
     applyCctvFilters();
   </script>
 </body>
