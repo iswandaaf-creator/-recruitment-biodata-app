@@ -12704,3 +12704,63 @@ html:not([data-theme="dark"]) .nav-pills .nav-link.active {
 
 
 
+
+/* ==========================================================================
+   RESPONSIVE & INTERACTION PERFORMANCE POLISH
+   ========================================================================== */
+html, body {
+  overflow-x: hidden;
+}
+
+.kov-app-shell,
+.kov-main-content {
+  min-width: 0;
+  max-width: 100%;
+}
+
+button, a, select, input, [role="button"] {
+  touch-action: manipulation;
+}
+
+.table-responsive {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Evenly distribute 4 or 5 KPI cells without orphan rows */
+.kov-kpi-strip {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)) !important;
+}
+
+@media (max-width: 991.98px) {
+  .kov-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .atelier-topbar {
+    padding: 0 16px !important;
+    gap: 10px !important;
+  }
+  .atelier-search-box {
+    width: 170px !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .kov-kpi-strip {
+    grid-template-columns: 1fr !important;
+  }
+  .atelier-topbar {
+    height: auto !important;
+    min-height: 56px !important;
+    padding: 10px 14px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .atelier-search-box {
+    width: auto !important;
+    min-width: 120px !important;
+    flex: 1 1 130px !important;
+  }
+  .kov-page-title {
+    font-size: 1.2rem !important;
+  }
+}

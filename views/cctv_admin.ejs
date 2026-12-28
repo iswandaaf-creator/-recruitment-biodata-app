@@ -486,6 +486,13 @@
       document.querySelectorAll('#filterStatusBar [data-status]').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       applyCctvFilters();
+    // Non-blocking background refresh if snapshot is older than 60s
+    (function() {
+      const syncedAt = currentSnapshot && currentSnapshot.syncedAt ? new Date(currentSnapshot.syncedAt).getTime() : 0;
+      if (!syncedAt || (Date.now() - syncedAt > 60000)) {
+        setTimeout(() => syncHikConnect(false), 120);
+      }
+    })();
     }
 
     function setCategoryFilter(cat, btn) {
@@ -498,6 +505,13 @@
         if (btn) btn.classList.add('active');
       }
       applyCctvFilters();
+    // Non-blocking background refresh if snapshot is older than 60s
+    (function() {
+      const syncedAt = currentSnapshot && currentSnapshot.syncedAt ? new Date(currentSnapshot.syncedAt).getTime() : 0;
+      if (!syncedAt || (Date.now() - syncedAt > 60000)) {
+        setTimeout(() => syncHikConnect(false), 120);
+      }
+    })();
     }
 
     function applyCctvFilters() {
@@ -859,6 +873,13 @@
       document.getElementById('kpiStorage').textContent = (data.summary?.totalStorageGB ?? 0) + ' GB';
       document.getElementById('liveErrorBanner').classList.add('d-none');
       applyCctvFilters();
+    // Non-blocking background refresh if snapshot is older than 60s
+    (function() {
+      const syncedAt = currentSnapshot && currentSnapshot.syncedAt ? new Date(currentSnapshot.syncedAt).getTime() : 0;
+      if (!syncedAt || (Date.now() - syncedAt > 60000)) {
+        setTimeout(() => syncHikConnect(false), 120);
+      }
+    })();
     }
 
     async function syncHikConnect(forceRefresh) {
@@ -942,6 +963,13 @@
     }
 
     applyCctvFilters();
+    // Non-blocking background refresh if snapshot is older than 60s
+    (function() {
+      const syncedAt = currentSnapshot && currentSnapshot.syncedAt ? new Date(currentSnapshot.syncedAt).getTime() : 0;
+      if (!syncedAt || (Date.now() - syncedAt > 60000)) {
+        setTimeout(() => syncHikConnect(false), 120);
+      }
+    })();
   </script>
 </body>
 </html>

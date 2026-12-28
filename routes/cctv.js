@@ -25,18 +25,19 @@ const router = express.Router();
 // Accessible by Superadmin, Admin, IT, and Operasional
 const requireCctvAuth = requireRoles(['superadmin', 'admin', 'it', 'operasional', 'admin_operasional']);
 
-// GET /admin/cctv — Render CCTV Monitoring Dashboard
+// GET /admin/cctv — Render CCTV Monitoring Dashboard immediately from snapshot/cache
 router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
   try {
     const cfg = await getHikConnectConfig();
-    let snapshot = null;
+    let snapshot = await getLastSnapshotFromDb();
     let liveError = null;
 
-    try {
-      snapshot = await fetchHikConnectDevices({ forceRefresh: req.query.refresh === '1' });
-    } catch (err) {
-      liveError = err.message;
-      snapshot = await getLastSnapshotFromDb();
+    if (!snapshot || req.query.refresh === '1') {
+      try {
+        snapshot = await fetchHikConnectDevices({ forceRefresh: req.query.refresh === '1' });
+      } catch (err) {
+        liveError = err.message;
+      }
     }
 
     const streamConfigs = await getSanitizedStreamConfigs();
