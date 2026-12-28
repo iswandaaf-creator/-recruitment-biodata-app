@@ -443,6 +443,7 @@
   </div>
 
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/vendor/hls/hls.min.js"></script>
   <script>
     const CSRF_TOKEN = <%- JSON.stringify(typeof csrfToken !== 'undefined' ? csrfToken : '') %>;
     const FFMPEG_AVAILABLE = <%- JSON.stringify(Boolean(ffmpegAvailable)) %>;
@@ -634,13 +635,20 @@
             </div>
           </div>`;
       }).join('');
+      initHlsPlayers(grid);
     }
 
     function buildPlayerMediaHtml(cfg) {
       if (!cfg) return '';
       if (cfg.mode === 'custom_url' && cfg.customUrl) {
         const u = cfg.customUrl.toLowerCase();
-        if (u.endsWith('.m3u8') || u.endsWith('.mp4') || u.endsWith('.webm') || u.includes('m3u8')) {
+        if (u.includes('stream.html') || u.includes('webrtc.html')) {
+          return `<iframe src="${esc(cfg.customUrl)}" style="width:100%;height:100%;border:0;background:#000;" allow="autoplay; fullscreen"></iframe>`;
+        }
+        if (u.endsWith('.m3u8') || u.includes('m3u8')) {
+          return `<video data-hls-url="${esc(cfg.customUrl)}" autoplay muted playsinline controls></video>`;
+        }
+        if (u.endsWith('.mp4') || u.endsWith('.webm')) {
           return `<video src="${esc(cfg.customUrl)}" autoplay muted playsinline controls></video>`;
         }
         if (u.startsWith('http://') || u.startsWith('https://')) {
@@ -649,6 +657,31 @@
       }
       // Fallback to backend MJPEG relay for RTSP
       return `<img src="/admin/cctv/api/stream/${encodeURIComponent(cfg.serial)}/${encodeURIComponent(cfg.channelNo)}?t=${Date.now()}" alt="Live Stream">`;
+    }
+
+    const activeHlsInstances = [];
+    function destroyActiveHls() {
+      while (activeHlsInstances.length) {
+        try { activeHlsInstances.pop().destroy(); } catch {}
+      }
+    }
+
+    function initHlsPlayers(containerEl) {
+      if (!containerEl) return;
+      containerEl.querySelectorAll('video[data-hls-url]').forEach(video => {
+        const url = video.getAttribute('data-hls-url');
+        if (!url) return;
+        if (window.Hls && Hls.isSupported()) {
+          const hls = new Hls({ lowLatencyMode: true });
+          hls.loadSource(url);
+          hls.attachMedia(video);
+          hls.on(Hls.Events.MANIFEST_PARSED, () => { video.play().catch(() => {}); });
+          activeHlsInstances.push(hls);
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = url;
+          video.play().catch(() => {});
+        }
+      });
     }
 
     function openDeviceModal(serial) {
@@ -754,9 +787,11 @@
       }
 
       stage.innerHTML = `<span class="cctv-live-badge">LIVE</span>${buildPlayerMediaHtml(cfg)}`;
+      initHlsPlayers(stage);
     }
 
     function stopLivePlayer() {
+      destroyActiveHls();
       const stage = document.getElementById('livePlayerStage');
       if (stage) stage.innerHTML = '';
     }

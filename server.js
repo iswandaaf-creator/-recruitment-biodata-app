@@ -259,7 +259,7 @@ app.use(helmet({
       fontSrc: ["'self'", "fonts.gstatic.com"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'", "blob:", "https:"],
-      frameSrc: ["'none'"],
+      frameSrc: ["'self'", "https:"],
     },
   },
 }));
