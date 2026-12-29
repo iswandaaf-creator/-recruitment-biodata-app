@@ -327,9 +327,10 @@ module.exports = function () {
         return res.status(403).json({ success: false, error: 'Pengajuan akun Anda ditolak oleh Super Admin.' });
       }
       const { token, expiresAt } = createMobileToken(user.id);
+      const baseProfile = getMobileUserProfile(user);
       const profile = {
-        ...getMobileUserProfile(user),
-        ticket_permissions: getTicketPermissions(user)
+        ...baseProfile,
+        ticket_permissions: getTicketPermissions(baseProfile)
       };
       res.json({
         success: true,
@@ -400,9 +401,16 @@ module.exports = function () {
       if (!manifest) {
         return res.status(404).json({ success: false, error: 'Bundle OTA belum tersedia di server.' });
       }
+      const currentUpdateId = String(req.headers['expo-current-update-id'] || '').trim();
       res.setHeader('expo-protocol-version', '1');
       res.setHeader('expo-sfv-version', '0');
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      if (currentUpdateId && currentUpdateId === manifest.id) {
+        const boundary = 'kov-ota-boundary';
+        const body = `--${boundary}\r\nContent-Disposition: form-data; name="directive"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n{"type":"noUpdateAvailable"}\r\n--${boundary}--\r\n`;
+        res.setHeader('Content-Type', `multipart/mixed; boundary=${boundary}`);
+        return res.end(body);
+      }
       res.setHeader('Content-Type', 'application/expo+json; charset=utf-8');
       return res.end(JSON.stringify(manifest));
     } catch (err) {
@@ -417,9 +425,10 @@ module.exports = function () {
 
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
     const u = req.mobileUser;
+    const baseProfile = getMobileUserProfile(u);
     const profile = {
-      ...getMobileUserProfile(u),
-      ticket_permissions: getTicketPermissions(u)
+      ...baseProfile,
+      ticket_permissions: getTicketPermissions(baseProfile)
     };
     const role = String(u.role || '').toLowerCase();
     const canViewAll = ['superadmin', 'admin', 'hr', 'operasional', 'admin_operasional'].includes(role);
