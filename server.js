@@ -436,7 +436,7 @@ app.use((req, res, next) => {
     '/iclock/cdata',
     '/api/absensi/hikvision/push'
   ];
-  if (publicExemptions.includes(req.path) || req.path.startsWith('/api/absensi/hikvision/push/')) {
+  if (publicExemptions.includes(req.path) || req.path.startsWith('/api/absensi/hikvision/push/') || req.path.startsWith('/api/mobile/')) {
     return next();
   }
 
@@ -572,6 +572,7 @@ app.use((req, res, next) => {
     req.path === '/karyawan/daftar' ||
     req.path === '/api/absensi/hikvision/push' ||
     req.path.startsWith('/api/absensi/hikvision/push/') ||
+    req.path.startsWith('/api/mobile/') ||
     req.path.startsWith('/api/operasional/export/pdf/') ||
     req.path.startsWith('/api/operasional/surat-tugas/export/pdf/')
   ) {

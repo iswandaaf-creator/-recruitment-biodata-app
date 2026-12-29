@@ -1,12 +1,15 @@
 /**
- * Selfie & Location Attendance Routes (/absen-selfie & /api/absen-selfie/*)
+ * Selfie & Location Attendance Routes (/absen-selfie, /api/absen-selfie/*, /api/mobile/*)
+ * Strict RBAC:
+ * - Only Super Admin or accounts explicitly approved by Super Admin (can_edit_selfie = 1) can edit logs/settings.
+ * - HRD (role 'admin') can only view logs & create selfie accounts (cannot edit logs or grant edit permissions).
  */
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { requireAuth, requireRoles, requireSuperAdmin } = require('../middleware/auth');
-const requireAttendanceRole = requireRoles(['superadmin', 'admin', 'operasional', 'admin_operasional', 'it']);
 const {
   SELFIE_DIR,
   getSelfieSettings,
@@ -14,23 +17,60 @@ const {
   createSelfieLog,
   listSelfieLogs,
   updateSelfieLog,
-  deleteSelfieLog
+  deleteSelfieLog,
+  isUserAllowedToEditSelfie,
+  setUserSelfieEditPermission,
+  listSelfieAccounts,
+  createMobileToken,
+  getUserByMobileToken
 } = require('../services/selfieAttendanceService');
+
+const requireCanEditSelfie = (req, res, next) => {
+  const user = req.session && req.session.user;
+  if (!isUserAllowedToEditSelfie(user)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Akses ditolak: Hanya Super Admin atau akun yang disetujui Super Admin yang dapat mengedit absen selfie.'
+    });
+  }
+  next();
+};
+
+const requireHRorSuperAdmin = requireRoles(['superadmin', 'admin']);
+
+function requireMobileBearer(req, res, next) {
+  const auth = String(req.headers.authorization || '');
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const user = getUserByMobileToken(token);
+  if (!user) {
+    return res.status(401).json({ success: false, error: 'Sesi mobile tidak valid atau telah berakhir. Silakan login ulang.' });
+  }
+  req.mobileUser = user;
+  next();
+}
 
 module.exports = function () {
   const router = express.Router();
 
-  // GET /absen-selfie — Selfie Attendance Page (Karyawan & Admin)
+  // =========================================================================
+  // WEB ROUTES (/absen-selfie & /api/absen-selfie/*)
+  // =========================================================================
+
   router.get('/absen-selfie', requireAuth, async (req, res) => {
     try {
       const user = req.session.user;
       const role = String(user.role || '').toLowerCase();
-      const isAdminRole = ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(role);
+      const isExactSuperAdmin = role === 'superadmin';
+      const canEditSelfie = isUserAllowedToEditSelfie(user);
+      const canViewAll = ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(role);
+      const canCreateAccount = ['superadmin', 'admin'].includes(role);
+
       const settings = await getSelfieSettings();
       const logs = await listSelfieLogs({
         limit: 100,
-        username: isAdminRole ? '' : user.username
+        username: canViewAll ? '' : user.username
       });
+      const accounts = canCreateAccount ? listSelfieAccounts() : [];
       const outlets = await new Promise((resolve) => {
         db.all('SELECT nama_outlet FROM companies ORDER BY is_holding DESC, nama_outlet ASC', [], (err, rows) => {
           resolve(err ? [] : (rows || []).map(r => r.nama_outlet));
@@ -40,9 +80,13 @@ module.exports = function () {
       res.render('absen_selfie', {
         active: 'absen_selfie',
         user,
-        isAdminRole,
+        isExactSuperAdmin,
+        canEditSelfie,
+        canViewAll,
+        canCreateAccount,
         settings,
         logs,
+        accounts,
         outlets,
         success: req.query.success || null,
         error: req.query.error || null
@@ -52,14 +96,12 @@ module.exports = function () {
     }
   });
 
-  // GET /api/absen-selfie/settings
   router.get('/api/absen-selfie/settings', requireAuth, async (req, res) => {
     const settings = await getSelfieSettings();
-    res.json({ success: true, settings });
+    res.json({ success: true, settings, canEditSelfie: isUserAllowedToEditSelfie(req.session.user) });
   });
 
-  // POST /api/absen-selfie/settings — Admin toggles allow_location_edit / allow_time_edit
-  router.post('/api/absen-selfie/settings', requireAuth, requireAttendanceRole, async (req, res) => {
+  router.post('/api/absen-selfie/settings', requireAuth, requireCanEditSelfie, async (req, res) => {
     try {
       const body = req.body || {};
       const saved = await saveSelfieSettings({
@@ -73,7 +115,6 @@ module.exports = function () {
     }
   });
 
-  // POST /api/absen-selfie/submit — Submit selfie check-in / check-out
   router.post('/api/absen-selfie/submit', requireAuth, async (req, res) => {
     try {
       const row = await createSelfieLog(req.body || {}, req.session.user);
@@ -87,8 +128,7 @@ module.exports = function () {
     }
   });
 
-  // POST /api/absen-selfie/update/:id — Admin edits recorded date, time, or location
-  router.post('/api/absen-selfie/update/:id', requireAuth, requireAttendanceRole, async (req, res) => {
+  router.post('/api/absen-selfie/update/:id', requireAuth, requireCanEditSelfie, async (req, res) => {
     try {
       const updated = await updateSelfieLog(req.params.id, req.body || {}, req.session.user.username);
       res.json({ success: true, message: 'Data absen selfie berhasil diperbarui.', log: updated });
@@ -97,7 +137,6 @@ module.exports = function () {
     }
   });
 
-  // POST /api/absen-selfie/delete/:id — Superadmin deletes a selfie log
   router.post('/api/absen-selfie/delete/:id', requireAuth, requireSuperAdmin, async (req, res) => {
     try {
       await deleteSelfieLog(req.params.id);
@@ -107,8 +146,58 @@ module.exports = function () {
     }
   });
 
-  // GET /api/absen-selfie/photo/:filename — Authenticated selfie image delivery
-  router.get('/api/absen-selfie/photo/:filename', requireAuth, (req, res) => {
+  // HRD or Super Admin can create selfie accounts (can_edit_selfie always defaults to 0; only Super Admin can grant edit)
+  router.post('/api/absen-selfie/accounts/create', requireAuth, requireHRorSuperAdmin, async (req, res) => {
+    try {
+      const username = String(req.body?.username || '').trim().toLowerCase();
+      const nama = String(req.body?.nama || '').trim();
+      const password = String(req.body?.password || '');
+      const outlet = String(req.body?.nama_outlet || '').trim();
+      const empNo = String(req.body?.employee_no || '').trim();
+
+      if (!/^[a-z0-9._-]{3,32}$/.test(username) || !nama || password.length < 8) {
+        return res.status(400).json({ success: false, error: 'Username (3-32 karakter), nama, dan password (minimal 8 karakter) wajib diisi.' });
+      }
+      const existing = db.sqlite.prepare('SELECT id FROM users WHERE username = ?').get(username);
+      if (existing) {
+        return res.status(409).json({ success: false, error: `Username @${username} sudah digunakan.` });
+      }
+      const hash = await bcrypt.hash(password, 10);
+      const isSuper = String(req.session.user.role || '').toLowerCase() === 'superadmin';
+      const status = isSuper ? 'active' : 'active';
+      db.sqlite.prepare(
+        `INSERT INTO users (username, password, nama, role, account_status, employee_no, nama_outlet, can_edit_selfie, approved_by, approved_at)
+         VALUES (?, ?, ?, 'karyawan', ?, ?, ?, 0, ?, CURRENT_TIMESTAMP)`
+      ).run(username, hash, nama, status, empNo, outlet, req.session.user.username);
+
+      res.json({ success: true, message: `Akun absen selfie @${username} berhasil dibuat (akses edit: terkunci sampai disetujui Super Admin).` });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Gagal membuat akun absen selfie.' });
+    }
+  });
+
+  // ONLY Super Admin can approve/revoke can_edit_selfie
+  router.post('/api/absen-selfie/accounts/:id/toggle-edit', requireAuth, requireSuperAdmin, (req, res) => {
+    try {
+      const allowed = req.body?.allowed === true || req.body?.allowed === 'true' || req.body?.allowed === 1 || req.body?.allowed === '1';
+      const updated = setUserSelfieEditPermission(req.params.id, allowed);
+      res.json({
+        success: true,
+        message: `Izin edit absen selfie untuk @${updated.username} ${updated.can_edit_selfie ? 'DIAKTIFKAN' : 'DINONAKTIFKAN'}.`,
+        account: updated
+      });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  router.get('/api/absen-selfie/photo/:filename', (req, res) => {
+    const hasWebSession = Boolean(req.session && req.session.user);
+    const auth = String(req.headers.authorization || '');
+    const bearerUser = auth.startsWith('Bearer ') ? getUserByMobileToken(auth.slice(7).trim()) : null;
+    if (!hasWebSession && !bearerUser) {
+      return res.status(401).send('Unauthorized');
+    }
     const clean = path.basename(String(req.params.filename || ''));
     if (!/^selfie-\d+-[a-f0-9]+\.(jpg|png|webp)$/i.test(clean)) {
       return res.status(404).send('Not found');
@@ -118,6 +207,150 @@ module.exports = function () {
       return res.status(404).send('Not found');
     }
     res.sendFile(fullPath);
+  });
+
+  // =========================================================================
+  // MOBILE NATIVE API ROUTES (/api/mobile/* — Android & iOS)
+  // =========================================================================
+
+  router.post('/api/mobile/auth/login', async (req, res) => {
+    try {
+      const username = String(req.body?.username || '').trim();
+      const password = String(req.body?.password || '');
+      if (!username || !password) {
+        return res.status(400).json({ success: false, error: 'Username dan password wajib diisi.' });
+      }
+      const user = db.sqlite.prepare('SELECT * FROM users WHERE username = ?').get(username);
+      if (!user || !(await bcrypt.compare(password, user.password))) {
+        return res.status(401).json({ success: false, error: 'Username atau password salah.' });
+      }
+      const status = String(user.account_status || 'active').toLowerCase();
+      if (status === 'pending') {
+        return res.status(403).json({ success: false, error: 'Akun Anda masih menunggu ACC dari Super Admin / HRD.' });
+      }
+      if (status === 'rejected') {
+        return res.status(403).json({ success: false, error: 'Pengajuan akun Anda ditolak oleh Super Admin.' });
+      }
+      const { token, expiresAt } = createMobileToken(user.id);
+      const canEditSelfie = String(user.role || '').toLowerCase() === 'superadmin' || Number(user.can_edit_selfie) === 1;
+      res.json({
+        success: true,
+        token,
+        expiresAt,
+        user: {
+          id: user.id,
+          username: user.username,
+          nama: user.nama || user.username,
+          role: user.role,
+          nama_outlet: user.nama_outlet || '',
+          can_edit_selfie: canEditSelfie
+        }
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Gagal login ke server.' });
+    }
+  });
+
+  router.post('/api/mobile/auth/register', async (req, res) => {
+    try {
+      const username = String(req.body?.username || '').trim().toLowerCase();
+      const nama = String(req.body?.nama || '').trim();
+      const password = String(req.body?.password || '');
+      const outlet = String(req.body?.nama_outlet || '').trim();
+      const empNo = String(req.body?.employee_no || '').trim();
+
+      if (!/^[a-z0-9._-]{3,32}$/.test(username) || !nama || password.length < 8) {
+        return res.status(400).json({ success: false, error: 'Username (3-32 karakter), nama lengkap, dan password minimal 8 karakter wajib diisi.' });
+      }
+      const existing = db.sqlite.prepare('SELECT id FROM users WHERE username = ?').get(username);
+      if (existing) {
+        return res.status(409).json({ success: false, error: `Username @${username} sudah terdaftar.` });
+      }
+      const hash = await bcrypt.hash(password, 10);
+      db.sqlite.prepare(
+        `INSERT INTO users (username, password, nama, role, account_status, employee_no, nama_outlet, can_edit_selfie)
+         VALUES (?, ?, ?, 'karyawan', 'pending', ?, ?, 0)`
+      ).run(username, hash, nama, empNo, outlet);
+
+      res.json({
+        success: true,
+        message: 'Pendaftaran berhasil! Akun menunggu ACC dari Super Admin / HRD sebelum bisa login.'
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Gagal mendaftarkan akun.' });
+    }
+  });
+
+  router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
+    const u = req.mobileUser;
+    const canEditSelfie = isUserAllowedToEditSelfie(u);
+    const canViewAll = canEditSelfie || ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(String(u.role || '').toLowerCase());
+    const settings = await getSelfieSettings();
+    const logs = await listSelfieLogs({
+      limit: 60,
+      username: canViewAll ? '' : u.username
+    });
+    res.json({
+      success: true,
+      user: {
+        id: u.id,
+        username: u.username,
+        nama: u.nama || u.username,
+        role: u.role,
+        nama_outlet: u.nama_outlet || '',
+        can_edit_selfie: canEditSelfie
+      },
+      settings,
+      logs
+    });
+  });
+
+  router.post('/api/mobile/absen-selfie/submit', requireMobileBearer, async (req, res) => {
+    try {
+      const row = await createSelfieLog(req.body || {}, req.mobileUser);
+      res.json({
+        success: true,
+        message: `${row.status_absen} selfie berhasil dicatat!`,
+        log: row
+      });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  router.post('/api/mobile/absen-selfie/update/:id', requireMobileBearer, async (req, res) => {
+    if (!isUserAllowedToEditSelfie(req.mobileUser)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Akses ditolak: Akun Anda belum disetujui Super Admin untuk mengedit absen selfie.'
+      });
+    }
+    try {
+      const updated = await updateSelfieLog(req.params.id, req.body || {}, req.mobileUser.username);
+      res.json({ success: true, message: 'Data absen selfie diperbarui.', log: updated });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  router.post('/api/mobile/absen-selfie/settings', requireMobileBearer, async (req, res) => {
+    if (!isUserAllowedToEditSelfie(req.mobileUser)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Akses ditolak: Hanya Super Admin atau akun yang disetujui Super Admin yang dapat mengubah aturan ini.'
+      });
+    }
+    try {
+      const body = req.body || {};
+      const saved = await saveSelfieSettings({
+        allow_location_edit: Boolean(body.allow_location_edit),
+        allow_time_edit: Boolean(body.allow_time_edit),
+        default_location: body.default_location
+      });
+      res.json({ success: true, message: 'Pengaturan disimpan.', settings: saved });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
   });
 
   return router;

@@ -37,6 +37,15 @@ function ensureSelfieTable() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  db.sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS mobile_tokens (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  try { db.sqlite.exec('ALTER TABLE users ADD COLUMN can_edit_selfie INTEGER DEFAULT 0;'); } catch {}
 }
 
 ensureSelfieTable();
@@ -271,6 +280,66 @@ function deleteSelfieLog(id) {
   });
 }
 
+function isUserAllowedToEditSelfie(user) {
+  if (!user) return false;
+  if (String(user.role || '').toLowerCase() === 'superadmin') return true;
+  if (!user.id) return false;
+  try {
+    const row = db.sqlite.prepare('SELECT can_edit_selfie, role, account_status FROM users WHERE id = ?').get(user.id);
+    if (!row || String(row.account_status || 'active') !== 'active') return false;
+    return String(row.role || '').toLowerCase() === 'superadmin' || Number(row.can_edit_selfie) === 1;
+  } catch {
+    return Number(user.can_edit_selfie) === 1;
+  }
+}
+
+function setUserSelfieEditPermission(userId, allowed) {
+  const uid = parseInt(userId, 10);
+  if (!Number.isFinite(uid)) throw new Error('ID user tidak valid.');
+  const info = db.sqlite.prepare('UPDATE users SET can_edit_selfie = ? WHERE id = ?').run(allowed ? 1 : 0, uid);
+  if (!info || info.changes === 0) throw new Error('Akun tidak ditemukan.');
+  return db.sqlite.prepare('SELECT id, username, nama, role, nama_outlet, account_status, can_edit_selfie FROM users WHERE id = ?').get(uid);
+}
+
+function listSelfieAccounts() {
+  try {
+    return db.sqlite.prepare(
+      'SELECT id, username, nama, role, nama_outlet, employee_no, account_status, COALESCE(can_edit_selfie, 0) AS can_edit_selfie FROM users ORDER BY id DESC LIMIT 200'
+    ).all();
+  } catch {
+    return [];
+  }
+}
+
+function createMobileToken(userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  db.sqlite.prepare('INSERT INTO mobile_tokens (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+  return { token, expiresAt };
+}
+
+function getUserByMobileToken(token) {
+  const clean = String(token || '').trim();
+  if (!clean) return null;
+  try {
+    const row = db.sqlite.prepare(
+      `SELECT u.id, u.username, u.nama, u.role, u.nama_outlet, u.employee_no, u.account_status, COALESCE(u.can_edit_selfie, 0) AS can_edit_selfie, m.expires_at
+       FROM mobile_tokens m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.token = ?`
+    ).get(clean);
+    if (!row) return null;
+    if (new Date(row.expires_at).getTime() < Date.now()) {
+      db.sqlite.prepare('DELETE FROM mobile_tokens WHERE token = ?').run(clean);
+      return null;
+    }
+    if (String(row.account_status || 'active') !== 'active') return null;
+    return row;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   SELFIE_DIR,
   getSelfieSettings,
@@ -278,5 +347,10 @@ module.exports = {
   createSelfieLog,
   listSelfieLogs,
   updateSelfieLog,
-  deleteSelfieLog
+  deleteSelfieLog,
+  isUserAllowedToEditSelfie,
+  setUserSelfieEditPermission,
+  listSelfieAccounts,
+  createMobileToken,
+  getUserByMobileToken
 };

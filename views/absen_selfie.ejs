@@ -53,7 +53,7 @@
           <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Absen Selfie &amp; Lokasi GPS</span>
         </div>
         <div class="d-flex align-items-center gap-2">
-          <% if (isAdminRole) { %>
+          <% if (typeof canViewAll !== 'undefined' && canViewAll) { %>
             <a href="/admin/absensi" class="btn-kov-outline btn-kov-sm text-decoration-none">
               <i class="fas fa-fingerprint" aria-hidden="true"></i><span>Rekap Mesin</span>
             </a>
@@ -170,15 +170,15 @@
             </div>
           </div>
 
-          <!-- Right: Admin Settings + Riwayat Absen Selfie -->
+          <!-- Right: Settings (Super Admin / Approved only) + Account Creation (HRD/Super Admin) + Riwayat -->
           <div class="col-lg-7">
-            <% if (isAdminRole) { %>
+            <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
               <div class="kov-card p-3 mb-3">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                   <div>
                     <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
                       <i class="fas fa-sliders me-1" style="color: #166534;" aria-hidden="true"></i>
-                      Pengaturan Izin Edit Karyawan (Admin)
+                      Pengaturan Izin Edit Karyawan (Disetujui Super Admin)
                     </h2>
                     <small class="text-muted">Atur apakah karyawan boleh mengedit lokasi dan jam saat absen selfie</small>
                   </div>
@@ -206,6 +206,72 @@
               </div>
             <% } %>
 
+            <% if (typeof canCreateAccount !== 'undefined' && canCreateAccount) { %>
+              <div class="kov-card p-3 mb-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                  <div>
+                    <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
+                      <i class="fas fa-user-plus me-1" style="color: #166534;" aria-hidden="true"></i>
+                      Akun Absen Selfie (Android / iOS / Web)
+                    </h2>
+                    <small class="text-muted">HRD dapat membuat akun &amp; melihat riwayat; hanya Super Admin yang dapat menyetujui izin Edit</small>
+                  </div>
+                </div>
+                <div id="accSelfieAlert" class="alert d-none py-2 mb-2" style="font-size: 12px;"></div>
+                <form class="row g-2 mb-3" onsubmit="createSelfieAccount(event)">
+                  <div class="col-md-3">
+                    <input type="text" class="form-control form-control-sm" id="newAccUser" placeholder="Username *" required>
+                  </div>
+                  <div class="col-md-3">
+                    <input type="text" class="form-control form-control-sm" id="newAccNama" placeholder="Nama Lengkap *" required>
+                  </div>
+                  <div class="col-md-3">
+                    <input type="password" class="form-control form-control-sm" id="newAccPass" placeholder="Password (min 8) *" required minlength="8">
+                  </div>
+                  <div class="col-md-3">
+                    <button type="submit" class="btn-kov-outline btn-kov-sm w-100">
+                      <i class="fas fa-plus" aria-hidden="true"></i><span>Buat Akun</span>
+                    </button>
+                  </div>
+                </form>
+
+                <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin && typeof accounts !== 'undefined' && accounts.length) { %>
+                  <div class="table-responsive" style="max-height: 180px;">
+                    <table class="table table-sm align-middle mb-0" style="font-size: 12px;">
+                      <thead style="background: #f8fafc;">
+                        <tr>
+                          <th>Username</th>
+                          <th>Nama</th>
+                          <th>Status</th>
+                          <th class="text-end">Izin Edit (ACC Super Admin)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% accounts.slice(0, 15).forEach(function(acc) { %>
+                          <tr>
+                            <td class="font-monospace">@<%= acc.username %></td>
+                            <td><%= acc.nama %> <span class="text-muted">(<%= acc.role %>)</span></td>
+                            <td><span class="badge bg-light text-dark border"><%= acc.account_status %></span></td>
+                            <td class="text-end">
+                              <% if (acc.role === 'superadmin') { %>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Super Admin</span>
+                              <% } else { %>
+                                <button type="button"
+                                  class="btn btn-sm <%= acc.can_edit_selfie ? 'btn-success' : 'btn-outline-secondary' %>"
+                                  onclick="toggleSelfieEditAcc(<%= acc.id %>, <%= acc.can_edit_selfie ? 'false' : 'true' %>)">
+                                  <%= acc.can_edit_selfie ? 'Disetujui Edit' : 'Izinkan Edit' %>
+                                </button>
+                              <% } %>
+                            </td>
+                          </tr>
+                        <% }); %>
+                      </tbody>
+                    </table>
+                  </div>
+                <% } %>
+              </div>
+            <% } %>
+
             <div class="kov-card p-3">
               <div class="d-flex align-items-center justify-content-between mb-3">
                 <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
@@ -222,12 +288,12 @@
                       <th>Tanggal &amp; Jam</th>
                       <th>Lokasi</th>
                       <th>Status</th>
-                      <% if (isAdminRole) { %><th class="text-end">Aksi</th><% } %>
+                      <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %><th class="text-end">Aksi</th><% } %>
                     </tr>
                   </thead>
                   <tbody>
                     <% if (!logs.length) { %>
-                      <tr><td colspan="<%= isAdminRole ? 6 : 5 %>" class="text-center text-muted py-4">Belum ada data absen selfie.</td></tr>
+                      <tr><td colspan="<%= (typeof canEditSelfie !== 'undefined' && canEditSelfie) ? 6 : 5 %>" class="text-center text-muted py-4">Belum ada data absen selfie.</td></tr>
                     <% } %>
                     <% logs.forEach(function(item) { %>
                       <tr>
@@ -264,7 +330,7 @@
                             <div class="text-muted" style="font-size: 11px;">Diedit (<%= item.edited_by %>)</div>
                           <% } %>
                         </td>
-                        <% if (isAdminRole) { %>
+                        <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
                           <td class="text-end text-nowrap">
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick='openEditSelfieModal(<%- JSON.stringify(item) %>)' title="Edit Tanggal, Jam & Lokasi">
                               <i class="fas fa-pen" aria-hidden="true"></i>
@@ -283,7 +349,7 @@
     </main>
   </div>
 
-  <% if (isAdminRole) { %>
+  <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
     <!-- Modal Edit Log Absen Selfie -->
     <div class="modal fade" id="modalEditSelfieLog" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog">
@@ -452,6 +518,51 @@
         showSelfieAlert('danger', err.message);
       } finally {
         btn.disabled = false;
+      }
+    }
+
+    async function createSelfieAccount(e) {
+      e.preventDefault();
+      const el = document.getElementById('accSelfieAlert');
+      try {
+        const res = await fetch('/api/absen-selfie/accounts/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({
+            username: document.getElementById('newAccUser').value,
+            nama: document.getElementById('newAccNama').value,
+            password: document.getElementById('newAccPass').value
+          })
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
+        if (json.success) setTimeout(() => window.location.reload(), 800);
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
+      }
+    }
+
+    async function toggleSelfieEditAcc(id, allowed) {
+      const el = document.getElementById('accSelfieAlert');
+      try {
+        const res = await fetch('/api/absen-selfie/accounts/' + id + '/toggle-edit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ allowed })
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
+        if (json.success) setTimeout(() => window.location.reload(), 700);
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
       }
     }
 
