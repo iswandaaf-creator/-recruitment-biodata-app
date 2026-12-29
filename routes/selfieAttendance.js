@@ -72,8 +72,9 @@ module.exports = function () {
       const role = String(user.role || '').toLowerCase();
       const isExactSuperAdmin = role === 'superadmin';
       const canEditSelfie = isUserAllowedToEditSelfie(user);
-      const canViewAll = ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(role);
-      const canCreateAccount = ['superadmin', 'admin'].includes(role);
+      const canManageGlobalRules = isExactSuperAdmin || (['admin', 'hr'].includes(role) && canEditSelfie);
+      const canViewAll = ['superadmin', 'admin', 'hr', 'operasional', 'admin_operasional'].includes(role);
+      const canCreateAccount = ['superadmin', 'admin', 'hr'].includes(role);
 
       const settings = await getSelfieSettings();
       const mobileAppVersion = await getMobileAppVersion();
@@ -97,6 +98,7 @@ module.exports = function () {
         user,
         isExactSuperAdmin,
         canEditSelfie,
+        canManageGlobalRules,
         canViewAll,
         canCreateAccount,
         settings,
@@ -399,7 +401,8 @@ module.exports = function () {
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
     const u = req.mobileUser;
     const profile = getMobileUserProfile(u);
-    const canViewAll = profile.can_edit_selfie || ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(String(u.role || '').toLowerCase());
+    const role = String(u.role || '').toLowerCase();
+    const canViewAll = ['superadmin', 'admin', 'hr', 'operasional', 'admin_operasional'].includes(role);
     const settings = await getSelfieSettings();
     const appVersion = await getMobileAppVersion();
     const logs = await listSelfieLogs({
@@ -452,10 +455,11 @@ module.exports = function () {
   });
 
   router.post('/api/mobile/absen-selfie/settings', requireMobileBearer, async (req, res) => {
-    if (!isUserAllowedToEditSelfie(req.mobileUser)) {
+    const role = String(req.mobileUser.role || '').toLowerCase();
+    if (!isUserAllowedToEditSelfie(req.mobileUser) || !['superadmin', 'admin', 'hr'].includes(role)) {
       return res.status(403).json({
         success: false,
-        error: 'Akses ditolak: Hanya Super Admin atau akun yang disetujui Super Admin yang dapat mengubah aturan ini.'
+        error: 'Akses ditolak: Hanya Super Admin atau HR Admin yang disetujui yang dapat mengubah aturan global.'
       });
     }
     try {

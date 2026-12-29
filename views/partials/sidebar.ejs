@@ -26,9 +26,41 @@
     })();
   </script>
 
+  <%
+    const userRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : '';
+    const isSuperOrAdmin = userRole === 'superadmin' || userRole === 'admin';
+    const canHR = isSuperOrAdmin || userRole === 'hr';
+    const canReviewer = isSuperOrAdmin || userRole === 'user' || (typeof user !== 'undefined' && user && user.reviewer_divisions && user.reviewer_divisions.trim().length > 0);
+    const canOperasional = isSuperOrAdmin || userRole === 'operasional' || userRole === 'admin_operasional';
+    const canIT = isSuperOrAdmin || userRole === 'it';
+    const canUsers = isSuperOrAdmin;
+    const roleHomeMap = {
+      user: '/reviewer',
+      karyawan: '/karyawan',
+      operasional: '/admin/operasional',
+      admin_operasional: '/admin/operasional',
+      it: '/admin/it',
+      hr: '/admin',
+      admin: '/admin',
+      superadmin: '/admin'
+    };
+    const brandHome = roleHomeMap[userRole] || '/admin';
+    const roleLabelMap = {
+      superadmin: 'Super Admin',
+      admin: 'Admin',
+      hr: 'Admin HR',
+      user: 'Reviewer Divisi',
+      karyawan: 'Karyawan',
+      operasional: 'Operasional',
+      admin_operasional: 'Admin Operasional',
+      it: 'Staff IT'
+    };
+    const activeRoleLabel = roleLabelMap[userRole] || userRole || 'Staff';
+  %>
+
   <!-- Brand Header -->
   <div class="atelier-brand-header dd-sidebar-brand kov-sidebar-brand">
-    <a href="/admin" class="atelier-brand-link dd-brand-logo kov-brand-info" title="KOV Koffie Portal Internal">
+    <a href="<%= brandHome %>" class="atelier-brand-link dd-brand-logo kov-brand-info" title="KOV Koffie Portal Internal">
       <img src="/logo_kov_2.jpg" alt="KOV Logo" class="atelier-brand-logo-img">
       <div class="hide-on-collapse atelier-brand-text-wrap dd-brand-text">
         <div class="atelier-brand-title">KOV Koffie<span style="color: var(--celadon-stroke);">.</span></div>
@@ -50,16 +82,6 @@
       </svg>
     </button>
   </div>
-
-  <%
-    const userRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : '';
-    const isSuperOrAdmin = userRole === 'superadmin' || userRole === 'admin';
-    const canHR = isSuperOrAdmin || userRole === 'hr';
-    const canReviewer = isSuperOrAdmin || userRole === 'user' || (typeof user !== 'undefined' && user && user.reviewer_divisions && user.reviewer_divisions.trim().length > 0);
-    const canOperasional = isSuperOrAdmin || userRole === 'operasional' || userRole === 'admin_operasional';
-    const canIT = isSuperOrAdmin || userRole === 'it';
-    const canUsers = isSuperOrAdmin;
-  %>
 
   <!-- Hand-Crafted Navigation Menu -->
   <nav class="atelier-nav dd-sidebar-nav kov-sidebar-nav" id="sidebarNav">
@@ -86,7 +108,7 @@
           <span class="hide-on-collapse">Evaluasi Divisi</span>
         </a>
       <% } %>
-      <% if (canHR || canOperasional || canIT) { %>
+      <% if (canHR || canOperasional) { %>
         <a href="/admin/absensi" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'absensi') ? 'active' : '' %>" title="Alat & Data Absen">
           <!-- Hand-Crafted Attendance Clock SVG -->
           <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -96,13 +118,6 @@
           <span class="hide-on-collapse">Alat &amp; Data Absen</span>
         </a>
       <% } %>
-      <a href="/absen-selfie" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'absen_selfie') ? 'active' : '' %>" title="Absen Selfie &amp; Lokasi GPS">
-        <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
-          <path d="M4 8.5C4 7.4 4.9 6.5 6 6.5H8L9.5 4.5H14.5L16 6.5H18C19.1 6.5 20 7.4 20 8.5V17.5C20 18.6 19.1 19.5 18 19.5H6C4.9 19.5 4 18.6 4 17.5V8.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-          <circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.8"/>
-        </svg>
-        <span class="hide-on-collapse">Absen Selfie &amp; GPS</span>
-      </a>
       <% if (canHR) { %>
         <a href="/admin/karyawan" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'karyawan_admin') ? 'active' : '' %>" title="Data & Jadwal Karyawan">
           <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -113,6 +128,15 @@
         </a>
       <% } %>
     <% } %>
+
+    <div class="nav-group-heading dd-nav-group-title kov-nav-group-title hide-on-collapse">Absensi &amp; Portal</div>
+    <a href="/absen-selfie" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'absen_selfie') ? 'active' : '' %>" title="Absen Selfie &amp; Lokasi GPS">
+      <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+        <path d="M4 8.5C4 7.4 4.9 6.5 6 6.5H8L9.5 4.5H14.5L16 6.5H18C19.1 6.5 20 7.4 20 8.5V17.5C20 18.6 19.1 19.5 18 19.5H6C4.9 19.5 4 18.6 4 17.5V8.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+      </svg>
+      <span class="hide-on-collapse">Absen Selfie &amp; GPS</span>
+    </a>
     <% if (userRole === 'karyawan' || isSuperOrAdmin) { %>
       <a href="/karyawan" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'karyawan_portal') ? 'active' : '' %>" title="Portal Karyawan">
         <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -212,32 +236,20 @@
   <!-- Bottom Role Switcher & Pastel Theme Toggle -->
   <div class="atelier-sidebar-footer dd-sidebar-footer kov-sidebar-footer">
     <div class="atelier-rbac-card hide-on-collapse">
-      <div class="atelier-rbac-label">Peran Aktif (RBAC)</div>
-      <select class="atelier-rbac-select" aria-label="Pilih Peran / Modul" onchange="if(this.value) window.location.href=this.value;">
-        <% if (canHR) { %>
-          <option value="/admin" <%= (typeof active !== 'undefined' && active === 'hr') ? 'selected' : '' %>><%= isSuperOrAdmin ? 'Super Admin — HR' : 'Admin HR' %></option>
+      <div class="atelier-rbac-label">Peran Aktif: <%= activeRoleLabel %></div>
+      <% if (isSuperOrAdmin) { %>
+        <select class="atelier-rbac-select" aria-label="Pilih Peran / Modul" onchange="if(this.value) window.location.href=this.value;">
+          <option value="/admin" <%= (typeof active !== 'undefined' && active === 'hr') ? 'selected' : '' %>>Super Admin — HR</option>
           <option value="/admin/karyawan" <%= (typeof active !== 'undefined' && active === 'karyawan_admin') ? 'selected' : '' %>>Data &amp; Jadwal Karyawan</option>
-        <% } %>
-        <% if (userRole === 'karyawan' || isSuperOrAdmin) { %>
           <option value="/karyawan" <%= (typeof active !== 'undefined' && active === 'karyawan_portal') ? 'selected' : '' %>>Portal Karyawan</option>
-        <% } %>
-        <% if (canReviewer) { %>
           <option value="/reviewer" <%= (typeof active !== 'undefined' && active === 'reviewer') ? 'selected' : '' %>>Reviewer Divisi</option>
-        <% } %>
-        <% if (canOperasional) { %>
           <option value="/admin/operasional" <%= (typeof active !== 'undefined' && ['operasional','po','surat_tugas','lpj'].includes(active)) ? 'selected' : '' %>>Manajer Operasional</option>
-        <% } %>
-        <% if (canIT) { %>
           <option value="/admin/it" <%= (typeof active !== 'undefined' && active === 'it') ? 'selected' : '' %>>Staff IT</option>
-        <% } %>
-        <% if (canOperasional || canIT) { %>
           <option value="/admin/cctv" <%= (typeof active !== 'undefined' && active === 'cctv') ? 'selected' : '' %>>Monitoring CCTV</option>
-        <% } %>
-        <% if (canUsers) { %>
           <option value="/admin/companies" <%= (typeof active !== 'undefined' && active === 'companies') ? 'selected' : '' %>>Master Outlet</option>
           <option value="/admin/users" <%= (typeof active !== 'undefined' && active === 'users') ? 'selected' : '' %>>Kelola Akun RBAC</option>
-        <% } %>
-      </select>
+        </select>
+      <% } %>
       <div class="d-flex align-items-center justify-content-between mt-1.5 pt-1.5" style="border-top: 1px solid var(--border-subtle); font-size: 11.5px;">
         <span class="text-truncate fw-bold" style="color: var(--ink-body); max-width: 105px;">
           <%= (typeof user !== 'undefined' && user && user.nama) ? user.nama : ((typeof user !== 'undefined' && user && user.username) ? user.username : 'Admin HR') %>
