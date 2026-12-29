@@ -92,15 +92,59 @@
         <div class="mb-3">
           <h1 class="kov-page-title">Absen Selfie &amp; Lokasi</h1>
           <p class="kov-page-sub mb-0">
-            Catat kehadiran dengan foto selfie, tanggal, jam, dan titik lokasi GPS
-            &bull; Edit Lokasi: <strong><%= settings.allow_location_edit ? 'Diizinkan' : 'Dikunci' %></strong>
-            &bull; Edit Jam: <strong><%= settings.allow_time_edit ? 'Diizinkan' : 'Dikunci' %></strong>
+            Kehadiran selfie dengan watermark keaslian, GPS otomatis KOV / WHIMS, dan rekap terintegrasi
           </p>
         </div>
 
+        <%
+          const totalLogs = logs.length;
+          const checkInCount = logs.filter(l => l.status_absen === 'Check-In').length;
+          const checkOutCount = logs.filter(l => l.status_absen === 'Check-Out').length;
+          const kovWhimsCount = logs.filter(l => /\b(kov|whims)\b/i.test((l.outlet || '') + ' ' + (l.lokasi || ''))).length;
+        %>
+        <div class="kov-kpi-strip mb-3">
+          <div class="kov-kpi-cell" onclick="filterSelfieLogs('')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Total Absen Selfie</div>
+            <div class="kov-kpi-cell-val"><%= totalLogs %></div>
+            <div class="kov-kpi-cell-sub">Rekap tercatat</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="filterSelfieLogs('Check-In')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Check-In</div>
+            <div class="kov-kpi-cell-val" style="color: #166534 !important;"><%= checkInCount %></div>
+            <div class="kov-kpi-cell-sub">Kehadiran masuk</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="filterSelfieLogs('Check-Out')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Check-Out</div>
+            <div class="kov-kpi-cell-val" style="color: #b45309 !important;"><%= checkOutCount %></div>
+            <div class="kov-kpi-cell-sub">Absen pulang</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="filterSelfieLogs('')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Outlet KOV / WHIMS</div>
+            <div class="kov-kpi-cell-val" style="color: #0f766e !important;"><%= kovWhimsCount %></div>
+            <div class="kov-kpi-cell-sub">Terdeteksi GPS outlet</div>
+          </div>
+        </div>
+
+        <nav class="kov-subnav-tabs mb-3" aria-label="Navigasi Absen Selfie">
+          <button type="button" class="nav-link-modern active" id="tabBtnAbsen" onclick="switchSelfieTab('absen')">
+            <i class="fas fa-camera me-1" aria-hidden="true"></i>Absen &amp; Riwayat
+          </button>
+          <% if (typeof canCreateAccount !== 'undefined' && canCreateAccount) { %>
+            <button type="button" class="nav-link-modern" id="tabBtnAccounts" onclick="switchSelfieTab('accounts')">
+              <i class="fas fa-users me-1" aria-hidden="true"></i>Kelola Akun (<%= (typeof accounts !== 'undefined' && accounts) ? accounts.length : 0 %>)
+            </button>
+          <% } %>
+          <% if ((typeof canManageGlobalRules !== 'undefined' && canManageGlobalRules) || (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin)) { %>
+            <button type="button" class="nav-link-modern" id="tabBtnSettings" onclick="switchSelfieTab('settings')">
+              <i class="fas fa-sliders me-1" aria-hidden="true"></i>Pengaturan &amp; OTA
+            </button>
+          <% } %>
+        </nav>
+
+        <div id="paneSelfieAbsen">
         <div class="row g-3">
           <!-- Left: Form Absen Selfie -->
-          <div class="col-lg-5">
+          <div class="col-lg-4">
             <div class="kov-card p-3">
               <h2 class="fw-bold mb-3" style="font-size: 14.5px; color: #0f172a;">
                 <i class="fas fa-camera me-1" style="color: #166534;" aria-hidden="true"></i>
@@ -193,188 +237,27 @@
             </div>
           </div>
 
-          <!-- Right: Settings (Super Admin / Approved only) + Account Creation (HRD/Super Admin) + Riwayat -->
-          <div class="col-lg-7">
-            <% if (typeof canManageGlobalRules !== 'undefined' && canManageGlobalRules) { %>
-              <div class="kov-card p-3 mb-3">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                  <div>
-                    <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
-                      <i class="fas fa-sliders me-1" style="color: #166534;" aria-hidden="true"></i>
-                      Pengaturan Izin Edit Karyawan (Disetujui Super Admin)
-                    </h2>
-                    <small class="text-muted">Atur apakah karyawan boleh mengedit lokasi dan jam saat absen selfie</small>
-                  </div>
-                </div>
-                <div id="settingsAlert" class="alert d-none py-2 mb-2" style="font-size: 12px;"></div>
-                <div class="row g-2 align-items-center">
-                  <div class="col-md-4">
-                    <div class="form-check form-switch">
-                      <input class="form-check-input" type="checkbox" id="cfgAllowLocationEdit" <%= settings.allow_location_edit ? 'checked' : '' %>>
-                      <label class="form-check-label fw-semibold" for="cfgAllowLocationEdit" style="font-size: 12.5px;">Izinkan Edit Lokasi</label>
+          <!-- Right: Riwayat Absen Selfie -->
+          <div class="col-lg-8">
+            <div class="kov-card">
+              <div class="kov-card-header">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 w-100">
+                  <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
+                    <i class="fas fa-clock-rotate-left me-1" style="color: #166534;" aria-hidden="true"></i>
+                    Riwayat Absen Selfie (<span id="selfieVisibleCount"><%= logs.length %></span>)
+                  </h2>
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="input-group input-group-sm" style="width: 210px;">
+                      <span class="input-group-text bg-light"><i class="fas fa-search text-secondary"></i></span>
+                      <input type="text" id="selfieSearchInput" class="form-control" placeholder="Cari nama, lokasi..." oninput="applySelfieTableFilter()">
                     </div>
-                  </div>
-                  <div class="col-md-4">
-                    <div class="form-check form-switch">
-                      <input class="form-check-input" type="checkbox" id="cfgAllowTimeEdit" <%= settings.allow_time_edit ? 'checked' : '' %>>
-                      <label class="form-check-label fw-semibold" for="cfgAllowTimeEdit" style="font-size: 12.5px;">Izinkan Edit Jam/Tgl</label>
-                    </div>
-                  </div>
-                  <div class="col-md-4 text-md-end">
-                    <button type="button" class="btn-kov-primary btn-kov-sm" onclick="saveSelfieSettings()">
-                      <i class="fas fa-save" aria-hidden="true"></i><span>Simpan Aturan</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            <% } %>
-
-            <% if (typeof canCreateAccount !== 'undefined' && canCreateAccount) { %>
-              <div class="kov-card p-3 mb-3">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                  <div>
-                    <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
-                      <i class="fas fa-user-plus me-1" style="color: #166534;" aria-hidden="true"></i>
-                      Akun Absen Selfie (Android / iOS / Web)
-                    </h2>
-                    <small class="text-muted">Terhubung ke Data Karyawan KOV; HRD dapat membuat akun &amp; menghubungkan karyawan, Super Admin menyetujui izin Edit</small>
-                  </div>
-                  <button type="button" class="btn-kov-outline btn-kov-sm" onclick="syncAllSelfieEmployees()">
-                    <i class="fas fa-link" aria-hidden="true"></i><span>Sinkronkan Karyawan KOV</span>
-                  </button>
-                </div>
-                <div id="accSelfieAlert" class="alert d-none py-2 mb-2" style="font-size: 12px;"></div>
-                <form class="row g-2 mb-3" onsubmit="createSelfieAccount(event)">
-                  <div class="col-md-3">
-                    <select id="newAccEmployeeId" class="form-select form-select-sm" onchange="onSelectKovEmployee(this)">
-                      <option value="">-- Pilih Karyawan KOV (Opsional) --</option>
-                      <% if (typeof employees !== 'undefined' && employees.length) { %>
-                        <% employees.forEach(function(emp) { %>
-                          <option value="<%= emp.id %>" data-nama="<%= emp.nama %>" data-no="<%= emp.employee_no || '' %>" data-outlet="<%= emp.nama_outlet || '' %>">
-                            <%= emp.nama %> (<%= emp.divisi || '-' %> • <%= emp.nama_outlet || '-' %>)
-                          </option>
-                        <% }); %>
-                      <% } %>
+                    <select id="selfieStatusFilter" class="form-select form-select-sm" style="width: auto;" onchange="applySelfieTableFilter()">
+                      <option value="">Semua Status</option>
+                      <option value="Check-In">Check-In</option>
+                      <option value="Check-Out">Check-Out</option>
                     </select>
                   </div>
-                  <div class="col-md-2">
-                    <input type="text" class="form-control form-control-sm" id="newAccUser" placeholder="Username *" required>
-                  </div>
-                  <div class="col-md-3">
-                    <input type="text" class="form-control form-control-sm" id="newAccNama" placeholder="Nama Lengkap *" required>
-                  </div>
-                  <div class="col-md-2">
-                    <input type="password" class="form-control form-control-sm" id="newAccPass" placeholder="Password (min 8) *" required minlength="8">
-                  </div>
-                  <div class="col-md-2">
-                    <button type="submit" class="btn-kov-outline btn-kov-sm w-100">
-                      <i class="fas fa-plus" aria-hidden="true"></i><span>Buat Akun</span>
-                    </button>
-                  </div>
-                </form>
-
-                <% if (typeof accounts !== 'undefined' && accounts.length) { %>
-                  <div class="table-responsive" style="max-height: 240px;">
-                    <table class="table table-sm align-middle mb-0" style="font-size: 12px;">
-                      <thead style="background: #f8fafc;">
-                        <tr>
-                          <th>Username</th>
-                          <th>Nama &amp; Role</th>
-                          <th>Karyawan KOV Terhubung</th>
-                          <th>Status</th>
-                          <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
-                            <th class="text-end">Izin Edit (ACC Super Admin)</th>
-                          <% } %>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% accounts.slice(0, 25).forEach(function(acc) { %>
-                          <tr>
-                            <td class="font-monospace">@<%= acc.username %></td>
-                            <td><%= acc.nama %> <span class="text-muted">(<%= acc.role %>)</span></td>
-                            <td>
-                              <% if (acc.employee_id) { %>
-                                <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                  <i class="fas fa-link me-1" aria-hidden="true"></i><%= acc.emp_nama_resmi || acc.nama %>
-                                </span>
-                                <div class="text-muted" style="font-size: 11px;">
-                                  <%= acc.emp_divisi || '-' %> • <%= acc.emp_outlet || acc.nama_outlet || '-' %> <%= acc.employee_no ? '(' + acc.employee_no + ')' : '' %>
-                                </div>
-                              <% } else { %>
-                                <select class="form-select form-select-sm" style="max-width: 220px; font-size: 11px;" onchange="linkAccountToEmployee(<%= acc.id %>, this.value)">
-                                  <option value="">Belum terhubung — Pilih Karyawan...</option>
-                                  <% if (typeof employees !== 'undefined' && employees.length) { %>
-                                    <% employees.forEach(function(emp) { %>
-                                      <option value="<%= emp.id %>"><%= emp.nama %> (<%= emp.nama_outlet || '-' %>)</option>
-                                    <% }); %>
-                                  <% } %>
-                                </select>
-                              <% } %>
-                            </td>
-                            <td><span class="badge bg-light text-dark border"><%= acc.account_status %></span></td>
-                            <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
-                              <td class="text-end">
-                                <% if (acc.role === 'superadmin') { %>
-                                  <span class="badge bg-success-subtle text-success border border-success-subtle">Super Admin</span>
-                                <% } else { %>
-                                  <button type="button"
-                                    class="btn btn-sm <%= acc.can_edit_selfie ? 'btn-success' : 'btn-outline-secondary' %>"
-                                    onclick="toggleSelfieEditAcc(<%= acc.id %>, <%= acc.can_edit_selfie ? 'false' : 'true' %>)">
-                                    <%= acc.can_edit_selfie ? 'Disetujui Edit' : 'Izinkan Edit' %>
-                                  </button>
-                                <% } %>
-                              </td>
-                            <% } %>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
-                  </div>
-                <% } %>
-              </div>
-            <% } %>
-
-            <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin && typeof mobileAppVersion !== 'undefined') { %>
-              <div class="kov-card p-3 mb-4">
-                <h2 class="fw-bold mb-2" style="font-size: 14.5px; color: #0f172a;">
-                  <i class="fas fa-mobile-screen-button me-1" style="color: #166534;" aria-hidden="true"></i>
-                  Kirim Notifikasi Update Aplikasi Native (Internal KOV Absen)
-                </h2>
-                <div id="otaNotifyAlert" class="alert d-none py-2 mb-2" style="font-size: 12.5px;"></div>
-                <form onsubmit="publishMobileOtaVersion(event)" class="row g-2 align-items-end">
-                  <div class="col-md-3">
-                    <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Versi Terbaru</label>
-                    <input type="text" id="otaLatestVersion" class="form-control form-control-sm" value="<%= mobileAppVersion.latest_version %>" placeholder="1.0.1" required>
-                  </div>
-                  <div class="col-md-5">
-                    <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Catatan Rilis</label>
-                    <input type="text" id="otaReleaseNotes" class="form-control form-control-sm" value="<%= mobileAppVersion.release_notes %>" placeholder="Ringkasan pembaruan...">
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Link APK/IPA (Opsional)</label>
-                    <input type="url" id="otaDownloadUrl" class="form-control form-control-sm" value="<%= mobileAppVersion.download_url %>" placeholder="https://...">
-                  </div>
-                  <div class="col-md-8 d-flex align-items-center gap-3 pt-1">
-                    <div class="form-check">
-                      <input class="form-check-input" type="checkbox" id="otaForceUpdate" <%= mobileAppVersion.force_update ? 'checked' : '' %>>
-                      <label class="form-check-label" for="otaForceUpdate" style="font-size: 12px;">Wajib Update (Force Update)</label>
-                    </div>
-                  </div>
-                  <div class="col-md-4 text-end">
-                    <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
-                      <i class="fas fa-paper-plane" aria-hidden="true"></i><span>Kirim Notifikasi OTA</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-            <% } %>
-
-            <div class="kov-card p-3">
-              <div class="d-flex align-items-center justify-content-between mb-3">
-                <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
-                  <i class="fas fa-clock-rotate-left me-1" style="color: #166534;" aria-hidden="true"></i>
-                  Riwayat Absen Selfie (<%= logs.length %>)
-                </h2>
+                </div>
               </div>
               <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12.5px;">
@@ -388,12 +271,12 @@
                       <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %><th class="text-end">Aksi</th><% } %>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody id="selfieLogsTbody">
                     <% if (!logs.length) { %>
                       <tr><td colspan="<%= (typeof canEditSelfie !== 'undefined' && canEditSelfie) ? 6 : 5 %>" class="text-center text-muted py-4">Belum ada data absen selfie.</td></tr>
                     <% } %>
                     <% logs.forEach(function(item) { %>
-                      <tr>
+                      <tr class="selfie-log-row" data-status="<%= item.status_absen %>" data-search="<%= (item.nama_karyawan + ' ' + item.lokasi + ' ' + (item.outlet || '')).toLowerCase() %>">
                         <td>
                           <% if (item.foto_selfie) { %>
                             <a href="/api/absen-selfie/photo/<%= encodeURIComponent(item.foto_selfie) %>" target="_blank" rel="noopener noreferrer">
@@ -405,7 +288,8 @@
                         </td>
                         <td>
                           <div class="fw-semibold text-dark"><%= item.nama_karyawan %></div>
-                          <% if (item.catatan) { %><div class="text-muted small"><%= item.catatan %></div><% } %>
+                          <% if (item.divisi || item.outlet) { %><div class="text-muted small"><%= [item.divisi, item.outlet].filter(Boolean).join(' • ') %></div><% } %>
+                          <% if (item.catatan) { %><div class="text-muted small fst-italic"><%= item.catatan %></div><% } %>
                         </td>
                         <td class="font-monospace">
                           <div><%= item.tanggal %></div>
@@ -442,6 +326,184 @@
             </div>
           </div>
         </div>
+        </div>
+
+        <% if (typeof canCreateAccount !== 'undefined' && canCreateAccount) { %>
+          <div id="paneSelfieAccounts" class="d-none">
+            <div class="kov-card p-3">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                  <h2 class="fw-bold mb-0" style="font-size: 15px; color: #0f172a;">
+                    <i class="fas fa-user-plus me-1" style="color: #166534;" aria-hidden="true"></i>
+                    Akun Absen Selfie (Android / iOS / Web)
+                  </h2>
+                  <small class="text-muted">Terhubung ke Data Karyawan KOV; HRD dapat membuat akun &amp; menghubungkan karyawan, Super Admin menyetujui izin Edit</small>
+                </div>
+                <button type="button" class="btn-kov-outline btn-kov-sm" onclick="syncAllSelfieEmployees()">
+                  <i class="fas fa-link" aria-hidden="true"></i><span>Sinkronkan Karyawan KOV</span>
+                </button>
+              </div>
+              <div id="accSelfieAlert" class="alert d-none py-2 mb-2" style="font-size: 12px;"></div>
+              <form class="row g-2 mb-3" onsubmit="createSelfieAccount(event)">
+                <div class="col-md-3">
+                  <select id="newAccEmployeeId" class="form-select form-select-sm" onchange="onSelectKovEmployee(this)">
+                    <option value="">-- Pilih Karyawan KOV (Opsional) --</option>
+                    <% if (typeof employees !== 'undefined' && employees.length) { %>
+                      <% employees.forEach(function(emp) { %>
+                        <option value="<%= emp.id %>" data-nama="<%= emp.nama %>" data-no="<%= emp.employee_no || '' %>" data-outlet="<%= emp.nama_outlet || '' %>">
+                          <%= emp.nama %> (<%= emp.divisi || '-' %> • <%= emp.nama_outlet || '-' %>)
+                        </option>
+                      <% }); %>
+                    <% } %>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <input type="text" class="form-control form-control-sm" id="newAccUser" placeholder="Username *" required>
+                </div>
+                <div class="col-md-3">
+                  <input type="text" class="form-control form-control-sm" id="newAccNama" placeholder="Nama Lengkap *" required>
+                </div>
+                <div class="col-md-2">
+                  <input type="password" class="form-control form-control-sm" id="newAccPass" placeholder="Password (min 8) *" required minlength="8">
+                </div>
+                <div class="col-md-2">
+                  <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
+                    <i class="fas fa-plus" aria-hidden="true"></i><span>Buat Akun</span>
+                  </button>
+                </div>
+              </form>
+
+              <% if (typeof accounts !== 'undefined' && accounts.length) { %>
+                <div class="table-responsive">
+                  <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12.5px;">
+                    <thead style="background: #f8fafc;">
+                      <tr>
+                        <th>Username</th>
+                        <th>Nama &amp; Role</th>
+                        <th>Karyawan KOV Terhubung</th>
+                        <th>Status</th>
+                        <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
+                          <th class="text-end">Izin Edit (ACC Super Admin)</th>
+                        <% } %>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <% accounts.slice(0, 50).forEach(function(acc) { %>
+                        <tr>
+                          <td class="font-monospace">@<%= acc.username %></td>
+                          <td><%= acc.nama %> <span class="text-muted">(<%= acc.role %>)</span></td>
+                          <td>
+                            <% if (acc.employee_id) { %>
+                              <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                <i class="fas fa-link me-1" aria-hidden="true"></i><%= acc.emp_nama_resmi || acc.nama %>
+                              </span>
+                              <div class="text-muted" style="font-size: 11px;">
+                                <%= acc.emp_divisi || '-' %> • <%= acc.emp_outlet || acc.nama_outlet || '-' %> <%= acc.employee_no ? '(' + acc.employee_no + ')' : '' %>
+                              </div>
+                            <% } else { %>
+                              <select class="form-select form-select-sm" style="max-width: 240px; font-size: 11.5px;" onchange="linkAccountToEmployee(<%= acc.id %>, this.value)">
+                                <option value="">Belum terhubung — Pilih Karyawan...</option>
+                                <% if (typeof employees !== 'undefined' && employees.length) { %>
+                                  <% employees.forEach(function(emp) { %>
+                                    <option value="<%= emp.id %>"><%= emp.nama %> (<%= emp.nama_outlet || '-' %>)</option>
+                                  <% }); %>
+                                <% } %>
+                              </select>
+                            <% } %>
+                          </td>
+                          <td><span class="badge bg-light text-dark border"><%= acc.account_status %></span></td>
+                          <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
+                            <td class="text-end">
+                              <% if (acc.role === 'superadmin') { %>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Super Admin</span>
+                              <% } else { %>
+                                <button type="button"
+                                  class="btn btn-sm <%= acc.can_edit_selfie ? 'btn-success' : 'btn-outline-secondary' %>"
+                                  onclick="toggleSelfieEditAcc(<%= acc.id %>, <%= acc.can_edit_selfie ? 'false' : 'true' %>)">
+                                  <%= acc.can_edit_selfie ? 'Disetujui Edit' : 'Izinkan Edit' %>
+                                </button>
+                              <% } %>
+                            </td>
+                          <% } %>
+                        </tr>
+                      <% }); %>
+                    </tbody>
+                  </table>
+                </div>
+              <% } %>
+            </div>
+          </div>
+        <% } %>
+
+        <% if ((typeof canManageGlobalRules !== 'undefined' && canManageGlobalRules) || (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin)) { %>
+          <div id="paneSelfieSettings" class="d-none">
+            <div class="row g-3">
+              <% if (typeof canManageGlobalRules !== 'undefined' && canManageGlobalRules) { %>
+                <div class="col-lg-6">
+                  <div class="kov-card p-3 h-100">
+                    <h2 class="fw-bold mb-1" style="font-size: 15px; color: #0f172a;">
+                      <i class="fas fa-sliders me-1" style="color: #166534;" aria-hidden="true"></i>
+                      Pengaturan Izin Edit Karyawan
+                    </h2>
+                    <p class="text-muted small mb-3">Atur apakah akun yang disetujui edit boleh mengubah lokasi dan jam saat absen selfie</p>
+                    <div id="settingsAlert" class="alert d-none py-2 mb-2" style="font-size: 12px;"></div>
+                    <div class="d-flex flex-column gap-2 mb-3">
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="cfgAllowLocationEdit" <%= settings.allow_location_edit ? 'checked' : '' %>>
+                        <label class="form-check-label fw-semibold" for="cfgAllowLocationEdit" style="font-size: 13px;">Izinkan Edit Lokasi</label>
+                      </div>
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="cfgAllowTimeEdit" <%= settings.allow_time_edit ? 'checked' : '' %>>
+                        <label class="form-check-label fw-semibold" for="cfgAllowTimeEdit" style="font-size: 13px;">Izinkan Edit Jam &amp; Tanggal</label>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-kov-primary btn-kov-sm" onclick="saveSelfieSettings()">
+                      <i class="fas fa-save" aria-hidden="true"></i><span>Simpan Aturan</span>
+                    </button>
+                  </div>
+                </div>
+              <% } %>
+
+              <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin && typeof mobileAppVersion !== 'undefined') { %>
+                <div class="col-lg-6">
+                  <div class="kov-card p-3 h-100">
+                    <h2 class="fw-bold mb-1" style="font-size: 15px; color: #0f172a;">
+                      <i class="fas fa-mobile-screen-button me-1" style="color: #166534;" aria-hidden="true"></i>
+                      Kirim Notifikasi Update Aplikasi Native (OTA)
+                    </h2>
+                    <p class="text-muted small mb-3">Kirim pembaruan mandiri langsung ke aplikasi Internal KOV Absen Android &amp; iOS</p>
+                    <div id="otaNotifyAlert" class="alert d-none py-2 mb-2" style="font-size: 12.5px;"></div>
+                    <form onsubmit="publishMobileOtaVersion(event)" class="row g-2 align-items-end">
+                      <div class="col-md-4">
+                        <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Versi Terbaru</label>
+                        <input type="text" id="otaLatestVersion" class="form-control form-control-sm" value="<%= mobileAppVersion.latest_version %>" placeholder="1.0.1" required>
+                      </div>
+                      <div class="col-md-8">
+                        <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Link APK/IPA (Opsional)</label>
+                        <input type="url" id="otaDownloadUrl" class="form-control form-control-sm" value="<%= mobileAppVersion.download_url %>" placeholder="https://...">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Catatan Rilis</label>
+                        <input type="text" id="otaReleaseNotes" class="form-control form-control-sm" value="<%= mobileAppVersion.release_notes %>" placeholder="Ringkasan pembaruan...">
+                      </div>
+                      <div class="col-md-7 d-flex align-items-center pt-1">
+                        <div class="form-check">
+                          <input class="form-check-input" type="checkbox" id="otaForceUpdate" <%= mobileAppVersion.force_update ? 'checked' : '' %>>
+                          <label class="form-check-label" for="otaForceUpdate" style="font-size: 12px;">Wajib Update (Force Update)</label>
+                        </div>
+                      </div>
+                      <div class="col-md-5 text-end">
+                        <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
+                          <i class="fas fa-paper-plane" aria-hidden="true"></i><span>Kirim Notifikasi OTA</span>
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              <% } %>
+            </div>
+          </div>
+        <% } %>
       </div>
     </main>
   </div>
@@ -495,6 +557,46 @@
 
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script>
+    function switchSelfieTab(tab) {
+      const panes = {
+        absen: document.getElementById('paneSelfieAbsen'),
+        accounts: document.getElementById('paneSelfieAccounts'),
+        settings: document.getElementById('paneSelfieSettings')
+      };
+      const btns = {
+        absen: document.getElementById('tabBtnAbsen'),
+        accounts: document.getElementById('tabBtnAccounts'),
+        settings: document.getElementById('tabBtnSettings')
+      };
+      Object.keys(panes).forEach(k => {
+        if (panes[k]) panes[k].classList.toggle('d-none', k !== tab);
+        if (btns[k]) btns[k].classList.toggle('active', k === tab);
+      });
+    }
+
+    function filterSelfieLogs(statusVal) {
+      switchSelfieTab('absen');
+      const sel = document.getElementById('selfieStatusFilter');
+      if (sel) sel.value = statusVal || '';
+      applySelfieTableFilter();
+    }
+
+    function applySelfieTableFilter() {
+      const q = (document.getElementById('selfieSearchInput')?.value || '').trim().toLowerCase();
+      const st = document.getElementById('selfieStatusFilter')?.value || '';
+      const rows = document.querySelectorAll('.selfie-log-row');
+      let vis = 0;
+      rows.forEach(r => {
+        const matchQ = !q || (r.getAttribute('data-search') || '').includes(q);
+        const matchSt = !st || r.getAttribute('data-status') === st;
+        const show = matchQ && matchSt;
+        r.classList.toggle('d-none', !show);
+        if (show) vis += 1;
+      });
+      const countEl = document.getElementById('selfieVisibleCount');
+      if (countEl) countEl.textContent = String(vis);
+    }
+
     const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
     let capturedDataUri = '';
     let rawSelfieDataUri = '';

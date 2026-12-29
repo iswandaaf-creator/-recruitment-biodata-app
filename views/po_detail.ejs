@@ -119,9 +119,12 @@
           <button type="button" class="kov-theme-toggle" onclick="toggleKovTheme()" title="Ganti Mode Gelap / Terang">
             <i class="fas fa-moon kov-theme-icon"></i>
           </button>
-          <a href="/admin/it?highlight=<%= encodeURIComponent(po.no_po || '') %>" class="btn-kov-secondary btn-kov-sm text-primary" title="Lihat di Rekap Belanja IT">
-            <i class="fas fa-receipt text-success"></i> <span class="d-none d-sm-inline">Rekap IT</span>
-          </a>
+          <% const poUserRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : ''; %>
+          <% if (['superadmin', 'admin', 'it'].includes(poUserRole)) { %>
+            <a href="/admin/it?highlight=<%= encodeURIComponent(po.no_po || '') %>" class="btn-kov-secondary btn-kov-sm text-primary" title="Lihat di Rekap Belanja IT">
+              <i class="fas fa-receipt text-success"></i> <span class="d-none d-sm-inline">Rekap IT</span>
+            </a>
+          <% } %>
           <a href="/admin/operasional/po/create?copy_from=<%= po.id %>" class="btn-kov-secondary btn-kov-sm text-primary" title="Duplikat PO ini sebagai PO Baru">
             <i class="fas fa-copy"></i> <span class="d-none d-sm-inline">Duplikat PO</span>
           </a>
@@ -142,9 +145,11 @@
             <strong>Tersinkron ke Rekap IT:</strong> Dokumen PO ini otomatis tercatat di data pembelanjaan IT.
           </div>
         </div>
-        <a href="/admin/it?highlight=<%= encodeURIComponent(po.no_po || '') %>" class="btn btn-sm btn-success rounded-pill px-3 py-1 text-white fw-semibold" style="font-size: 0.75rem;">
-          <i class="fas fa-arrow-up-right-from-square me-1"></i>Buka Rekap IT
-        </a>
+        <% if (['superadmin', 'admin', 'it'].includes(poUserRole)) { %>
+          <a href="/admin/it?highlight=<%= encodeURIComponent(po.no_po || '') %>" class="btn btn-sm btn-success rounded-pill px-3 py-1 text-white fw-semibold" style="font-size: 0.75rem;">
+            <i class="fas fa-arrow-up-right-from-square me-1"></i>Buka Rekap IT
+          </a>
+        <% } %>
       </div>
     
     <div class="po-paper mb-4">
