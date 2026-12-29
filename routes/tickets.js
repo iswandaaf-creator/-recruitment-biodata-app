@@ -103,8 +103,7 @@ module.exports = function createTicketRoutes() {
         outlets: KOV_WHIMS_OUTLETS,
         counts,
         statusFilter: status,
-        divisiFilter: target_divisi,
-        csrfToken: req.csrfToken ? req.csrfToken() : ''
+        divisiFilter: target_divisi
       });
     } catch (err) {
       res.status(500).send('Gagal memuat halaman tiket.');
