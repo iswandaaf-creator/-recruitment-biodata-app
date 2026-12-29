@@ -5,7 +5,8 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const db = require('../db');
-const { requireAuth, requireAttendanceAuth, requireSuperAdmin } = require('../middleware/auth');
+const { requireAuth, requireRoles, requireSuperAdmin } = require('../middleware/auth');
+const requireAttendanceRole = requireRoles(['superadmin', 'admin', 'operasional', 'admin_operasional', 'it']);
 const {
   SELFIE_DIR,
   getSelfieSettings,
@@ -58,7 +59,7 @@ module.exports = function () {
   });
 
   // POST /api/absen-selfie/settings — Admin toggles allow_location_edit / allow_time_edit
-  router.post('/api/absen-selfie/settings', requireAuth, requireAttendanceAuth, async (req, res) => {
+  router.post('/api/absen-selfie/settings', requireAuth, requireAttendanceRole, async (req, res) => {
     try {
       const body = req.body || {};
       const saved = await saveSelfieSettings({
@@ -87,7 +88,7 @@ module.exports = function () {
   });
 
   // POST /api/absen-selfie/update/:id — Admin edits recorded date, time, or location
-  router.post('/api/absen-selfie/update/:id', requireAuth, requireAttendanceAuth, async (req, res) => {
+  router.post('/api/absen-selfie/update/:id', requireAuth, requireAttendanceRole, async (req, res) => {
     try {
       const updated = await updateSelfieLog(req.params.id, req.body || {}, req.session.user.username);
       res.json({ success: true, message: 'Data absen selfie berhasil diperbarui.', log: updated });
