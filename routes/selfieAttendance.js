@@ -12,6 +12,9 @@ const db = require('../db');
 const { requireAuth, requireRoles, requireSuperAdmin } = require('../middleware/auth');
 const {
   SELFIE_DIR,
+  KOV_WHIMS_OUTLETS,
+  detectKovWhimsLocation,
+  getMobileUserProfile,
   getSelfieSettings,
   saveSelfieSettings,
   getMobileAppVersion,
@@ -118,6 +121,11 @@ module.exports = function () {
     } catch (err) {
       res.status(400).json({ success: false, error: err.message });
     }
+  });
+
+  router.get('/api/absen-selfie/detect-location', requireAuth, (req, res) => {
+    const detected = detectKovWhimsLocation(req.query.lat, req.query.lng);
+    res.json({ success: true, detected });
   });
 
   router.post('/api/absen-selfie/submit', requireAuth, async (req, res) => {
@@ -259,19 +267,12 @@ module.exports = function () {
         return res.status(403).json({ success: false, error: 'Pengajuan akun Anda ditolak oleh Super Admin.' });
       }
       const { token, expiresAt } = createMobileToken(user.id);
-      const canEditSelfie = String(user.role || '').toLowerCase() === 'superadmin' || Number(user.can_edit_selfie) === 1;
+      const profile = getMobileUserProfile(user);
       res.json({
         success: true,
         token,
         expiresAt,
-        user: {
-          id: user.id,
-          username: user.username,
-          nama: user.nama || user.username,
-          role: user.role,
-          nama_outlet: user.nama_outlet || '',
-          can_edit_selfie: canEditSelfie
-        }
+        user: profile
       });
     } catch (err) {
       res.status(500).json({ success: false, error: 'Gagal login ke server.' });
@@ -337,28 +338,34 @@ module.exports = function () {
     }
   });
 
+  router.get('/api/mobile/absen-selfie/detect-location', requireMobileBearer, (req, res) => {
+    const detected = detectKovWhimsLocation(req.query.lat, req.query.lng);
+    res.json({ success: true, detected });
+  });
+
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
     const u = req.mobileUser;
-    const canEditSelfie = isUserAllowedToEditSelfie(u);
-    const canViewAll = canEditSelfie || ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(String(u.role || '').toLowerCase());
+    const profile = getMobileUserProfile(u);
+    const canViewAll = profile.can_edit_selfie || ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(String(u.role || '').toLowerCase());
     const settings = await getSelfieSettings();
     const appVersion = await getMobileAppVersion();
     const logs = await listSelfieLogs({
       limit: 60,
       username: canViewAll ? '' : u.username
     });
+    const recap = {
+      total: logs.length,
+      check_in: logs.filter((l) => l.status_absen === 'Check-In').length,
+      check_out: logs.filter((l) => l.status_absen === 'Check-Out').length,
+      kov_whims: logs.filter((l) => /\b(kov|whims)\b/i.test(`${l.outlet} ${l.lokasi}`)).length
+    };
     res.json({
       success: true,
-      user: {
-        id: u.id,
-        username: u.username,
-        nama: u.nama || u.username,
-        role: u.role,
-        nama_outlet: u.nama_outlet || '',
-        can_edit_selfie: canEditSelfie
-      },
+      user: profile,
       settings,
       app_version: appVersion,
+      outlets_geo: KOV_WHIMS_OUTLETS,
+      recap,
       logs
     });
   });

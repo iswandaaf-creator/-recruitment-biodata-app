@@ -13,6 +13,75 @@ const OTA_BUNDLES_DIR = path.join(__dirname, '..', 'public', 'ota-bundles');
 const SETTINGS_KEY = 'selfie_attendance_settings';
 const MOBILE_VERSION_KEY = 'mobile_app_version';
 
+const KOV_WHIMS_OUTLETS = [
+  { brand: 'KOV', nama_outlet: 'KOV Koffie Sula / Holding', alamat: 'Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Semarang', lat: -7.0155, lng: 110.4220, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Heritage Kota Lama', alamat: 'Jl. Letjen Suprapto No.3, Tj. Mas, Kec. Semarang Utara, Semarang', lat: -6.9682, lng: 110.4278, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Motion Soeta', alamat: 'Jl. Soekarno Hatta No.37, Sambirejo, Kec. Gayamsari, Semarang', lat: -6.9932, lng: 110.4539, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Factory Rinjani', alamat: 'Jl. Rinjani No.9, Bendungan, Kec. Gajahmungkur, Semarang', lat: -7.0018, lng: 110.4119, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Lab Ngaliyan', alamat: 'Jl. Prof. Dr. Hamka No.3 a, Bringin, Kec. Ngaliyan, Semarang', lat: -6.9998, lng: 110.3435, radius_m: 350 },
+  { brand: 'WHIMS', nama_outlet: 'WHIMS Sula', alamat: 'Jl. Sultan Agung No.1, Gajahmungkur, Semarang', lat: -7.0124, lng: 110.4184, radius_m: 350 },
+  { brand: 'WHIMS', nama_outlet: 'WHIMS Solo', alamat: 'Jl. Slamet Riyadi No.191, Kemlayan, Serengan, Surakarta', lat: -7.5689, lng: 110.8195, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Montre Salatiga', alamat: 'Jl. Diponegoro No.24, Kec. Sidorejo, Salatiga', lat: -7.3266, lng: 110.4995, radius_m: 350 }
+];
+
+function haversineDistanceMeters(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function detectKovWhimsLocation(lat, lng) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return null;
+  let best = null;
+  for (const outlet of KOV_WHIMS_OUTLETS) {
+    const dist = Math.round(haversineDistanceMeters(nLat, nLng, outlet.lat, outlet.lng));
+    if (dist <= outlet.radius_m && (!best || dist < best.distance_m)) {
+      best = {
+        ...outlet,
+        distance_m: dist,
+        label: `${outlet.nama_outlet} (${dist} m)`
+      };
+    }
+  }
+  return best;
+}
+
+function getMobileUserProfile(user = {}) {
+  let emp = null;
+  try {
+    if (user.employee_id) {
+      emp = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet FROM attendance_employees WHERE id = ?').get(user.employee_id);
+    }
+    if (!emp && user.employee_no) {
+      emp = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet FROM attendance_employees WHERE employee_no = ?').get(user.employee_no);
+    }
+    if (!emp && user.nama) {
+      emp = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet FROM attendance_employees WHERE LOWER(nama_resmi) = LOWER(?) OR LOWER(raw_name) = LOWER(?) LIMIT 1').get(user.nama, user.nama);
+    }
+  } catch {
+    emp = null;
+  }
+  const canEditSelfie = String(user.role || '').toLowerCase() === 'superadmin' || Number(user.can_edit_selfie) === 1;
+  return {
+    id: user.id,
+    username: user.username,
+    nama: emp?.nama_resmi || user.nama || user.username,
+    role: user.role,
+    divisi: emp?.divisi || user.reviewer_divisions || (String(user.role || '').toLowerCase() === 'superadmin' ? 'Management / Super Admin' : 'Operasional / Karyawan'),
+    jabatan: emp?.jabatan || '',
+    employee_no: user.employee_no || emp?.employee_no || '',
+    nama_outlet: user.nama_outlet || emp?.nama_outlet || '',
+    can_edit_selfie: canEditSelfie
+  };
+}
+
 function ensureSelfieStorage() {
   fs.mkdirSync(SELFIE_DIR, { recursive: true });
 }
@@ -491,6 +560,9 @@ async function buildExpoOtaManifest({ platform = 'android', runtimeVersion = '1.
 module.exports = {
   SELFIE_DIR,
   OTA_BUNDLES_DIR,
+  KOV_WHIMS_OUTLETS,
+  detectKovWhimsLocation,
+  getMobileUserProfile,
   getSelfieSettings,
   saveSelfieSettings,
   getMobileAppVersion,

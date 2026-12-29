@@ -632,12 +632,24 @@
         showSelfieAlert('warning', 'Browser tidak mendukung GPS.');
         return;
       }
-      navigator.geolocation.getCurrentPosition((pos) => {
+      navigator.geolocation.getCurrentPosition(async (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         document.getElementById('selfieLat').value = lat;
         document.getElementById('selfieLng').value = lng;
-        document.getElementById('gpsCoordsText').textContent = `Koordinat GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        let gpsLabel = `Koordinat GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        try {
+          const r = await fetch(`/api/absen-selfie/detect-location?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+          const j = await r.json();
+          if (j.success && j.detected) {
+            const locInput = document.getElementById('selfieLokasi');
+            if (locInput && !locInput.readOnly) {
+              locInput.value = `${j.detected.nama_outlet} — ${j.detected.alamat}`;
+            }
+            gpsLabel = `Terdeteksi Otomatis [${j.detected.brand}]: ${j.detected.nama_outlet} (${j.detected.distance_m} m) • ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          }
+        } catch {}
+        document.getElementById('gpsCoordsText').textContent = gpsLabel;
       }, (err) => {
         showSelfieAlert('warning', 'Gagal mengambil GPS: ' + err.message);
       }, { enableHighAccuracy: true, timeout: 8000 });
