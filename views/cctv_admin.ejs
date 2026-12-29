@@ -496,11 +496,15 @@
                 <% invList.forEach(function(item) { 
                   const isNvr = item.category && item.category.toUpperCase().startsWith('NVR');
                   const hasNat = Boolean(item.natHost && item.natPort);
+                  const macParts = String(item.mac || '').split(':');
+                  const maskedMac = macParts.length === 6 ? (macParts[0] + ':' + macParts[1] + ':**:**:**:' + macParts[5]) : (item.mac || '-');
+                  const ipParts = String(item.natHost || '').split('.');
+                  const maskedNatHost = ipParts.length === 4 ? (ipParts[0] + '.' + ipParts[1] + '.***.***') : (item.natHost || '');
                 %>
                   <tr class="net-inv-row"
                       data-cat="<%= isNvr ? 'nvr' : 'absen' %>"
                       data-has-nat="<%= hasNat ? '1' : '0' %>"
-                      data-search="<%= (item.project + ' ' + item.device + ' ' + item.vendor + ' ' + item.localIp + ' ' + item.mac + ' ' + (item.natHost || '') + ' ' + (item.notes || '')).toLowerCase() %>">
+                      data-search="<%= (item.project + ' ' + item.device + ' ' + item.vendor + ' ' + item.localIp + ' ' + (item.notes || '')).toLowerCase() %>">
                     <td class="px-2 fw-semibold text-dark"><%= item.project %></td>
                     <td class="px-2">
                       <div class="fw-semibold text-dark"><%= item.device %></div>
@@ -510,16 +514,16 @@
                     </td>
                     <td class="px-2">
                       <div class="font-monospace fw-semibold text-dark"><%= item.localIp %></div>
-                      <div class="font-monospace text-muted" style="font-size: 11px;"><%= item.mac || '-' %></div>
+                      <div class="font-monospace text-muted" style="font-size: 11px;"><%= maskedMac %></div>
                     </td>
                     <td class="px-2">
                       <div class="d-flex flex-wrap align-items-center gap-2">
                         <% if (item.natUrl) { %>
                           <a href="<%= item.natUrl %>" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-semibold font-monospace" style="color: #166534;">
-                            <i class="fas fa-up-right-from-square me-1" aria-hidden="true"></i><%= item.natHost %>:<%= item.natPort %>
+                            <i class="fas fa-up-right-from-square me-1" aria-hidden="true"></i><%= maskedNatHost %>:<%= item.natPort %>
                           </a>
                         <% } else if (hasNat) { %>
-                          <span class="font-monospace text-danger fw-semibold"><%= item.natHost %>:<%= item.natPort %></span>
+                          <span class="font-monospace text-danger fw-semibold"><%= maskedNatHost %>:<%= item.natPort %></span>
                         <% } else { %>
                           <span class="text-muted" style="font-size: 11.5px;">Hanya jaringan lokal</span>
                         <% } %>

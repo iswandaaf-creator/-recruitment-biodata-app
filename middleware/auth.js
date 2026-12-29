@@ -48,7 +48,7 @@ function requireSuperAdmin(req, res, next) {
   if (req.session && req.session.user && (role === 'superadmin' || role === 'admin')) {
     return next();
   }
-  return res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses kelola user.</h3><a href="/admin">Kembali ke Dashboard</a>');
+  return res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses halaman ini.</h3><a href="/admin">Kembali ke Dashboard</a>');
 }
 
 function requireExactSuperAdmin(req, res, next) {

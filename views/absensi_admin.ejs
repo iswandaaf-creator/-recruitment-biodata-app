@@ -412,7 +412,8 @@
                       <td class="font-monospace small">
                         <% if (!d.ip_address || d.ip_address === 'connector') { %>
                           <div class="fw-semibold text-dark" style="font-family: inherit; font-size: 12px;">Direct Push / Connector</div>
-                          <div class="text-muted" style="font-size: 11px;">Kode: <span class="badge bg-light text-dark border" title="Kode Unik Connector"><%= d.connector_code || '-' %></span></div>
+                          <% const ccRaw = String(d.connector_code || ''); const ccMasked = ccRaw.length > 6 ? (ccRaw.slice(0, 4) + '••••' + ccRaw.slice(-3)) : (ccRaw ? '••••' : '-'); %>
+                          <div class="text-muted" style="font-size: 11px;">Kode: <span class="badge bg-light text-dark border font-monospace" title="Kode Unik Connector (tersamarkan)"><%= ccMasked %></span></div>
                         <% } else { %>
                           <div class="fw-semibold text-dark" style="font-family: inherit; font-size: 12px;"><%= d.merk === 'Hikvision' ? 'Direct Hikvision ISAPI' : 'Direct ZKTeco TCP' %></div>
                           <div class="text-muted" style="font-size: 11px;"><%= d.ip_address %>:<%= d.port %></div>

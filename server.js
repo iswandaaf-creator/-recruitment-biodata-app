@@ -37,6 +37,7 @@ const { generateITExcel } = require('./utils/itExcelGenerator');
 const { generateITPDF } = require('./utils/itPdfGenerator');
 const { formatDate, formatDateTime, normalizeDateToIso } = require('./utils/dateFormatter');
 const { safeCompare, safeJsonParse, isSafeImg, safeHttpUrl, encryptSecret, assertSafeDeviceHost, detectFileKind } = require('./utils/securityHelpers');
+const { validateCandidateSubmission } = require('./utils/candidateValidation');
 const SqliteSessionStore = require('./services/sqliteSessionStore');
 const fs = require('fs');
 const multer = require('multer');
@@ -738,7 +739,16 @@ app.use(require('./routes/cctv'));
 
 // API: Submit Candidate Biodata (Public)
 app.post('/api/submit', publicFormLimiter, (req, res) => {
-  const body = req.body;
+  const body = req.body || {};
+  const validation = validateCandidateSubmission(body);
+  if (!validation.valid) {
+    return res.status(400).json({
+      success: false,
+      error: validation.errors[0],
+      errors: validation.errors
+    });
+  }
+  const norm = validation.normalized;
 
   // Process Family Kandung
   const keluarga_kandung = {};
@@ -854,10 +864,10 @@ app.post('/api/submit', publicFormLimiter, (req, res) => {
 
   const params = [
     body.posisi_dilamar || '', body.posisi_lain || '', body.sumber_info || '', body.punya_kerabat || '', body.nama_kerabat_posisi || '',
-    body.nama_lengkap || '', body.nama_panggilan || '', body.email || '', body.jenis_kelamin || '', body.kewarganegaraan || '', body.suku || '',
-    body.tempat_lahir || '', body.tanggal_lahir || '', body.agama || '', body.golongan_darah || '', body.nomor_ktp || '', body.alamat_ktp || '',
+    norm.nama_lengkap, body.nama_panggilan || '', norm.email, body.jenis_kelamin || '', body.kewarganegaraan || '', body.suku || '',
+    body.tempat_lahir || '', body.tanggal_lahir || '', body.agama || '', body.golongan_darah || '', norm.nomor_ktp, body.alamat_ktp || '',
     body.kota_ktp || '', body.kode_pos_ktp || '', body.alamat_domisili || '', body.kota_domisili || '', body.kode_pos_domisili || '',
-    body.status_alamat_domisili || '', body.no_telp_rumah || '', body.no_hp || '', body.status_perkawinan || '', body.hobby || '',
+    body.status_alamat_domisili || '', body.no_telp_rumah || '', norm.no_hp, body.status_perkawinan || '', body.hobby || '',
     JSON.stringify(keluarga_kandung), JSON.stringify(keluarga_menikah), JSON.stringify(pendidikan_formal),
     JSON.stringify(pendidikan_non_formal), JSON.stringify(referensi), JSON.stringify(riwayat_pekerjaan),
     body.alasan_rekrutmen || '', body.minat_passion || '', body.rencana_3_5_tahun || '', body.prestasi || '',
@@ -869,26 +879,36 @@ app.post('/api/submit', publicFormLimiter, (req, res) => {
     calculatedDivisi
   ];
 
-  db.run(sql, params, function (err) {
-    if (err) {
-      console.error(err);
-      return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
-    }
-    const insertedId = this.lastID;
-    db.get(
-      'SELECT id FROM candidates WHERE id != ? AND ((nomor_ktp IS NOT NULL AND nomor_ktp != "" AND nomor_ktp = ?) OR (email IS NOT NULL AND email != "" AND email = ?) OR (no_hp IS NOT NULL AND no_hp != "" AND no_hp = ?)) LIMIT 1',
-      [insertedId, body.nomor_ktp || '', body.email || '', body.no_hp || ''],
-      (err, existing) => {
-        const isDuplicate = !!existing;
-        res.json({
-          success: true,
-          id: insertedId,
-          is_duplicate: isDuplicate,
-          message: isDuplicate ? 'Formulir terkirim! (Sistem mencatat Anda pernah mendaftar sebelumnya).' : 'Formulir berhasil terkirim.'
+  db.get(
+    'SELECT id FROM candidates WHERE nomor_ktp = ? OR LOWER(email) = LOWER(?) LIMIT 1',
+    [norm.nomor_ktp, norm.email],
+    (dupErr, existing) => {
+      if (dupErr) {
+        console.error(dupErr);
+        return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
+      }
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          is_duplicate: true,
+          error: 'Kandidat dengan NIK atau email ini sudah terdaftar.'
         });
       }
-    );
-  });
+
+      db.run(sql, params, function (err) {
+        if (err) {
+          console.error(err);
+          return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
+        }
+        return res.json({
+          success: true,
+          id: this.lastID,
+          is_duplicate: false,
+          message: 'Formulir berhasil terkirim.'
+        });
+      });
+    }
+  );
 });
 
 // Admin Dashboard (Protected - HR & Superadmin only)
@@ -2040,7 +2060,16 @@ function requireAttendanceAuth(req, res, next) {
 
 app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
   db.all(
-    'SELECT id, nama_outlet, nama_alat, merk, tipe, connector_code, ip_address, port, username, comm_key, status_koneksi, last_sync_at, created_at FROM attendance_devices ORDER BY nama_outlet ASC, id DESC',
+    `SELECT d.id, d.nama_outlet, d.nama_alat, d.merk, d.tipe, d.connector_code, d.ip_address, d.port, d.username, d.comm_key,
+            CASE
+              WHEN (SELECT MAX(l.waktu_absen) FROM attendance_logs l WHERE l.device_id = d.id) >= datetime('now', '+7 hours', '-24 hours')
+              THEN 'Online'
+              ELSE d.status_koneksi
+            END AS status_koneksi,
+            COALESCE((SELECT MAX(l.waktu_absen) FROM attendance_logs l WHERE l.device_id = d.id), d.last_sync_at) AS last_sync_at,
+            d.created_at
+     FROM attendance_devices d
+     ORDER BY d.nama_outlet ASC, d.id DESC`,
     [],
     (devErr, devices) => {
       if (devErr) return res.status(500).send('Terjadi kesalahan pada server.');
@@ -2075,9 +2104,13 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
               [],
               (recErr, dailyRecap) => {
                 db.all(
-                  `SELECT l.*, ae.nama_resmi, ae.divisi, ae.jabatan
+                  `SELECT l.*,
+                          COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                          ae.nama_resmi, ae.divisi, ae.jabatan
                    FROM attendance_logs l
-                   LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
+                   LEFT JOIN attendance_devices d ON d.id = l.device_id
+                   LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no
+                     AND LOWER(ae.nama_outlet) = LOWER(COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''))
                    ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 300`,
                   [],
                   (logErr, logs) => {
