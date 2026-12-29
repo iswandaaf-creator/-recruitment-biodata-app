@@ -161,7 +161,7 @@
                     <% if (t.foto_penyelesaian) { %>
                       <div class="mt-1">
                         <a href="/api/tickets/photo/<%= encodeURIComponent(t.foto_penyelesaian) %>" target="_blank" class="small text-success text-decoration-none">
-                          <i class="fas fa-image me-1"></i>Lihat Foto
+                          <i class="fas fa-image me-1"></i>Foto Selesai
                         </a>
                       </div>
                     <% } %>
@@ -170,9 +170,19 @@
                   <% } else { %>
                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning">Open</span>
                   <% } %>
+                  <% if (t.foto_awal) { %>
+                    <div class="mt-1">
+                      <a href="/api/tickets/photo/<%= encodeURIComponent(t.foto_awal) %>" target="_blank" class="small text-muted text-decoration-none">
+                        <i class="fas fa-camera me-1"></i>Foto Awal
+                      </a>
+                    </div>
+                  <% } %>
                 </td>
                 <td class="text-end pe-3">
                   <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                    <a href="/admin/tickets/<%= t.id %>/report" target="_blank" class="btn-kov-outline btn-kov-sm" title="Lihat Report &amp; Print / Simpan PDF">
+                      <i class="fas fa-print me-1"></i>Report
+                    </a>
                     <% if (perms.canManageTicket && t.target_divisi === 'Engineer' && t.status !== 'Closed') { %>
                       <button type="button" class="btn-kov-outline btn-kov-sm"
                         onclick="openAssignModal(<%= t.id %>, '<%= t.no_ticket || t.ticket_code %>', '<%= t.assigned_to_id || '' %>')">
@@ -252,6 +262,11 @@
               <div class="col-12">
                 <label class="form-label small fw-semibold">Deskripsi Kerusakan / Kendala</label>
                 <textarea name="deskripsi" class="form-control" rows="3" placeholder="Jelaskan kondisi kerusakan secara singkat..." required></textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Foto Kondisi Awal / Kerusakan <span class="text-danger">*</span></label>
+                <input type="file" id="openPhotoInput" accept="image/jpeg,image/png,image/webp" class="form-control" required />
+                <div class="form-text">Wajib melampirkan foto kerusakan barang/perangkat saat membuka ticket.</div>
               </div>
             </div>
           </div>
@@ -345,8 +360,12 @@
     document.getElementById('openTicketForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const file = document.getElementById('openPhotoInput')?.files?.[0];
+      if (!file) return alert('Foto kondisi awal kerusakan wajib dipilih.');
       try {
-        await postJson('/api/tickets/create', Object.fromEntries(fd.entries()));
+        const foto_awal = await fileToBase64(file);
+        const payload = { ...Object.fromEntries(fd.entries()), foto_awal };
+        await postJson('/api/tickets/create', payload);
         window.location.reload();
       } catch (err) {
         alert(err.message);

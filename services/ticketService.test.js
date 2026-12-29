@@ -28,11 +28,19 @@ test('ticketService', async (t) => {
   });
 
   await t.test('auto-routes IT tickets to IT and requires completion photo before closing', () => {
+    assert.throws(() => createTicket({
+      outlet: 'KOV Motion Soeta',
+      kategori: 'Gangguan',
+      target_divisi: 'IT',
+      judul: 'WiFi Kasir Putus'
+    }, { id: 999, username: 'head.test', nama: 'Head Test', role: 'head' }), /Foto kondisi awal/);
+
     const tkt = createTicket({
       outlet: 'KOV Motion Soeta',
       kategori: 'Gangguan',
       target_divisi: 'IT',
       judul: 'WiFi Kasir Putus',
+      foto_awal: SAMPLE_PNG,
       auto_assign: true
     }, { id: 999, username: 'head.test', nama: 'Head Test', role: 'head' });
 
@@ -54,6 +62,7 @@ test('ticketService', async (t) => {
       kategori: 'Perbaikan',
       target_divisi: 'Engineer',
       judul: 'Mesin Espresso Bocor',
+      foto_awal: SAMPLE_PNG,
       auto_assign: false
     }, { id: 998, username: 'ops.test', nama: 'Ops Test', role: 'operasional' });
 

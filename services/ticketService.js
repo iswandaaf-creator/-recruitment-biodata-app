@@ -170,11 +170,9 @@ function createTicket(payload = {}, user = {}) {
 
   if (!outlet) throw new Error('Outlet wajib dipilih.');
   if (!judul) throw new Error('Judul kerusakan / gangguan wajib diisi.');
+  if (!payload.foto_awal) throw new Error('Foto kondisi awal kerusakan wajib dilampirkan saat membuka ticket.');
 
-  let fotoAwal = '';
-  if (payload.foto_awal) {
-    fotoAwal = saveBase64TicketPhoto(payload.foto_awal, 'ticket-open');
-  }
+  const fotoAwal = saveBase64TicketPhoto(payload.foto_awal, 'ticket-open');
 
   const noTicket = generateTicketNumber();
 
@@ -429,9 +427,17 @@ function listAssignableTechnicians() {
     });
 }
 
+function getTicketById(ticketId) {
+  const tid = parseInt(ticketId, 10);
+  if (!Number.isFinite(tid)) return null;
+  const row = db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
+  return withTicketAliases(row);
+}
+
 module.exports = {
   TICKET_DIR,
   getTicketPermissions,
+  getTicketById,
   createTicket,
   assignTicket,
   startTicket,

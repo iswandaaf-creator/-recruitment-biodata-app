@@ -10,6 +10,7 @@ const {
 const {
   TICKET_DIR,
   getTicketPermissions,
+  getTicketById,
   createTicket,
   assignTicket,
   startTicket,
@@ -107,6 +108,22 @@ module.exports = function createTicketRoutes() {
       });
     } catch (err) {
       res.status(500).send('Gagal memuat halaman tiket.');
+    }
+  });
+
+  // Web Page: Printable / Saveable PDF Report for a Ticket
+  router.get('/admin/tickets/:id/report', requireAuth, requireTicketAuth, (req, res) => {
+    try {
+      const ticket = getTicketById(req.params.id);
+      if (!ticket) {
+        return res.status(404).send('Ticket tidak ditemukan.');
+      }
+      res.render('ticket_report', {
+        user: req.session.user,
+        ticket
+      });
+    } catch (err) {
+      res.status(500).send('Gagal memuat laporan ticket.');
     }
   });
 
