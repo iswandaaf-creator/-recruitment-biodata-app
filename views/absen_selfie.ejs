@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Absen Selfie &amp; Lokasi GPS — KOV Portal</title>
   <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
+  <link rel="manifest" href="/manifest-absen.json">
+  <link rel="apple-touch-icon" href="/logo_kov_2.jpg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="KOV Absen">
+  <meta name="theme-color" content="#166534">
   <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
   <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
   <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
@@ -66,6 +72,14 @@
       </header>
 
       <div class="kov-portal-body">
+        <div id="iosInstallBanner" class="alert alert-success d-none mb-3 py-2 px-3 d-flex align-items-center justify-content-between gap-2" style="font-size: 12.5px; border-radius: 10px;">
+          <div>
+            <i class="fab fa-apple me-1" aria-hidden="true"></i>
+            <strong>Instal di iPhone / iPad (Tanpa App Store):</strong> Ketuk ikon <strong>Bagikan (Share)</strong> di Safari lalu pilih <strong>Tambah ke Layar Utama</strong>.
+          </div>
+          <button type="button" class="btn-close" aria-label="Tutup" onclick="document.getElementById('iosInstallBanner').classList.add('d-none')"></button>
+        </div>
+
         <div class="mb-3">
           <h1 class="kov-page-title">Absen Selfie &amp; Lokasi</h1>
           <p class="kov-page-sub mb-0">
@@ -630,6 +644,17 @@
         el.classList.remove('d-none');
       }
     }
+
+    (function initPwaAndIosBanner() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw-absen.js').catch(() => {});
+      }
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (isIos && !isStandalone) {
+        document.getElementById('iosInstallBanner')?.classList.remove('d-none');
+      }
+    })();
   </script>
 </body>
 </html>

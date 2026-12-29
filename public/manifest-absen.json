@@ -1,0 +1,23 @@
+{
+  "name": "KOV Absen Selfie & GPS",
+  "short_name": "KOV Absen",
+  "description": "Aplikasi absensi selfie dan lokasi GPS KOV Group",
+  "start_url": "/absen-selfie",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf9f6",
+  "theme_color": "#166534",
+  "icons": [
+    {
+      "src": "/logo_kov_2.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "/logo_kov_2.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
