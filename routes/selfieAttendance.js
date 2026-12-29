@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const { requireAuth, requireRoles, requireSuperAdmin } = require('../middleware/auth');
+const { requireAuth, requireRoles, requireSuperAdmin, requireExactSuperAdmin } = require('../middleware/auth');
 const {
   SELFIE_DIR,
   KOV_WHIMS_OUTLETS,
@@ -72,7 +72,7 @@ module.exports = function () {
       const role = String(user.role || '').toLowerCase();
       const isExactSuperAdmin = role === 'superadmin';
       const canEditSelfie = isUserAllowedToEditSelfie(user);
-      const canManageGlobalRules = isExactSuperAdmin || (['admin', 'hr'].includes(role) && canEditSelfie);
+      const canManageGlobalRules = isExactSuperAdmin;
       const canViewAll = ['superadmin', 'admin', 'hr', 'operasional', 'admin_operasional'].includes(role);
       const canCreateAccount = ['superadmin', 'admin', 'hr'].includes(role);
 
@@ -120,7 +120,7 @@ module.exports = function () {
     res.json({ success: true, settings, canEditSelfie: isUserAllowedToEditSelfie(req.session.user) });
   });
 
-  router.post('/api/absen-selfie/settings', requireAuth, requireCanEditSelfie, async (req, res) => {
+  router.post('/api/absen-selfie/settings', requireAuth, requireExactSuperAdmin, async (req, res) => {
     try {
       const body = req.body || {};
       const saved = await saveSelfieSettings({
@@ -456,10 +456,10 @@ module.exports = function () {
 
   router.post('/api/mobile/absen-selfie/settings', requireMobileBearer, async (req, res) => {
     const role = String(req.mobileUser.role || '').toLowerCase();
-    if (!isUserAllowedToEditSelfie(req.mobileUser) || !['superadmin', 'admin', 'hr'].includes(role)) {
+    if (role !== 'superadmin') {
       return res.status(403).json({
         success: false,
-        error: 'Akses ditolak: Hanya Super Admin atau HR Admin yang disetujui yang dapat mengubah aturan global.'
+        error: 'Akses ditolak: Hanya Super Admin yang dapat mengubah aturan global absen selfie.'
       });
     }
     try {

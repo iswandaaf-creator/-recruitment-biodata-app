@@ -28,12 +28,12 @@
 
   <%
     const userRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : '';
-    const isSuperOrAdmin = userRole === 'superadmin' || userRole === 'admin';
-    const canHR = isSuperOrAdmin || userRole === 'hr';
-    const canReviewer = isSuperOrAdmin || userRole === 'user' || (typeof user !== 'undefined' && user && user.reviewer_divisions && user.reviewer_divisions.trim().length > 0);
-    const canOperasional = isSuperOrAdmin || userRole === 'operasional' || userRole === 'admin_operasional';
-    const canIT = isSuperOrAdmin || userRole === 'it';
-    const canUsers = isSuperOrAdmin;
+    const isSuperAdmin = userRole === 'superadmin';
+    const canHR = isSuperAdmin || userRole === 'admin' || userRole === 'hr';
+    const canReviewer = isSuperAdmin || userRole === 'admin' || userRole === 'hr' || userRole === 'user' || (typeof user !== 'undefined' && user && user.reviewer_divisions && user.reviewer_divisions.trim().length > 0);
+    const canOperasional = isSuperAdmin || userRole === 'operasional' || userRole === 'admin_operasional';
+    const canIT = isSuperAdmin || userRole === 'it';
+    const canUsers = isSuperAdmin;
     const roleHomeMap = {
       user: '/reviewer',
       karyawan: '/karyawan',
@@ -47,7 +47,7 @@
     const brandHome = roleHomeMap[userRole] || '/admin';
     const roleLabelMap = {
       superadmin: 'Super Admin',
-      admin: 'Admin',
+      admin: 'Admin HR',
       hr: 'Admin HR',
       user: 'Reviewer Divisi',
       karyawan: 'Karyawan',
@@ -137,7 +137,7 @@
       </svg>
       <span class="hide-on-collapse">Absen Selfie &amp; GPS</span>
     </a>
-    <% if (userRole === 'karyawan' || isSuperOrAdmin) { %>
+    <% if (userRole === 'karyawan' || isSuperAdmin) { %>
       <a href="/karyawan" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'karyawan_portal') ? 'active' : '' %>" title="Portal Karyawan">
         <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
           <circle cx="12" cy="8.5" r="3.2" stroke="currentColor" stroke-width="1.8"/>
@@ -237,7 +237,7 @@
   <div class="atelier-sidebar-footer dd-sidebar-footer kov-sidebar-footer">
     <div class="atelier-rbac-card hide-on-collapse">
       <div class="atelier-rbac-label">Peran Aktif: <%= activeRoleLabel %></div>
-      <% if (isSuperOrAdmin) { %>
+      <% if (isSuperAdmin) { %>
         <select class="atelier-rbac-select" aria-label="Pilih Peran / Modul" onchange="if(this.value) window.location.href=this.value;">
           <option value="/admin" <%= (typeof active !== 'undefined' && active === 'hr') ? 'selected' : '' %>>Super Admin — HR</option>
           <option value="/admin/karyawan" <%= (typeof active !== 'undefined' && active === 'karyawan_admin') ? 'selected' : '' %>>Data &amp; Jadwal Karyawan</option>

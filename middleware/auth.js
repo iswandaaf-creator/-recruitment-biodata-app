@@ -45,10 +45,10 @@ function requireAuth(req, res, next) {
 
 function requireSuperAdmin(req, res, next) {
   const role = getSessionRole(req);
-  if (req.session && req.session.user && (role === 'superadmin' || role === 'admin')) {
+  if (req.session && req.session.user && role === 'superadmin') {
     return next();
   }
-  return res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses halaman ini.</h3><a href="/admin">Kembali ke Dashboard</a>');
+  return res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses fitur ini.</h3><a href="/admin">Kembali ke Dashboard</a>');
 }
 
 function requireExactSuperAdmin(req, res, next) {
@@ -69,8 +69,8 @@ module.exports = {
   requireExactSuperAdmin,
   requireHRAuth: requireRoles(['superadmin', 'admin', 'hr']),
   requireKaryawanAuth: requireRoles(['superadmin', 'admin', 'hr', 'karyawan']),
-  requireReviewerAuth: requireRoles(['superadmin', 'admin', 'user'],
+  requireReviewerAuth: requireRoles(['superadmin', 'admin', 'hr', 'user'],
     (user) => !!(user.reviewer_divisions && user.reviewer_divisions.trim().length > 0)),
-  requireOperasionalAuth: requireRoles(['superadmin', 'admin', 'operasional', 'admin_operasional']),
-  requireITAuth: requireRoles(['superadmin', 'admin', 'it'])
+  requireOperasionalAuth: requireRoles(['superadmin', 'operasional', 'admin_operasional']),
+  requireITAuth: requireRoles(['superadmin', 'it'])
 };
