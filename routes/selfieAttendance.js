@@ -35,6 +35,7 @@ const {
   getUserByMobileToken
 } = require('../services/selfieAttendanceService');
 const { getTicketPermissions } = require('../services/ticketService');
+const { sendPushToAll } = require('../services/pushNotificationService');
 
 const requireCanEditSelfie = (req, res, next) => {
   const user = req.session && req.session.user;
@@ -276,6 +277,12 @@ module.exports = function () {
         ota_enabled: body.ota_enabled !== false && body.ota_enabled !== 'false',
         download_url: body.download_url
       });
+      sendPushToAll({
+        title: `Update Internal KOV Absen v${saved.latest_version}`,
+        body: saved.release_notes || 'Pembaruan OTA tersedia. Buka aplikasi untuk memperbarui.',
+        data: { type: 'ota_update', version: saved.latest_version },
+        channelId: 'updates'
+      }).catch(() => {});
       res.json({
         success: true,
         message: `Notifikasi update aplikasi native v${saved.latest_version} berhasil dikirim ke seluruh perangkat.`,

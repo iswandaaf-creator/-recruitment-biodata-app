@@ -1,0 +1,103 @@
+const db = require('../db');
+
+function ensurePushTokensTable() {
+  db.sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS mobile_push_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      username TEXT NOT NULL,
+      push_token TEXT NOT NULL UNIQUE,
+      platform TEXT DEFAULT '',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_mobile_push_user ON mobile_push_tokens(user_id);
+  `);
+}
+
+ensurePushTokensTable();
+
+function registerPushToken(user, { push_token, platform = '' } = {}) {
+  const token = String(push_token || '').trim();
+  if (!user || !user.id || !token) {
+    throw new Error('User dan push_token wajib diisi.');
+  }
+  db.sqlite.prepare(
+    `INSERT INTO mobile_push_tokens (user_id, username, push_token, platform, updated_at)
+     VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(push_token) DO UPDATE SET
+       user_id = excluded.user_id,
+       username = excluded.username,
+       platform = excluded.platform,
+       updated_at = CURRENT_TIMESTAMP`
+  ).run(user.id, String(user.username || ''), token, String(platform || ''));
+  return { user_id: user.id, push_token: token, platform };
+}
+
+async function dispatchExpoMessages(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return { sent: 0 };
+  const chunks = [];
+  for (let i = 0; i < messages.length; i += 90) {
+    chunks.push(messages.slice(i, i + 90));
+  }
+  let sent = 0;
+  for (const chunk of chunks) {
+    try {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Accept-encoding': 'gzip, deflate',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(chunk)
+      });
+      if (res.ok) sent += chunk.length;
+    } catch (err) {
+      console.warn('[PUSH] Gagal mengirim push Expo:', err?.message || err);
+    }
+  }
+  return { sent };
+}
+
+async function sendPushToUsers(userIds, { title, body, data = {}, channelId = 'tickets' } = {}) {
+  const cleanIds = Array.from(new Set((userIds || []).map((id) => parseInt(id, 10)).filter(Number.isFinite)));
+  if (!cleanIds.length) return { sent: 0 };
+  const placeholders = cleanIds.map(() => '?').join(',');
+  const rows = db.sqlite.prepare(
+    `SELECT DISTINCT push_token FROM mobile_push_tokens WHERE user_id IN (${placeholders})`
+  ).all(...cleanIds);
+  const messages = rows
+    .filter((r) => /^ExponentPushToken\[|^ExpoPushToken\[/.test(String(r.push_token || '')))
+    .map((r) => ({
+      to: r.push_token,
+      sound: 'default',
+      priority: 'high',
+      channelId,
+      title: String(title || 'Internal KOV Absen'),
+      body: String(body || ''),
+      data
+    }));
+  return dispatchExpoMessages(messages);
+}
+
+async function sendPushToAll({ title, body, data = {}, channelId = 'updates' } = {}) {
+  const rows = db.sqlite.prepare('SELECT DISTINCT push_token FROM mobile_push_tokens').all();
+  const messages = rows
+    .filter((r) => /^ExponentPushToken\[|^ExpoPushToken\[/.test(String(r.push_token || '')))
+    .map((r) => ({
+      to: r.push_token,
+      sound: 'default',
+      priority: 'high',
+      channelId,
+      title: String(title || 'Internal KOV Absen'),
+      body: String(body || ''),
+      data
+    }));
+  return dispatchExpoMessages(messages);
+}
+
+module.exports = {
+  registerPushToken,
+  sendPushToUsers,
+  sendPushToAll
+};

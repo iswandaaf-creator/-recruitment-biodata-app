@@ -17,6 +17,49 @@ const {
   listTicketsForUser,
   listAssignableTechnicians
 } = require('../services/ticketService');
+const {
+  registerPushToken,
+  sendPushToUsers
+} = require('../services/pushNotificationService');
+
+function notifyOnTicketCreated(ticket) {
+  if (!ticket) return;
+  if (ticket.assigned_to_id) {
+    sendPushToUsers([ticket.assigned_to_id], {
+      title: `Job Order ${ticket.target_divisi}: ${ticket.no_ticket}`,
+      body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
+      data: { type: 'ticket_jo', ticketId: ticket.id }
+    }).catch(() => {});
+    return;
+  }
+  const targetRole = String(ticket.target_divisi || '').toLowerCase() === 'it' ? 'it' : 'engineer';
+  const techs = listAssignableTechnicians().filter((t) => t.role === targetRole);
+  if (techs.length) {
+    sendPushToUsers(techs.map((t) => t.id), {
+      title: `Ticket Baru ${ticket.target_divisi}: ${ticket.no_ticket}`,
+      body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
+      data: { type: 'ticket_new', ticketId: ticket.id }
+    }).catch(() => {});
+  }
+}
+
+function notifyOnTicketAssigned(ticket) {
+  if (!ticket || !ticket.assigned_to_id) return;
+  sendPushToUsers([ticket.assigned_to_id], {
+    title: `Job Order Baru: ${ticket.no_ticket}`,
+    body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
+    data: { type: 'ticket_jo', ticketId: ticket.id }
+  }).catch(() => {});
+}
+
+function notifyOnTicketClosed(ticket) {
+  if (!ticket || !ticket.created_by_id) return;
+  sendPushToUsers([ticket.created_by_id], {
+    title: `Ticket Selesai: ${ticket.no_ticket}`,
+    body: `${ticket.outlet} — ${ticket.judul} telah diselesaikan.`,
+    data: { type: 'ticket_closed', ticketId: ticket.id }
+  }).catch(() => {});
+}
 
 const requireMobileBearer = (req, res, next) => {
   const authHeader = String(req.headers.authorization || '');
@@ -72,6 +115,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/tickets/create', requireAuth, requireTicketAuth, (req, res) => {
     try {
       const ticket = createTicket(req.body || {}, req.session.user);
+      notifyOnTicketCreated(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);
@@ -81,6 +125,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/tickets/:id/assign', requireAuth, requireTicketAuth, (req, res) => {
     try {
       const ticket = assignTicket(req.params.id, req.body?.assignee_id || 'auto', req.session.user);
+      notifyOnTicketAssigned(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);
@@ -99,6 +144,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/tickets/:id/close', requireAuth, requireTicketAuth, (req, res) => {
     try {
       const ticket = closeTicket(req.params.id, req.body || {}, req.session.user);
+      notifyOnTicketClosed(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);
@@ -137,9 +183,19 @@ module.exports = function createTicketRoutes() {
     }
   });
 
+  router.post('/api/mobile/notifications/register-token', requireMobileBearer, (req, res) => {
+    try {
+      const saved = registerPushToken(req.mobileUser, req.body || {});
+      res.json({ success: true, ...saved });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
   router.post('/api/mobile/tickets/create', requireMobileBearer, (req, res) => {
     try {
       const ticket = createTicket(req.body || {}, req.mobileUser);
+      notifyOnTicketCreated(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);
@@ -149,6 +205,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/mobile/tickets/:id/assign', requireMobileBearer, (req, res) => {
     try {
       const ticket = assignTicket(req.params.id, req.body?.assignee_id || 'auto', req.mobileUser);
+      notifyOnTicketAssigned(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);
@@ -167,6 +224,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/mobile/tickets/:id/close', requireMobileBearer, (req, res) => {
     try {
       const ticket = closeTicket(req.params.id, req.body || {}, req.mobileUser);
+      notifyOnTicketClosed(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);
