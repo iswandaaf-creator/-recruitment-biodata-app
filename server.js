@@ -572,6 +572,8 @@ app.use((req, res, next) => {
     req.path === '/karyawan/daftar' ||
     req.path === '/manifest-absen.json' ||
     req.path === '/sw-absen.js' ||
+    req.path === '/absen-app' ||
+    req.path.startsWith('/absen-app/') ||
     req.path === '/api/absensi/hikvision/push' ||
     req.path.startsWith('/api/absensi/hikvision/push/') ||
     req.path.startsWith('/api/mobile/') ||
