@@ -67,12 +67,14 @@ function getTicketPermissions(user) {
   const role = String(user.role || '').toLowerCase().trim();
   const jabatan = String(user.jabatan || '').toLowerCase();
   const divisi = String(user.divisi || '').toLowerCase();
-  const isHeadOrLead = role === 'head' || role === 'leader' || /\b(head|leader|lead|spv|supervisor|manager)\b/.test(jabatan);
-  const isOpsOrHrOrFat = /\b(operasional|ops|hrd|hr|fat|finance)\b/.test(divisi);
+  const isHeadOrLead = role === 'head' || role === 'leader' || /\b(head|leader|lead|spv|supervisor|manager)\b/.test(`${divisi} ${jabatan}`);
+  const isOpsOrHrOrFat = /\b(operasional|ops|hrd|hr|fat|finance|management)\b/.test(`${divisi} ${jabatan}`);
+  const isEngineerOrIt = TICKET_HANDLER_ROLES.includes(role) || /\b(engineer|engineering|teknisi|maintenance|it)\b/.test(`${divisi} ${jabatan}`);
+  const isTicketManagerByTitle = /\b(manager\s+me|general\s+manager|manager\s+operasional|gm)\b/.test(`${divisi} ${jabatan}`);
 
   const canOpenTicket = TICKET_OPENER_ROLES.includes(role) || isHeadOrLead || isOpsOrHrOrFat;
-  const canManageTicket = TICKET_MANAGER_ROLES.includes(role);
-  const canHandleTicket = TICKET_HANDLER_ROLES.includes(role);
+  const canManageTicket = TICKET_MANAGER_ROLES.includes(role) || isTicketManagerByTitle;
+  const canHandleTicket = isEngineerOrIt;
   const canApproveAccounts = ACCOUNT_APPROVER_ROLES.includes(role);
 
   return {
@@ -235,27 +237,53 @@ function assignTicket(ticketId, assigneeId, managerUser = {}) {
     throw new Error('Akses ditolak: Hanya Manager ME, General Manager, Manager Operasional, Admin Lv 2, atau Super Admin yang dapat mengatur JO ticket.');
   }
   const tid = parseInt(ticketId, 10);
-  const uid = parseInt(assigneeId, 10);
-  if (!Number.isFinite(tid) || !Number.isFinite(uid)) {
-    throw new Error('ID ticket dan teknisi wajib valid.');
+  if (!Number.isFinite(tid)) {
+    throw new Error('ID ticket wajib valid.');
   }
   const ticket = db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
   if (!ticket) throw new Error('Ticket tidak ditemukan.');
   if (ticket.status === 'Closed') throw new Error('Ticket yang sudah Closed tidak dapat diubah.');
 
-  const tech = db.sqlite.prepare(
-    `SELECT id, username, nama, role FROM users WHERE id = ? AND LOWER(role) IN ('engineer', 'it') AND account_status = 'active'`
-  ).get(uid);
-  if (!tech) throw new Error('Teknisi / Staff IT tujuan tidak ditemukan atau belum aktif.');
+  let tech = null;
+  let assignedMode = 'manual';
+  if (String(assigneeId || '').trim().toLowerCase() === 'auto') {
+    tech = findAutoAssignee(ticket.target_divisi || 'Engineer');
+    if (!tech) {
+      throw new Error('Belum ada teknisi/IT yang sedang menangani ticket aktif. Silakan pilih teknisi secara manual.');
+    }
+    assignedMode = 'auto';
+  } else {
+    const uid = parseInt(assigneeId, 10);
+    if (!Number.isFinite(uid)) {
+      throw new Error('ID teknisi wajib valid.');
+    }
+    tech = db.sqlite.prepare(
+      `SELECT u.id, u.username, u.nama, LOWER(u.role) AS role, u.reviewer_divisions, e.divisi AS emp_divisi, e.jabatan AS emp_jabatan
+       FROM users u
+       LEFT JOIN attendance_employees e ON e.id = u.employee_id
+       WHERE u.id = ? AND u.account_status = 'active'`
+    ).get(uid);
+    if (!tech) throw new Error('Teknisi / Staff IT tujuan tidak ditemukan atau belum aktif.');
+    const techPerms = getTicketPermissions({
+      role: tech.role,
+      divisi: tech.reviewer_divisions || tech.emp_divisi || '',
+      jabatan: tech.emp_jabatan || ''
+    });
+    if (!techPerms.canHandleTicket) {
+      throw new Error('User tujuan bukan divisi Engineer/Teknisi atau IT.');
+    }
+  }
 
-  const nextDivisi = String(tech.role).toLowerCase() === 'it' ? 'IT' : 'Engineer';
+  const combinedTechRole = `${tech.role || ''} ${tech.reviewer_divisions || ''} ${tech.emp_divisi || ''} ${tech.emp_jabatan || ''}`.toLowerCase();
+  const nextDivisi = (String(tech.role).toLowerCase() === 'it' || /\bit\b/.test(combinedTechRole)) ? 'IT' : 'Engineer';
+  const assignedBy = assignedMode === 'auto' ? `AUTO-${nextDivisi.toUpperCase()}` : (managerUser.username || 'manager');
   db.sqlite.prepare(
     `UPDATE tickets
      SET target_divisi = ?, assigned_to_id = ?, assigned_to_username = ?, assigned_to_nama = ?,
          assigned_by = ?, status = 'On Process', started_at = COALESCE(started_at, CURRENT_TIMESTAMP),
          updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`
-  ).run(nextDivisi, tech.id, tech.username, tech.nama || tech.username, managerUser.username || 'manager', tid);
+  ).run(nextDivisi, tech.id, tech.username, tech.nama || tech.username, assignedBy, tid);
 
   return db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
 }
@@ -363,13 +391,32 @@ function listTicketsForUser(user = {}, { status = '', target_divisi = '', limit 
 }
 
 function listAssignableTechnicians() {
-  return db.sqlite.prepare(
-    `SELECT u.id, u.username, u.nama, LOWER(u.role) AS role,
+  const rows = db.sqlite.prepare(
+    `SELECT u.id, u.username, u.nama, LOWER(u.role) AS raw_role, u.reviewer_divisions,
+            e.divisi AS emp_divisi, e.jabatan AS emp_jabatan,
             (SELECT COUNT(*) FROM tickets t WHERE t.assigned_to_id = u.id AND t.status = 'On Process') AS active_jobs
      FROM users u
-     WHERE LOWER(u.role) IN ('engineer', 'it') AND u.account_status = 'active'
-     ORDER BY LOWER(u.role) ASC, active_jobs DESC, u.nama ASC`
+     LEFT JOIN attendance_employees e ON e.id = u.employee_id
+     WHERE u.account_status = 'active'
+     ORDER BY active_jobs DESC, u.nama ASC`
   ).all();
+  return rows
+    .filter((r) => getTicketPermissions({
+      role: r.raw_role,
+      divisi: r.reviewer_divisions || r.emp_divisi || '',
+      jabatan: r.emp_jabatan || ''
+    }).canHandleTicket)
+    .map((r) => {
+      const combined = `${r.raw_role || ''} ${r.reviewer_divisions || ''} ${r.emp_divisi || ''} ${r.emp_jabatan || ''}`.toLowerCase();
+      const effectiveRole = (r.raw_role === 'it' || /\bit\b/.test(combined)) ? 'it' : 'engineer';
+      return {
+        id: r.id,
+        username: r.username,
+        nama: r.nama,
+        role: effectiveRole,
+        active_jobs: r.active_jobs
+      };
+    });
 }
 
 module.exports = {

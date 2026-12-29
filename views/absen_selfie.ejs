@@ -268,67 +268,7 @@
                       <th>Tanggal &amp; Jam</th>
                       <th>Lokasi</th>
                       <th>Status</th>
-                      <!-- Modal Atur / Hubungkan Karyawan, Outlet & Divisi -->
-  <div class="modal fade" id="modalLinkSelfieAccount" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
-        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
-          <div>
-            <h5 class="modal-title fw-bold mb-0">Atur Karyawan, Outlet &amp; Divisi</h5>
-            <small class="text-muted" id="linkModalSubtitle"></small>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-        </div>
-        <form onsubmit="saveLinkAccountModal(event)">
-          <input type="hidden" id="linkModalUserId" />
-          <div class="modal-body">
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">1. Cari &amp; Pilih Karyawan KOV Terdaftar</label>
-              <input type="search" id="linkEmpSearch" class="form-control form-control-sm mb-2" placeholder="Ketik nama karyawan, NIK, divisi, atau outlet..." oninput="filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect')" />
-              <select id="linkEmpSelect" class="form-select form-select-sm" onchange="onSelectLinkModalEmployee(this)">
-                <option value="">-- Tidak mengubah / tanpa tautan karyawan --</option>
-                <% if (typeof employees !== 'undefined' && employees.length) { %>
-                  <% employees.forEach(function(emp) { %>
-                    <option value="<%= emp.id %>"
-                      data-outlet="<%= emp.nama_outlet || '' %>"
-                      data-divisi="<%= emp.divisi || '' %>"
-                      data-search="<%= (emp.nama + ' ' + (emp.employee_no || '') + ' ' + (emp.divisi || '') + ' ' + (emp.nama_outlet || '')).toLowerCase() %>">
-                      <%= emp.nama %> (<%= emp.divisi || '-' %> · <%= emp.nama_outlet || '-' %><%= emp.employee_no ? ' · ' + emp.employee_no : '' %>)
-                    </option>
-                  <% }); %>
-                <% } %>
-              </select>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">2. Pilih Outlet</label>
-              <select id="linkOutletSelect" class="form-select form-select-sm">
-                <option value="">-- Pilih Outlet --</option>
-                <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
-                  <option value="<%= outName %>"><%= outName %></option>
-                <% }); %>
-                <option value="Head Office KOV">Head Office KOV</option>
-              </select>
-            </div>
-            <div class="mb-1">
-              <label class="form-label small fw-semibold">3. Kaitkan Divisi</label>
-              <select id="linkDivisiSelect" class="form-select form-select-sm">
-                <option value="">-- Pilih Divisi --</option>
-                <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
-                  <option value="<%= divName %>"><%= divName %></option>
-                <% }); %>
-              </select>
-            </div>
-          </div>
-          <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
-            <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-dismiss="modal">Batal</button>
-            <button type="submit" class="btn-kov-primary btn-kov-sm">Simpan Pengaturan</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %><th class="text-end">Aksi</th><% } %>
+                      <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %><th class="text-end">Aksi</th><% } %>
                     </tr>
                   </thead>
                   <tbody id="selfieLogsTbody">
@@ -371,67 +311,7 @@
                             <div class="text-muted" style="font-size: 11px;">Diedit (<%= item.edited_by %>)</div>
                           <% } %>
                         </td>
-                        <!-- Modal Atur / Hubungkan Karyawan, Outlet & Divisi -->
-  <div class="modal fade" id="modalLinkSelfieAccount" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
-        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
-          <div>
-            <h5 class="modal-title fw-bold mb-0">Atur Karyawan, Outlet &amp; Divisi</h5>
-            <small class="text-muted" id="linkModalSubtitle"></small>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-        </div>
-        <form onsubmit="saveLinkAccountModal(event)">
-          <input type="hidden" id="linkModalUserId" />
-          <div class="modal-body">
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">1. Cari &amp; Pilih Karyawan KOV Terdaftar</label>
-              <input type="search" id="linkEmpSearch" class="form-control form-control-sm mb-2" placeholder="Ketik nama karyawan, NIK, divisi, atau outlet..." oninput="filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect')" />
-              <select id="linkEmpSelect" class="form-select form-select-sm" onchange="onSelectLinkModalEmployee(this)">
-                <option value="">-- Tidak mengubah / tanpa tautan karyawan --</option>
-                <% if (typeof employees !== 'undefined' && employees.length) { %>
-                  <% employees.forEach(function(emp) { %>
-                    <option value="<%= emp.id %>"
-                      data-outlet="<%= emp.nama_outlet || '' %>"
-                      data-divisi="<%= emp.divisi || '' %>"
-                      data-search="<%= (emp.nama + ' ' + (emp.employee_no || '') + ' ' + (emp.divisi || '') + ' ' + (emp.nama_outlet || '')).toLowerCase() %>">
-                      <%= emp.nama %> (<%= emp.divisi || '-' %> · <%= emp.nama_outlet || '-' %><%= emp.employee_no ? ' · ' + emp.employee_no : '' %>)
-                    </option>
-                  <% }); %>
-                <% } %>
-              </select>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">2. Pilih Outlet</label>
-              <select id="linkOutletSelect" class="form-select form-select-sm">
-                <option value="">-- Pilih Outlet --</option>
-                <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
-                  <option value="<%= outName %>"><%= outName %></option>
-                <% }); %>
-                <option value="Head Office KOV">Head Office KOV</option>
-              </select>
-            </div>
-            <div class="mb-1">
-              <label class="form-label small fw-semibold">3. Kaitkan Divisi</label>
-              <select id="linkDivisiSelect" class="form-select form-select-sm">
-                <option value="">-- Pilih Divisi --</option>
-                <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
-                  <option value="<%= divName %>"><%= divName %></option>
-                <% }); %>
-              </select>
-            </div>
-          </div>
-          <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
-            <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-dismiss="modal">Batal</button>
-            <button type="submit" class="btn-kov-primary btn-kov-sm">Simpan Pengaturan</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
+                        <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
                           <td class="text-end text-nowrap">
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick='openEditSelfieModal(<%- JSON.stringify(item) %>)' title="Edit Tanggal, Jam & Lokasi">
                               <i class="fas fa-pen" aria-hidden="true"></i>
