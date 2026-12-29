@@ -1126,6 +1126,8 @@ app.use('/', require('./routes/karyawan')({ loginLimiter }));
 
 // Selfie & Location Attendance (routes/selfieAttendance.js)
 app.use('/', require('./routes/selfieAttendance')());
+// Open Ticket & Job Order (routes/tickets.js)
+app.use('/', require('./routes/tickets')());
 // DIVISI OPERASIONAL: BERITA ACARA PENGAJUAN BARANG ROUTES
 // =========================================================================
 

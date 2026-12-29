@@ -4,13 +4,13 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const { requireAuth, requireSuperAdmin } = require('../middleware/auth');
+const { requireAuth, requireSuperAdmin, requireAccountApprover } = require('../middleware/auth');
 
 const router = express.Router();
 
 // User Management: List Users (Super Admin Only)
-router.get('/admin/users', requireAuth, requireSuperAdmin, (req, res) => {
-  db.all('SELECT id, username, nama, role, reviewer_divisions, created_at FROM users ORDER BY id ASC', [], (err, rows) => {
+router.get('/admin/users', requireAuth, requireAccountApprover, (req, res) => {
+  db.all("SELECT id, username, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, approved_by, approved_at, created_at FROM users ORDER BY CASE WHEN account_status = 'pending' THEN 0 ELSE 1 END, id ASC", [], (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');
     res.render('users', {
       users: rows,
@@ -22,7 +22,7 @@ router.get('/admin/users', requireAuth, requireSuperAdmin, (req, res) => {
 });
 
 // User Management: Create User (Super Admin Only)
-router.post('/admin/users/create', requireAuth, requireSuperAdmin, (req, res) => {
+router.post('/admin/users/create', requireAuth, requireAccountApprover, (req, res) => {
   const { username, nama, password, role } = req.body;
 
   let reviewer_divisions = '';
@@ -77,8 +77,8 @@ router.post('/admin/users/create', requireAuth, requireSuperAdmin, (req, res) =>
   }
 });
 
-// User Management: Edit User & Hak Akses Reviewer (Super Admin Only)
-router.post('/admin/users/edit/:id', requireAuth, requireSuperAdmin, (req, res) => {
+// User Management: Edit User & Hak Akses Reviewer (Super Admin / Admin Lv 2)
+router.post('/admin/users/edit/:id', requireAuth, requireAccountApprover, (req, res) => {
   const targetId = parseInt(req.params.id, 10);
   const { nama, role, password } = req.body;
 
@@ -142,6 +142,25 @@ router.post('/admin/users/edit/:id', requireAuth, requireSuperAdmin, (req, res) 
       );
     }
   }
+});
+
+// User Management: Approve / Reject Pending Account (Super Admin / Admin Lv 2)
+router.post('/admin/users/:id/status', requireAuth, requireAccountApprover, (req, res) => {
+  const targetId = parseInt(req.params.id, 10);
+  const nextStatus = String(req.body.status || '').trim().toLowerCase();
+  if (!['active', 'rejected'].includes(nextStatus)) {
+    return res.redirect('/admin/users?error=' + encodeURIComponent('Status akun tidak valid.'));
+  }
+  const approver = req.session?.user?.username || 'system';
+  db.run(
+    'UPDATE users SET account_status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP WHERE id = ?',
+    [nextStatus, approver, targetId],
+    (err) => {
+      if (err) return res.redirect('/admin/users?error=' + encodeURIComponent('Gagal memperbarui status akun.'));
+      const label = nextStatus === 'active' ? 'disetujui (Aktif)' : 'ditolak';
+      res.redirect('/admin/users?success=' + encodeURIComponent(`Akun #${targetId} berhasil ${label} oleh @${approver}.`));
+    }
+  );
 });
 
 // User Management: Delete User (Super Admin Only)

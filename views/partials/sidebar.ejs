@@ -29,11 +29,13 @@
   <%
     const userRole = (typeof user !== 'undefined' && user && user.role) ? user.role.toLowerCase().trim() : '';
     const isSuperAdmin = userRole === 'superadmin';
+    const isAdminLv2 = userRole === 'admin_lv2';
     const canHR = isSuperAdmin || userRole === 'admin' || userRole === 'hr';
     const canReviewer = isSuperAdmin || userRole === 'admin' || userRole === 'hr' || userRole === 'user' || (typeof user !== 'undefined' && user && user.reviewer_divisions && user.reviewer_divisions.trim().length > 0);
-    const canOperasional = isSuperAdmin || userRole === 'operasional' || userRole === 'admin_operasional';
+    const canOperasional = isSuperAdmin || isAdminLv2 || userRole === 'operasional' || userRole === 'admin_operasional';
     const canIT = isSuperAdmin || userRole === 'it';
-    const canUsers = isSuperAdmin;
+    const canUsers = isSuperAdmin || isAdminLv2;
+    const canTicket = isSuperAdmin || isAdminLv2 || ['manager_me', 'general_manager', 'operasional', 'admin_operasional', 'engineer', 'it', 'head', 'leader', 'hr', 'admin', 'fat'].includes(userRole);
     const roleHomeMap = {
       user: '/reviewer',
       karyawan: '/karyawan',
@@ -42,18 +44,32 @@
       it: '/admin/it',
       hr: '/admin',
       admin: '/admin',
+      fat: '/admin/tickets',
+      head: '/admin/tickets',
+      leader: '/admin/tickets',
+      engineer: '/admin/tickets',
+      manager_me: '/admin/tickets',
+      general_manager: '/admin/tickets',
+      admin_lv2: '/admin',
       superadmin: '/admin'
     };
     const brandHome = roleHomeMap[userRole] || '/admin';
     const roleLabelMap = {
       superadmin: 'Super Admin',
+      admin_lv2: 'Admin Lv 2',
       admin: 'Admin HR',
       hr: 'Admin HR',
       user: 'Reviewer Divisi',
       karyawan: 'Karyawan',
       operasional: 'Operasional',
       admin_operasional: 'Admin Operasional',
-      it: 'Staff IT'
+      it: 'Staff IT',
+      engineer: 'Engineer / Teknisi',
+      manager_me: 'Manager ME',
+      general_manager: 'General Manager',
+      head: 'Head Divisi',
+      leader: 'Leader Divisi',
+      fat: 'FAT'
     };
     const activeRoleLabel = roleLabelMap[userRole] || userRole || 'Staff';
   %>
@@ -137,6 +153,15 @@
       </svg>
       <span class="hide-on-collapse">Absen Selfie &amp; GPS</span>
     </a>
+    <% if (canTicket) { %>
+      <a href="/admin/tickets" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'tickets') ? 'active' : '' %>" title="Open Ticket &amp; Job Order">
+        <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+          <path d="M4.5 7.5C4.5 6.4 5.4 5.5 6.5 5.5H17.5C18.6 5.5 19.5 6.4 19.5 7.5V10C18.4 10 17.5 10.9 17.5 12C17.5 13.1 18.4 14 19.5 14V16.5C19.5 17.6 18.6 18.5 17.5 18.5H6.5C5.4 18.5 4.5 17.6 4.5 16.5V14C5.6 14 6.5 13.1 6.5 12C6.5 10.9 5.6 10 4.5 10V7.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M9.5 12H14.5M12 9.5V14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span class="hide-on-collapse">Ticket Perbaikan / JO</span>
+      </a>
+    <% } %>
     <% if (userRole === 'karyawan' || isSuperAdmin) { %>
       <a href="/karyawan" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'karyawan_portal') ? 'active' : '' %>" title="Portal Karyawan">
         <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -212,15 +237,17 @@
 
     <% if (canUsers) { %>
       <div class="nav-group-heading dd-nav-group-title kov-nav-group-title hide-on-collapse">Master Sistem</div>
-      <a href="/admin/companies" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'companies') ? 'active' : '' %>" title="Master Outlet">
-        <!-- Hand-Crafted Outlet Storefront SVG -->
-        <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
-          <path d="M5.2 10.2H18.8V19.4H5.2V10.2Z" fill="none"/>
-          <path d="M4.4 9.6L6.2 4.8H17.8L19.6 9.6H4.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M5.4 9.8V19.2H18.6V9.8M10.2 19.2V14.2H13.8V19.2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>
-        </svg>
-        <span class="hide-on-collapse">Master Outlet</span>
-      </a>
+      <% if (isSuperAdmin) { %>
+        <a href="/admin/companies" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'companies') ? 'active' : '' %>" title="Master Outlet">
+          <!-- Hand-Crafted Outlet Storefront SVG -->
+          <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+            <path d="M5.2 10.2H18.8V19.4H5.2V10.2Z" fill="none"/>
+            <path d="M4.4 9.6L6.2 4.8H17.8L19.6 9.6H4.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M5.4 9.8V19.2H18.6V9.8M10.2 19.2V14.2H13.8V19.2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>
+          </svg>
+          <span class="hide-on-collapse">Master Outlet</span>
+        </a>
+      <% } %>
       <a href="/admin/users" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'users') ? 'active' : '' %>" title="Kelola Akun RBAC">
         <!-- Hand-Crafted Users Shield SVG -->
         <svg class="hand-icon" viewBox="0 0 24 24" fill="none">

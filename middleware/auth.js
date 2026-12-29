@@ -12,6 +12,13 @@ const ROLE_HOME = {
   it: '/admin/it',
   hr: '/admin',
   admin: '/admin',
+  fat: '/admin/tickets',
+  head: '/admin/tickets',
+  leader: '/admin/tickets',
+  engineer: '/admin/tickets',
+  manager_me: '/admin/tickets',
+  general_manager: '/admin/tickets',
+  admin_lv2: '/admin',
   superadmin: '/admin'
 };
 
@@ -72,5 +79,11 @@ module.exports = {
   requireReviewerAuth: requireRoles(['superadmin', 'admin', 'hr', 'user'],
     (user) => !!(user.reviewer_divisions && user.reviewer_divisions.trim().length > 0)),
   requireOperasionalAuth: requireRoles(['superadmin', 'operasional', 'admin_operasional']),
-  requireITAuth: requireRoles(['superadmin', 'it'])
+  requireITAuth: requireRoles(['superadmin', 'it']),
+  requireAccountApprover: requireRoles(['superadmin', 'admin_lv2']),
+  requireTicketAuth: requireRoles([
+    'superadmin', 'admin_lv2', 'manager_me', 'general_manager',
+    'operasional', 'admin_operasional', 'engineer', 'it',
+    'head', 'leader', 'hr', 'admin', 'fat'
+  ])
 };

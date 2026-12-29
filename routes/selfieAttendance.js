@@ -34,6 +34,7 @@ const {
   createMobileToken,
   getUserByMobileToken
 } = require('../services/selfieAttendanceService');
+const { getTicketPermissions } = require('../services/ticketService');
 
 const requireCanEditSelfie = (req, res, next) => {
   const user = req.session && req.session.user;
@@ -313,7 +314,10 @@ module.exports = function () {
         return res.status(403).json({ success: false, error: 'Pengajuan akun Anda ditolak oleh Super Admin.' });
       }
       const { token, expiresAt } = createMobileToken(user.id);
-      const profile = getMobileUserProfile(user);
+      const profile = {
+        ...getMobileUserProfile(user),
+        ticket_permissions: getTicketPermissions(user)
+      };
       res.json({
         success: true,
         token,
@@ -400,7 +404,10 @@ module.exports = function () {
 
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
     const u = req.mobileUser;
-    const profile = getMobileUserProfile(u);
+    const profile = {
+      ...getMobileUserProfile(u),
+      ticket_permissions: getTicketPermissions(u)
+    };
     const role = String(u.role || '').toLowerCase();
     const canViewAll = ['superadmin', 'admin', 'hr', 'operasional', 'admin_operasional'].includes(role);
     const settings = await getSelfieSettings();

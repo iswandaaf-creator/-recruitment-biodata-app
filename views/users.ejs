@@ -125,9 +125,17 @@
                 <label for="role" class="kov-label">Role Akun Utama <span class="text-danger">*</span></label>
                 <select class="form-select" id="role" name="role" required onchange="handleRoleChange(this.value, 'create')">
                   <option value="user" selected>USER (Reviewer Pelamar Sesuai Divisi)</option>
-                  <option value="admin">Admin HR (Kelola Pelamar &amp; Rekrutmen Penuh)</option>
-                  <option value="operasional">Admin Operasional (BA, PO &amp; Surat Tugas)</option>
-                  <option value="it">Khusus IT (Rekap Pembelanjaan IT)</option>
+                  <option value="karyawan">Karyawan (Absen Selfie)</option>
+                  <option value="head">Head Divisi (Buka Ticket &amp; Absen)</option>
+                  <option value="leader">Leader Divisi (Buka Ticket &amp; Absen)</option>
+                  <option value="engineer">Engineer / Teknisi (Terima JO Ticket)</option>
+                  <option value="manager_me">Manager ME (Atur JO Ticket)</option>
+                  <option value="general_manager">General Manager (Atur JO Ticket)</option>
+                  <option value="fat">FAT (Buka Ticket &amp; Absen)</option>
+                  <option value="admin">Admin HR (Kelola Pelamar &amp; Karyawan)</option>
+                  <option value="operasional">Operasional (BA, PO, Surat Tugas, Ticket)</option>
+                  <option value="it">Khusus IT (Rekap IT &amp; Terima JO Ticket)</option>
+                  <option value="admin_lv2">Admin Lv 2 (ACC Akun &amp; Atur Ticket)</option>
                   <option value="superadmin">Super Admin (Kelola Seluruh Sistem)</option>
                 </select>
                 <div class="form-text small" id="roleHelpText">
@@ -208,15 +216,41 @@
                     <td>
                       <% if (u.role === 'superadmin') { %>
                         <span class="status-pill-modern pill-danger"><span class="status-dot-pulse"></span> Super Admin</span>
+                      <% } else if (u.role === 'admin_lv2') { %>
+                        <span class="status-pill-modern pill-danger"><span class="status-dot-pulse"></span> Admin Lv 2</span>
+                      <% } else if (u.role === 'general_manager') { %>
+                        <span class="status-pill-modern pill-purple"><span class="status-dot-pulse"></span> General Manager</span>
+                      <% } else if (u.role === 'manager_me') { %>
+                        <span class="status-pill-modern pill-purple"><span class="status-dot-pulse"></span> Manager ME</span>
                       <% } else if (u.role === 'operasional' || u.role === 'admin_operasional') { %>
                         <span class="status-pill-modern pill-success"><span class="status-dot-pulse"></span> Operasional</span>
+                      <% } else if (u.role === 'engineer') { %>
+                        <span class="status-pill-modern pill-info"><span class="status-dot-pulse"></span> Engineer / Teknisi</span>
                       <% } else if (u.role === 'it') { %>
                         <span class="status-pill-modern pill-info"><span class="status-dot-pulse"></span> Khusus IT</span>
+                      <% } else if (u.role === 'head') { %>
+                        <span class="status-pill-modern pill-warning"><span class="status-dot-pulse"></span> Head Divisi</span>
+                      <% } else if (u.role === 'leader') { %>
+                        <span class="status-pill-modern pill-warning"><span class="status-dot-pulse"></span> Leader Divisi</span>
+                      <% } else if (u.role === 'fat') { %>
+                        <span class="status-pill-modern pill-success"><span class="status-dot-pulse"></span> FAT / Finance</span>
                       <% } else if (u.role === 'user') { %>
                         <span class="status-pill-modern pill-warning"><span class="status-dot-pulse"></span> Reviewer USER</span>
+                      <% } else if (u.role === 'karyawan') { %>
+                        <span class="status-pill-modern pill-info"><span class="status-dot-pulse"></span> Karyawan</span>
                       <% } else { %>
                         <span class="status-pill-modern pill-purple"><span class="status-dot-pulse"></span> Admin HR</span>
                       <% } %>
+                      <% const accStat = String(u.account_status || 'active').toLowerCase(); %>
+                      <div class="mt-1">
+                        <% if (accStat === 'pending') { %>
+                          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning">Pending Approval</span>
+                        <% } else if (accStat === 'rejected') { %>
+                          <span class="badge bg-danger-subtle text-danger border border-danger">Ditolak</span>
+                        <% } else { %>
+                          <span class="badge bg-success-subtle text-success border border-success">Aktif</span>
+                        <% } %>
+                      </div>
                     </td>
                     <td>
                       <% if (u.role === 'superadmin') { %>
@@ -245,6 +279,22 @@
                     <td class="small text-muted"><%= formatDate(u.created_at, true) %></td>
                     <td class="text-center pe-3">
                       <div class="d-inline-flex gap-1.5">
+                        <% if (accStat === 'pending') { %>
+                          <form action="/admin/users/<%= u.id %>/status" method="POST" class="d-inline">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="status" value="active">
+                            <button type="submit" class="btn-kov-primary btn-kov-sm" title="Setujui Akun">
+                              <i class="fas fa-check"></i> Acc
+                            </button>
+                          </form>
+                          <form action="/admin/users/<%= u.id %>/status" method="POST" class="d-inline">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="status" value="rejected">
+                            <button type="submit" class="btn-kov-outline btn-kov-sm text-danger" title="Tolak Akun">
+                              <i class="fas fa-xmark"></i>
+                            </button>
+                          </form>
+                        <% } %>
                         <!-- Edit Modal Trigger Button -->
                         <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-toggle="modal" data-bs-target="#editModal<%= u.id %>" title="Edit Pengguna & Hak Akses">
                           <i class="fas fa-pen-to-square"></i> Edit
@@ -252,7 +302,7 @@
 
                         <% if (u.id === user.id) { %>
                           <span class="badge bg-light text-muted border px-2 py-1 small align-self-center">Anda</span>
-                        <% } else { %>
+                        <% } else if (user.role === 'superadmin') { %>
                           <form action="/admin/users/delete/<%= u.id %>" method="POST" onsubmit="return confirm('Yakin ingin menghapus pengguna @<%= u.username %>?')" class="d-inline">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <button type="submit" class="btn-kov-secondary btn-kov-sm text-danger" title="Hapus User">
@@ -307,9 +357,17 @@
                               <label class="kov-label" for="role-<%= u.id %>">Role Utama Sistem <span class="text-danger">*</span></label>
                               <select class="form-select" name="role" required id="role-<%= u.id %>">
                                 <option value="user" <%= u.role === 'user' ? 'selected' : '' %>>USER: Reviewer Pelamar Sesuai Divisi</option>
-                                <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>Admin HR (Kelola Pelamar Penuh)</option>
-                                <option value="operasional" <%= (u.role === 'operasional' || u.role === 'admin_operasional') ? 'selected' : '' %>>Admin Operasional</option>
+                                <option value="karyawan" <%= u.role === 'karyawan' ? 'selected' : '' %>>Karyawan</option>
+                                <option value="head" <%= u.role === 'head' ? 'selected' : '' %>>Head Divisi</option>
+                                <option value="leader" <%= u.role === 'leader' ? 'selected' : '' %>>Leader Divisi</option>
+                                <option value="engineer" <%= u.role === 'engineer' ? 'selected' : '' %>>Engineer / Teknisi</option>
+                                <option value="manager_me" <%= u.role === 'manager_me' ? 'selected' : '' %>>Manager ME</option>
+                                <option value="general_manager" <%= u.role === 'general_manager' ? 'selected' : '' %>>General Manager</option>
+                                <option value="fat" <%= u.role === 'fat' ? 'selected' : '' %>>FAT</option>
+                                <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>Admin HR</option>
+                                <option value="operasional" <%= (u.role === 'operasional' || u.role === 'admin_operasional') ? 'selected' : '' %>>Operasional</option>
                                 <option value="it" <%= u.role === 'it' ? 'selected' : '' %>>Khusus IT</option>
+                                <option value="admin_lv2" <%= u.role === 'admin_lv2' ? 'selected' : '' %>>Admin Lv 2</option>
                                 <option value="superadmin" <%= u.role === 'superadmin' ? 'selected' : '' %>>Super Admin</option>
                               </select>
                             </div>
