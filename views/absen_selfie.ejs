@@ -237,55 +237,94 @@
                       <i class="fas fa-user-plus me-1" style="color: #166534;" aria-hidden="true"></i>
                       Akun Absen Selfie (Android / iOS / Web)
                     </h2>
-                    <small class="text-muted">HRD dapat membuat akun &amp; melihat riwayat; hanya Super Admin yang dapat menyetujui izin Edit</small>
+                    <small class="text-muted">Terhubung ke Data Karyawan KOV; HRD dapat membuat akun &amp; menghubungkan karyawan, Super Admin menyetujui izin Edit</small>
                   </div>
+                  <button type="button" class="btn-kov-outline btn-kov-sm" onclick="syncAllSelfieEmployees()">
+                    <i class="fas fa-link" aria-hidden="true"></i><span>Sinkronkan Karyawan KOV</span>
+                  </button>
                 </div>
                 <div id="accSelfieAlert" class="alert d-none py-2 mb-2" style="font-size: 12px;"></div>
                 <form class="row g-2 mb-3" onsubmit="createSelfieAccount(event)">
                   <div class="col-md-3">
+                    <select id="newAccEmployeeId" class="form-select form-select-sm" onchange="onSelectKovEmployee(this)">
+                      <option value="">-- Pilih Karyawan KOV (Opsional) --</option>
+                      <% if (typeof employees !== 'undefined' && employees.length) { %>
+                        <% employees.forEach(function(emp) { %>
+                          <option value="<%= emp.id %>" data-nama="<%= emp.nama %>" data-no="<%= emp.employee_no || '' %>" data-outlet="<%= emp.nama_outlet || '' %>">
+                            <%= emp.nama %> (<%= emp.divisi || '-' %> • <%= emp.nama_outlet || '-' %>)
+                          </option>
+                        <% }); %>
+                      <% } %>
+                    </select>
+                  </div>
+                  <div class="col-md-2">
                     <input type="text" class="form-control form-control-sm" id="newAccUser" placeholder="Username *" required>
                   </div>
                   <div class="col-md-3">
                     <input type="text" class="form-control form-control-sm" id="newAccNama" placeholder="Nama Lengkap *" required>
                   </div>
-                  <div class="col-md-3">
+                  <div class="col-md-2">
                     <input type="password" class="form-control form-control-sm" id="newAccPass" placeholder="Password (min 8) *" required minlength="8">
                   </div>
-                  <div class="col-md-3">
+                  <div class="col-md-2">
                     <button type="submit" class="btn-kov-outline btn-kov-sm w-100">
                       <i class="fas fa-plus" aria-hidden="true"></i><span>Buat Akun</span>
                     </button>
                   </div>
                 </form>
 
-                <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin && typeof accounts !== 'undefined' && accounts.length) { %>
-                  <div class="table-responsive" style="max-height: 180px;">
+                <% if (typeof accounts !== 'undefined' && accounts.length) { %>
+                  <div class="table-responsive" style="max-height: 240px;">
                     <table class="table table-sm align-middle mb-0" style="font-size: 12px;">
                       <thead style="background: #f8fafc;">
                         <tr>
                           <th>Username</th>
-                          <th>Nama</th>
+                          <th>Nama &amp; Role</th>
+                          <th>Karyawan KOV Terhubung</th>
                           <th>Status</th>
-                          <th class="text-end">Izin Edit (ACC Super Admin)</th>
+                          <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
+                            <th class="text-end">Izin Edit (ACC Super Admin)</th>
+                          <% } %>
                         </tr>
                       </thead>
                       <tbody>
-                        <% accounts.slice(0, 15).forEach(function(acc) { %>
+                        <% accounts.slice(0, 25).forEach(function(acc) { %>
                           <tr>
                             <td class="font-monospace">@<%= acc.username %></td>
                             <td><%= acc.nama %> <span class="text-muted">(<%= acc.role %>)</span></td>
-                            <td><span class="badge bg-light text-dark border"><%= acc.account_status %></span></td>
-                            <td class="text-end">
-                              <% if (acc.role === 'superadmin') { %>
-                                <span class="badge bg-success-subtle text-success border border-success-subtle">Super Admin</span>
+                            <td>
+                              <% if (acc.employee_id) { %>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                  <i class="fas fa-link me-1" aria-hidden="true"></i><%= acc.emp_nama_resmi || acc.nama %>
+                                </span>
+                                <div class="text-muted" style="font-size: 11px;">
+                                  <%= acc.emp_divisi || '-' %> • <%= acc.emp_outlet || acc.nama_outlet || '-' %> <%= acc.employee_no ? '(' + acc.employee_no + ')' : '' %>
+                                </div>
                               <% } else { %>
-                                <button type="button"
-                                  class="btn btn-sm <%= acc.can_edit_selfie ? 'btn-success' : 'btn-outline-secondary' %>"
-                                  onclick="toggleSelfieEditAcc(<%= acc.id %>, <%= acc.can_edit_selfie ? 'false' : 'true' %>)">
-                                  <%= acc.can_edit_selfie ? 'Disetujui Edit' : 'Izinkan Edit' %>
-                                </button>
+                                <select class="form-select form-select-sm" style="max-width: 220px; font-size: 11px;" onchange="linkAccountToEmployee(<%= acc.id %>, this.value)">
+                                  <option value="">Belum terhubung — Pilih Karyawan...</option>
+                                  <% if (typeof employees !== 'undefined' && employees.length) { %>
+                                    <% employees.forEach(function(emp) { %>
+                                      <option value="<%= emp.id %>"><%= emp.nama %> (<%= emp.nama_outlet || '-' %>)</option>
+                                    <% }); %>
+                                  <% } %>
+                                </select>
                               <% } %>
                             </td>
+                            <td><span class="badge bg-light text-dark border"><%= acc.account_status %></span></td>
+                            <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
+                              <td class="text-end">
+                                <% if (acc.role === 'superadmin') { %>
+                                  <span class="badge bg-success-subtle text-success border border-success-subtle">Super Admin</span>
+                                <% } else { %>
+                                  <button type="button"
+                                    class="btn btn-sm <%= acc.can_edit_selfie ? 'btn-success' : 'btn-outline-secondary' %>"
+                                    onclick="toggleSelfieEditAcc(<%= acc.id %>, <%= acc.can_edit_selfie ? 'false' : 'true' %>)">
+                                    <%= acc.can_edit_selfie ? 'Disetujui Edit' : 'Izinkan Edit' %>
+                                  </button>
+                                <% } %>
+                              </td>
+                            <% } %>
                           </tr>
                         <% }); %>
                       </tbody>
@@ -703,14 +742,69 @@
       }
     }
 
+    function onSelectKovEmployee(sel) {
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+      const nama = opt.getAttribute('data-nama') || '';
+      if (nama) {
+        document.getElementById('newAccNama').value = nama;
+        const userEl = document.getElementById('newAccUser');
+        if (!userEl.value.trim()) {
+          userEl.value = nama.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 24);
+        }
+      }
+    }
+
+    async function syncAllSelfieEmployees() {
+      const el = document.getElementById('accSelfieAlert');
+      try {
+        const res = await fetch('/api/absen-selfie/accounts/sync-employees', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
+        if (json.success) setTimeout(() => window.location.reload(), 800);
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
+      }
+    }
+
+    async function linkAccountToEmployee(userId, employeeId) {
+      if (!employeeId) return;
+      const el = document.getElementById('accSelfieAlert');
+      try {
+        const res = await fetch(`/api/absen-selfie/accounts/${userId}/link-employee`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ employee_id: employeeId })
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
+        if (json.success) setTimeout(() => window.location.reload(), 700);
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
+      }
+    }
+
     async function createSelfieAccount(e) {
       e.preventDefault();
       const el = document.getElementById('accSelfieAlert');
       try {
+        const empSel = document.getElementById('newAccEmployeeId');
         const res = await fetch('/api/absen-selfie/accounts/create', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
           body: JSON.stringify({
+            employee_id: empSel ? empSel.value : '',
             username: document.getElementById('newAccUser').value,
             nama: document.getElementById('newAccNama').value,
             password: document.getElementById('newAccPass').value

@@ -14,6 +14,10 @@ const {
   SELFIE_DIR,
   KOV_WHIMS_OUTLETS,
   detectKovWhimsLocation,
+  findMatchingEmployee,
+  syncAllUsersWithEmployees,
+  listEmployeesForLinking,
+  linkUserToEmployee,
   getMobileUserProfile,
   getSelfieSettings,
   saveSelfieSettings,
@@ -77,7 +81,11 @@ module.exports = function () {
         limit: 100,
         username: canViewAll ? '' : user.username
       });
+      if (canCreateAccount) {
+        syncAllUsersWithEmployees();
+      }
       const accounts = canCreateAccount ? listSelfieAccounts() : [];
+      const employees = canCreateAccount ? listEmployeesForLinking() : [];
       const outlets = await new Promise((resolve) => {
         db.all('SELECT nama_outlet FROM companies ORDER BY is_holding DESC, nama_outlet ASC', [], (err, rows) => {
           resolve(err ? [] : (rows || []).map(r => r.nama_outlet));
@@ -95,6 +103,7 @@ module.exports = function () {
         mobileAppVersion,
         logs,
         accounts,
+        employees,
         outlets,
         success: req.query.success || null,
         error: req.query.error || null
@@ -163,10 +172,18 @@ module.exports = function () {
   router.post('/api/absen-selfie/accounts/create', requireAuth, requireHRorSuperAdmin, async (req, res) => {
     try {
       const username = String(req.body?.username || '').trim().toLowerCase();
-      const nama = String(req.body?.nama || '').trim();
+      const selectedEmpId = req.body?.employee_id ? parseInt(req.body.employee_id, 10) : null;
+      const matchedEmp = findMatchingEmployee({
+        employee_id: selectedEmpId,
+        employee_no: req.body?.employee_no,
+        nama: req.body?.nama
+      });
+      const nama = String(req.body?.nama || matchedEmp?.nama_resmi || matchedEmp?.raw_name || '').trim();
       const password = String(req.body?.password || '');
-      const outlet = String(req.body?.nama_outlet || '').trim();
-      const empNo = String(req.body?.employee_no || '').trim();
+      const outlet = String(req.body?.nama_outlet || matchedEmp?.nama_outlet || '').trim();
+      const empNo = String(req.body?.employee_no || matchedEmp?.employee_no || '').trim();
+      const empId = matchedEmp?.id || null;
+      const companyId = matchedEmp?.company_id || null;
 
       if (!/^[a-z0-9._-]{3,32}$/.test(username) || !nama || password.length < 8) {
         return res.status(400).json({ success: false, error: 'Username (3-32 karakter), nama, dan password (minimal 8 karakter) wajib diisi.' });
@@ -176,16 +193,43 @@ module.exports = function () {
         return res.status(409).json({ success: false, error: `Username @${username} sudah digunakan.` });
       }
       const hash = await bcrypt.hash(password, 10);
-      const isSuper = String(req.session.user.role || '').toLowerCase() === 'superadmin';
-      const status = isSuper ? 'active' : 'active';
+      const status = 'active';
       db.sqlite.prepare(
-        `INSERT INTO users (username, password, nama, role, account_status, employee_no, nama_outlet, can_edit_selfie, approved_by, approved_at)
-         VALUES (?, ?, ?, 'karyawan', ?, ?, ?, 0, ?, CURRENT_TIMESTAMP)`
-      ).run(username, hash, nama, status, empNo, outlet, req.session.user.username);
+        `INSERT INTO users (username, password, nama, role, account_status, employee_id, employee_no, nama_outlet, company_id, can_edit_selfie, approved_by, approved_at)
+         VALUES (?, ?, ?, 'karyawan', ?, ?, ?, ?, ?, 0, ?, CURRENT_TIMESTAMP)`
+      ).run(username, hash, nama, status, empId, empNo, outlet, companyId, req.session.user.username);
 
-      res.json({ success: true, message: `Akun absen selfie @${username} berhasil dibuat (akses edit: terkunci sampai disetujui Super Admin).` });
+      res.json({
+        success: true,
+        message: `Akun absen selfie @${username} berhasil dibuat${empId ? ` & terhubung ke karyawan ${nama}` : ''}.`
+      });
     } catch (err) {
       res.status(500).json({ success: false, error: 'Gagal membuat akun absen selfie.' });
+    }
+  });
+
+  router.post('/api/absen-selfie/accounts/:id/link-employee', requireAuth, requireHRorSuperAdmin, (req, res) => {
+    try {
+      const updated = linkUserToEmployee(req.params.id, req.body?.employee_id);
+      res.json({
+        success: true,
+        message: `Akun @${updated.username} berhasil dihubungkan ke karyawan (${updated.employee_no || updated.nama_outlet}).`,
+        account: updated
+      });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
+  router.post('/api/absen-selfie/accounts/sync-employees', requireAuth, requireHRorSuperAdmin, (req, res) => {
+    try {
+      const count = syncAllUsersWithEmployees();
+      res.json({
+        success: true,
+        message: `Sinkronisasi selesai: ${count} akun berhasil dihubungkan ke data karyawan KOV.`
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, error: 'Gagal menyinkronkan data karyawan.' });
     }
   });
 
@@ -295,10 +339,19 @@ module.exports = function () {
         return res.status(409).json({ success: false, error: `Username @${username} sudah terdaftar.` });
       }
       const hash = await bcrypt.hash(password, 10);
+      const matchedEmp = findMatchingEmployee({ employee_no: empNo, nama });
       db.sqlite.prepare(
-        `INSERT INTO users (username, password, nama, role, account_status, employee_no, nama_outlet, can_edit_selfie)
-         VALUES (?, ?, ?, 'karyawan', 'pending', ?, ?, 0)`
-      ).run(username, hash, nama, empNo, outlet);
+        `INSERT INTO users (username, password, nama, role, account_status, employee_id, employee_no, nama_outlet, company_id, can_edit_selfie)
+         VALUES (?, ?, ?, 'karyawan', 'pending', ?, ?, ?, ?, 0)`
+      ).run(
+        username,
+        hash,
+        nama,
+        matchedEmp?.id || null,
+        empNo || matchedEmp?.employee_no || '',
+        outlet || matchedEmp?.nama_outlet || '',
+        matchedEmp?.company_id || null
+      );
 
       res.json({
         success: true,

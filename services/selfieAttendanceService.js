@@ -53,21 +53,118 @@ function detectKovWhimsLocation(lat, lng) {
   return best;
 }
 
-function getMobileUserProfile(user = {}) {
-  let emp = null;
+function findMatchingEmployee({ employee_id = null, employee_no = '', nama = '' } = {}) {
   try {
-    if (user.employee_id) {
-      emp = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet FROM attendance_employees WHERE id = ?').get(user.employee_id);
+    if (employee_id) {
+      const byId = db.sqlite.prepare(
+        'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees WHERE id = ?'
+      ).get(Number(employee_id));
+      if (byId) return byId;
     }
-    if (!emp && user.employee_no) {
-      emp = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet FROM attendance_employees WHERE employee_no = ?').get(user.employee_no);
+    const cleanNo = String(employee_no || '').trim();
+    if (cleanNo) {
+      const byNo = db.sqlite.prepare(
+        'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees WHERE employee_no = ? LIMIT 1'
+      ).get(cleanNo);
+      if (byNo) return byNo;
     }
-    if (!emp && user.nama) {
-      emp = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet FROM attendance_employees WHERE LOWER(nama_resmi) = LOWER(?) OR LOWER(raw_name) = LOWER(?) LIMIT 1').get(user.nama, user.nama);
+    const cleanName = String(nama || '').trim().toLowerCase();
+    if (cleanName) {
+      const exact = db.sqlite.prepare(
+        'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees WHERE LOWER(TRIM(nama_resmi)) = ? OR LOWER(TRIM(raw_name)) = ? LIMIT 1'
+      ).get(cleanName, cleanName);
+      if (exact) return exact;
+
+      const tokens = cleanName.split(/\s+/).filter((t) => t.length >= 3);
+      if (tokens.length > 0) {
+        const allEmps = db.sqlite.prepare(
+          'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees'
+        ).all();
+        let best = null;
+        let bestScore = 0;
+        for (const emp of allEmps) {
+          const target = `${emp.nama_resmi || ''} ${emp.raw_name || ''}`.toLowerCase();
+          const score = tokens.filter((t) => target.includes(t)).length;
+          if (score > bestScore && score >= Math.min(2, tokens.length)) {
+            bestScore = score;
+            best = emp;
+          }
+        }
+        if (best) return best;
+      }
     }
   } catch {
-    emp = null;
+    return null;
   }
+  return null;
+}
+
+function syncAllUsersWithEmployees() {
+  let linkedCount = 0;
+  try {
+    const users = db.sqlite.prepare('SELECT id, username, nama, employee_id, employee_no, nama_outlet, company_id FROM users').all();
+    for (const u of users) {
+      const emp = findMatchingEmployee({ employee_id: u.employee_id, employee_no: u.employee_no, nama: u.nama });
+      if (!emp) continue;
+      const nextOutlet = u.nama_outlet || emp.nama_outlet || '';
+      const nextNo = u.employee_no || emp.employee_no || '';
+      let nextCompanyId = u.company_id || emp.company_id || null;
+      if (!nextCompanyId && nextOutlet) {
+        const comp = db.sqlite.prepare('SELECT id FROM companies WHERE LOWER(nama_outlet) = LOWER(?) LIMIT 1').get(nextOutlet);
+        if (comp) nextCompanyId = comp.id;
+      }
+      if (!u.employee_id || u.employee_no !== nextNo || u.nama_outlet !== nextOutlet || u.company_id !== nextCompanyId) {
+        db.sqlite.prepare(
+          'UPDATE users SET employee_id = ?, employee_no = ?, nama_outlet = ?, company_id = ? WHERE id = ?'
+        ).run(emp.id, nextNo, nextOutlet, nextCompanyId, u.id);
+        linkedCount += 1;
+      }
+    }
+  } catch {
+    // ignore if attendance_employees not ready
+  }
+  return linkedCount;
+}
+
+function listEmployeesForLinking() {
+  try {
+    return db.sqlite.prepare(
+      `SELECT id, employee_no, COALESCE(NULLIF(TRIM(nama_resmi), ''), raw_name) AS nama, divisi, jabatan, nama_outlet, company_id
+       FROM attendance_employees
+       ORDER BY nama ASC`
+    ).all();
+  } catch {
+    return [];
+  }
+}
+
+function linkUserToEmployee(userId, employeeId) {
+  const uid = parseInt(userId, 10);
+  const eid = parseInt(employeeId, 10);
+  if (!Number.isFinite(uid) || !Number.isFinite(eid)) {
+    throw new Error('ID akun dan ID karyawan harus valid.');
+  }
+  const emp = findMatchingEmployee({ employee_id: eid });
+  if (!emp) throw new Error('Data karyawan KOV tidak ditemukan.');
+  let companyId = emp.company_id || null;
+  if (!companyId && emp.nama_outlet) {
+    const comp = db.sqlite.prepare('SELECT id FROM companies WHERE LOWER(nama_outlet) = LOWER(?) LIMIT 1').get(emp.nama_outlet);
+    if (comp) companyId = comp.id;
+  }
+  db.sqlite.prepare(
+    'UPDATE users SET employee_id = ?, employee_no = ?, nama_outlet = ?, company_id = ? WHERE id = ?'
+  ).run(emp.id, emp.employee_no || '', emp.nama_outlet || '', companyId, uid);
+  return db.sqlite.prepare(
+    'SELECT id, username, nama, role, employee_id, employee_no, nama_outlet, company_id, account_status, can_edit_selfie FROM users WHERE id = ?'
+  ).get(uid);
+}
+
+function getMobileUserProfile(user = {}) {
+  const emp = findMatchingEmployee({
+    employee_id: user.employee_id,
+    employee_no: user.employee_no,
+    nama: user.nama
+  });
   const canEditSelfie = String(user.role || '').toLowerCase() === 'superadmin' || Number(user.can_edit_selfie) === 1;
   return {
     id: user.id,
@@ -117,6 +214,9 @@ function ensureSelfieTable() {
     )
   `);
   try { db.sqlite.exec('ALTER TABLE users ADD COLUMN can_edit_selfie INTEGER DEFAULT 0;'); } catch {}
+  try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN employee_id INTEGER DEFAULT NULL;'); } catch {}
+  try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN employee_no TEXT DEFAULT '';"); } catch {}
+  try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN divisi TEXT DEFAULT '';"); } catch {}
 }
 
 ensureSelfieTable();
@@ -240,17 +340,29 @@ async function createSelfieLog(payload = {}, user = {}) {
   }
 
   const catatan = String(payload.catatan || '').trim();
+  const matchedEmp = findMatchingEmployee({
+    employee_id: user.employee_id,
+    employee_no: user.employee_no,
+    nama: namaKaryawan
+  });
+  const empId = user.employee_id || matchedEmp?.id || null;
+  const empNo = user.employee_no || matchedEmp?.employee_no || '';
+  const divisi = matchedEmp?.divisi || '';
+  const finalOutlet = outlet || matchedEmp?.nama_outlet || '';
 
   return new Promise((resolve, reject) => {
     db.run(
       `INSERT INTO selfie_attendance_logs
-       (user_id, username, nama_karyawan, outlet, status_absen, tanggal, waktu, lokasi, latitude, longitude, foto_selfie, catatan)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (user_id, employee_id, employee_no, divisi, username, nama_karyawan, outlet, status_absen, tanggal, waktu, lokasi, latitude, longitude, foto_selfie, catatan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         user.id || null,
+        empId,
+        empNo,
+        divisi,
         String(user.username || ''),
         namaKaryawan,
-        outlet,
+        finalOutlet,
         statusAbsen,
         tanggal,
         waktu,
@@ -262,6 +374,17 @@ async function createSelfieLog(payload = {}, user = {}) {
       ],
       function (err) {
         if (err) return reject(err);
+        // Sync selfie tap into main attendance_logs so /admin/absensi & karyawan recap stays connected
+        try {
+          const tapTime = `${tanggal} ${waktu}`;
+          const statusCode = statusAbsen === 'Check-Out' ? 1 : 0;
+          db.sqlite.prepare(
+            `INSERT INTO attendance_logs (device_sn, nama_outlet, employee_no, raw_name, tap_time, status_code, status_label, source, employee_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'selfie', ?)`
+          ).run('SELFIE-MOBILE', finalOutlet, empNo, namaKaryawan, tapTime, statusCode, statusAbsen, empId);
+        } catch {
+          // Non-fatal if attendance_logs schema differs
+        }
         db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [this.lastID], (gErr, row) => {
           if (gErr) return reject(gErr);
           resolve(row);
@@ -375,7 +498,12 @@ function setUserSelfieEditPermission(userId, allowed) {
 function listSelfieAccounts() {
   try {
     return db.sqlite.prepare(
-      'SELECT id, username, nama, role, nama_outlet, employee_no, account_status, COALESCE(can_edit_selfie, 0) AS can_edit_selfie FROM users ORDER BY id DESC LIMIT 200'
+      `SELECT u.id, u.username, u.nama, u.role, u.nama_outlet, u.employee_no, u.employee_id, u.company_id,
+              u.account_status, COALESCE(u.can_edit_selfie, 0) AS can_edit_selfie,
+              e.nama_resmi AS emp_nama_resmi, e.divisi AS emp_divisi, e.jabatan AS emp_jabatan, e.nama_outlet AS emp_outlet
+       FROM users u
+       LEFT JOIN attendance_employees e ON e.id = u.employee_id
+       ORDER BY u.id DESC LIMIT 200`
     ).all();
   } catch {
     return [];
@@ -394,7 +522,7 @@ function getUserByMobileToken(token) {
   if (!clean) return null;
   try {
     const row = db.sqlite.prepare(
-      `SELECT u.id, u.username, u.nama, u.role, u.nama_outlet, u.employee_no, u.account_status, COALESCE(u.can_edit_selfie, 0) AS can_edit_selfie, m.expires_at
+      `SELECT u.id, u.username, u.nama, u.role, u.nama_outlet, u.employee_no, u.employee_id, u.company_id, u.reviewer_divisions, u.account_status, COALESCE(u.can_edit_selfie, 0) AS can_edit_selfie, m.expires_at
        FROM mobile_tokens m
        JOIN users u ON u.id = m.user_id
        WHERE m.token = ?`
@@ -562,6 +690,10 @@ module.exports = {
   OTA_BUNDLES_DIR,
   KOV_WHIMS_OUTLETS,
   detectKovWhimsLocation,
+  findMatchingEmployee,
+  syncAllUsersWithEmployees,
+  listEmployeesForLinking,
+  linkUserToEmployee,
   getMobileUserProfile,
   getSelfieSettings,
   saveSelfieSettings,
