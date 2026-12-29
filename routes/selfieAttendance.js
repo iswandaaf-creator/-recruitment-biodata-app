@@ -93,6 +93,9 @@ module.exports = function () {
           resolve(err ? [] : (rows || []).map(r => r.nama_outlet));
         });
       });
+      const defaultDivisions = ['Kitchen', 'Barista', 'Service / Floor', 'Operasional', 'Engineering / Teknisi', 'IT', 'HRD', 'FAT / Finance', 'Head / Leader', 'Management'];
+      const empDivisions = employees.map(e => String(e.divisi || '').trim()).filter(Boolean);
+      const divisions = Array.from(new Set([...defaultDivisions, ...empDivisions])).sort((a, b) => a.localeCompare(b));
 
       res.render('absen_selfie', {
         active: 'absen_selfie',
@@ -108,6 +111,7 @@ module.exports = function () {
         accounts,
         employees,
         outlets,
+        divisions,
         success: req.query.success || null,
         error: req.query.error || null
       });
@@ -184,9 +188,14 @@ module.exports = function () {
       const nama = String(req.body?.nama || matchedEmp?.nama_resmi || matchedEmp?.raw_name || '').trim();
       const password = String(req.body?.password || '');
       const outlet = String(req.body?.nama_outlet || matchedEmp?.nama_outlet || '').trim();
+      const divisi = String(req.body?.divisi || matchedEmp?.divisi || '').trim();
       const empNo = String(req.body?.employee_no || matchedEmp?.employee_no || '').trim();
       const empId = matchedEmp?.id || null;
-      const companyId = matchedEmp?.company_id || null;
+      let companyId = matchedEmp?.company_id || null;
+      if (!companyId && outlet) {
+        const comp = db.sqlite.prepare('SELECT id FROM companies WHERE LOWER(nama_outlet) = LOWER(?) LIMIT 1').get(outlet);
+        if (comp) companyId = comp.id;
+      }
 
       if (!/^[a-z0-9._-]{3,32}$/.test(username) || !nama || password.length < 8) {
         return res.status(400).json({ success: false, error: 'Username (3-32 karakter), nama, dan password (minimal 8 karakter) wajib diisi.' });
@@ -198,9 +207,9 @@ module.exports = function () {
       const hash = await bcrypt.hash(password, 10);
       const status = 'active';
       db.sqlite.prepare(
-        `INSERT INTO users (username, password, nama, role, account_status, employee_id, employee_no, nama_outlet, company_id, can_edit_selfie, approved_by, approved_at)
-         VALUES (?, ?, ?, 'karyawan', ?, ?, ?, ?, ?, 0, ?, CURRENT_TIMESTAMP)`
-      ).run(username, hash, nama, status, empId, empNo, outlet, companyId, req.session.user.username);
+        `INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_id, employee_no, nama_outlet, company_id, can_edit_selfie, approved_by, approved_at)
+         VALUES (?, ?, ?, 'karyawan', ?, ?, ?, ?, ?, ?, 0, ?, CURRENT_TIMESTAMP)`
+      ).run(username, hash, nama, divisi, status, empId, empNo, outlet, companyId, req.session.user.username);
 
       res.json({
         success: true,
@@ -213,10 +222,14 @@ module.exports = function () {
 
   router.post('/api/absen-selfie/accounts/:id/link-employee', requireAuth, requireHRorSuperAdmin, (req, res) => {
     try {
-      const updated = linkUserToEmployee(req.params.id, req.body?.employee_id);
+      const updated = linkUserToEmployee(req.params.id, {
+        employee_id: req.body?.employee_id,
+        nama_outlet: req.body?.nama_outlet,
+        divisi: req.body?.divisi
+      });
       res.json({
         success: true,
-        message: `Akun @${updated.username} berhasil dihubungkan ke karyawan (${updated.employee_no || updated.nama_outlet}).`,
+        message: `Akun @${updated.username} diperbarui (${updated.nama_outlet || '-'} · ${updated.reviewer_divisions || '-'}).`,
         account: updated
       });
     } catch (err) {

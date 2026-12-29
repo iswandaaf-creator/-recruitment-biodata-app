@@ -268,7 +268,67 @@
                       <th>Tanggal &amp; Jam</th>
                       <th>Lokasi</th>
                       <th>Status</th>
-                      <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %><th class="text-end">Aksi</th><% } %>
+                      <!-- Modal Atur / Hubungkan Karyawan, Outlet & Divisi -->
+  <div class="modal fade" id="modalLinkSelfieAccount" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+          <div>
+            <h5 class="modal-title fw-bold mb-0">Atur Karyawan, Outlet &amp; Divisi</h5>
+            <small class="text-muted" id="linkModalSubtitle"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form onsubmit="saveLinkAccountModal(event)">
+          <input type="hidden" id="linkModalUserId" />
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">1. Cari &amp; Pilih Karyawan KOV Terdaftar</label>
+              <input type="search" id="linkEmpSearch" class="form-control form-control-sm mb-2" placeholder="Ketik nama karyawan, NIK, divisi, atau outlet..." oninput="filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect')" />
+              <select id="linkEmpSelect" class="form-select form-select-sm" onchange="onSelectLinkModalEmployee(this)">
+                <option value="">-- Tidak mengubah / tanpa tautan karyawan --</option>
+                <% if (typeof employees !== 'undefined' && employees.length) { %>
+                  <% employees.forEach(function(emp) { %>
+                    <option value="<%= emp.id %>"
+                      data-outlet="<%= emp.nama_outlet || '' %>"
+                      data-divisi="<%= emp.divisi || '' %>"
+                      data-search="<%= (emp.nama + ' ' + (emp.employee_no || '') + ' ' + (emp.divisi || '') + ' ' + (emp.nama_outlet || '')).toLowerCase() %>">
+                      <%= emp.nama %> (<%= emp.divisi || '-' %> · <%= emp.nama_outlet || '-' %><%= emp.employee_no ? ' · ' + emp.employee_no : '' %>)
+                    </option>
+                  <% }); %>
+                <% } %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">2. Pilih Outlet</label>
+              <select id="linkOutletSelect" class="form-select form-select-sm">
+                <option value="">-- Pilih Outlet --</option>
+                <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
+                  <option value="<%= outName %>"><%= outName %></option>
+                <% }); %>
+                <option value="Head Office KOV">Head Office KOV</option>
+              </select>
+            </div>
+            <div class="mb-1">
+              <label class="form-label small fw-semibold">3. Kaitkan Divisi</label>
+              <select id="linkDivisiSelect" class="form-select form-select-sm">
+                <option value="">-- Pilih Divisi --</option>
+                <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
+                  <option value="<%= divName %>"><%= divName %></option>
+                <% }); %>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
+            <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-kov-primary btn-kov-sm">Simpan Pengaturan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %><th class="text-end">Aksi</th><% } %>
                     </tr>
                   </thead>
                   <tbody id="selfieLogsTbody">
@@ -311,7 +371,67 @@
                             <div class="text-muted" style="font-size: 11px;">Diedit (<%= item.edited_by %>)</div>
                           <% } %>
                         </td>
-                        <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
+                        <!-- Modal Atur / Hubungkan Karyawan, Outlet & Divisi -->
+  <div class="modal fade" id="modalLinkSelfieAccount" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+          <div>
+            <h5 class="modal-title fw-bold mb-0">Atur Karyawan, Outlet &amp; Divisi</h5>
+            <small class="text-muted" id="linkModalSubtitle"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form onsubmit="saveLinkAccountModal(event)">
+          <input type="hidden" id="linkModalUserId" />
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">1. Cari &amp; Pilih Karyawan KOV Terdaftar</label>
+              <input type="search" id="linkEmpSearch" class="form-control form-control-sm mb-2" placeholder="Ketik nama karyawan, NIK, divisi, atau outlet..." oninput="filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect')" />
+              <select id="linkEmpSelect" class="form-select form-select-sm" onchange="onSelectLinkModalEmployee(this)">
+                <option value="">-- Tidak mengubah / tanpa tautan karyawan --</option>
+                <% if (typeof employees !== 'undefined' && employees.length) { %>
+                  <% employees.forEach(function(emp) { %>
+                    <option value="<%= emp.id %>"
+                      data-outlet="<%= emp.nama_outlet || '' %>"
+                      data-divisi="<%= emp.divisi || '' %>"
+                      data-search="<%= (emp.nama + ' ' + (emp.employee_no || '') + ' ' + (emp.divisi || '') + ' ' + (emp.nama_outlet || '')).toLowerCase() %>">
+                      <%= emp.nama %> (<%= emp.divisi || '-' %> · <%= emp.nama_outlet || '-' %><%= emp.employee_no ? ' · ' + emp.employee_no : '' %>)
+                    </option>
+                  <% }); %>
+                <% } %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">2. Pilih Outlet</label>
+              <select id="linkOutletSelect" class="form-select form-select-sm">
+                <option value="">-- Pilih Outlet --</option>
+                <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
+                  <option value="<%= outName %>"><%= outName %></option>
+                <% }); %>
+                <option value="Head Office KOV">Head Office KOV</option>
+              </select>
+            </div>
+            <div class="mb-1">
+              <label class="form-label small fw-semibold">3. Kaitkan Divisi</label>
+              <select id="linkDivisiSelect" class="form-select form-select-sm">
+                <option value="">-- Pilih Divisi --</option>
+                <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
+                  <option value="<%= divName %>"><%= divName %></option>
+                <% }); %>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
+            <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-kov-primary btn-kov-sm">Simpan Pengaturan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
                           <td class="text-end text-nowrap">
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick='openEditSelfieModal(<%- JSON.stringify(item) %>)' title="Edit Tanggal, Jam & Lokasi">
                               <i class="fas fa-pen" aria-hidden="true"></i>
@@ -337,83 +457,147 @@
                     <i class="fas fa-user-plus me-1" style="color: #166534;" aria-hidden="true"></i>
                     Akun Absen Selfie (Android / iOS / Web)
                   </h2>
-                  <small class="text-muted">Terhubung ke Data Karyawan KOV; HRD dapat membuat akun &amp; menghubungkan karyawan, Super Admin menyetujui izin Edit</small>
+                  <small class="text-muted">Cari &amp; pilih karyawan KOV terdaftar, tentukan outlet serta kaitkan divisi dengan fleksibel</small>
                 </div>
                 <button type="button" class="btn-kov-outline btn-kov-sm" onclick="syncAllSelfieEmployees()">
                   <i class="fas fa-link" aria-hidden="true"></i><span>Sinkronkan Karyawan KOV</span>
                 </button>
               </div>
-              <div id="accSelfieAlert" class="alert d-none py-2 mb-2" style="font-size: 12px;"></div>
-              <form class="row g-2 mb-3" onsubmit="createSelfieAccount(event)">
-                <div class="col-md-3">
-                  <select id="newAccEmployeeId" class="form-select form-select-sm" onchange="onSelectKovEmployee(this)">
-                    <option value="">-- Pilih Karyawan KOV (Opsional) --</option>
-                    <% if (typeof employees !== 'undefined' && employees.length) { %>
-                      <% employees.forEach(function(emp) { %>
-                        <option value="<%= emp.id %>" data-nama="<%= emp.nama %>" data-no="<%= emp.employee_no || '' %>" data-outlet="<%= emp.nama_outlet || '' %>">
-                          <%= emp.nama %> (<%= emp.divisi || '-' %> • <%= emp.nama_outlet || '-' %>)
-                        </option>
+              <div id="accSelfieAlert" class="alert d-none py-2 mb-3" style="font-size: 12px;"></div>
+
+              <!-- Form Buat Akun Baru (Rapi & Fleksibel) -->
+              <form class="p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;" onsubmit="createSelfieAccount(event)">
+                <div class="fw-semibold mb-2" style="font-size: 12.5px; color: #0f172a;">
+                  <i class="fas fa-plus-circle me-1 text-success" aria-hidden="true"></i>Buat Akun Baru
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-md-5">
+                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Cari &amp; Pilih Karyawan KOV (Opsional)</label>
+                    <input type="search" id="empCreateSearch" class="form-control form-control-sm mb-1" placeholder="Ketik nama / NIK / outlet untuk mencari..." oninput="filterEmployeeSelect('empCreateSearch', 'newAccEmployeeId')">
+                    <select id="newAccEmployeeId" class="form-select form-select-sm" onchange="onSelectKovEmployee(this)">
+                      <option value="">-- Pilih Karyawan Terdaftar --</option>
+                      <% if (typeof employees !== 'undefined' && employees.length) { %>
+                        <% employees.forEach(function(emp) { %>
+                          <option value="<%= emp.id %>"
+                            data-nama="<%= emp.nama %>"
+                            data-no="<%= emp.employee_no || '' %>"
+                            data-outlet="<%= emp.nama_outlet || '' %>"
+                            data-divisi="<%= emp.divisi || '' %>"
+                            data-search="<%= (emp.nama + ' ' + (emp.employee_no || '') + ' ' + (emp.divisi || '') + ' ' + (emp.nama_outlet || '')).toLowerCase() %>">
+                            <%= emp.nama %> (<%= emp.divisi || '-' %> · <%= emp.nama_outlet || '-' %>)
+                          </option>
+                        <% }); %>
+                      <% } %>
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Outlet</label>
+                    <select id="newAccOutlet" class="form-select form-select-sm">
+                      <option value="">-- Pilih Outlet --</option>
+                      <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
+                        <option value="<%= outName %>"><%= outName %></option>
                       <% }); %>
-                    <% } %>
-                  </select>
+                      <option value="Head Office KOV">Head Office KOV</option>
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Divisi</label>
+                    <select id="newAccDivisi" class="form-select form-select-sm">
+                      <option value="">-- Pilih Divisi --</option>
+                      <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
+                        <option value="<%= divName %>"><%= divName %></option>
+                      <% }); %>
+                    </select>
+                  </div>
                 </div>
-                <div class="col-md-2">
-                  <input type="text" class="form-control form-control-sm" id="newAccUser" placeholder="Username *" required>
-                </div>
-                <div class="col-md-3">
-                  <input type="text" class="form-control form-control-sm" id="newAccNama" placeholder="Nama Lengkap *" required>
-                </div>
-                <div class="col-md-2">
-                  <input type="password" class="form-control form-control-sm" id="newAccPass" placeholder="Password (min 8) *" required minlength="8">
-                </div>
-                <div class="col-md-2">
-                  <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
-                    <i class="fas fa-plus" aria-hidden="true"></i><span>Buat Akun</span>
-                  </button>
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-3">
+                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Username *</label>
+                    <input type="text" class="form-control form-control-sm" id="newAccUser" placeholder="contoh: budi.santoso" required>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Nama Lengkap *</label>
+                    <input type="text" class="form-control form-control-sm" id="newAccNama" placeholder="Nama lengkap karyawan" required>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Password (min 8 karakter) *</label>
+                    <input type="password" class="form-control form-control-sm" id="newAccPass" placeholder="Minimal 8 karakter" required minlength="8">
+                  </div>
+                  <div class="col-md-2">
+                    <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
+                      <i class="fas fa-plus" aria-hidden="true"></i><span>Buat Akun</span>
+                    </button>
+                  </div>
                 </div>
               </form>
+
+              <!-- Filter & Pencarian Daftar Akun -->
+              <div class="row g-2 mb-2 align-items-center">
+                <div class="col-md-6">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                    <input type="search" id="accSearchInput" class="form-control" placeholder="Cari username, nama, karyawan, outlet, atau divisi..." oninput="filterAccountsTable()">
+                  </div>
+                </div>
+                <div class="col-md-3">
+                  <select id="accLinkFilter" class="form-select form-select-sm" onchange="filterAccountsTable()">
+                    <option value="">Semua Status Koneksi</option>
+                    <option value="linked">Sudah Terhubung Karyawan</option>
+                    <option value="unlinked">Belum Terhubung</option>
+                  </select>
+                </div>
+                <div class="col-md-3 text-md-end text-muted" style="font-size: 12px;">
+                  Menampilkan <span id="accVisibleCount"><%= (typeof accounts !== 'undefined' ? accounts.length : 0) %></span> akun
+                </div>
+              </div>
 
               <% if (typeof accounts !== 'undefined' && accounts.length) { %>
                 <div class="table-responsive">
                   <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12.5px;">
                     <thead style="background: #f8fafc;">
                       <tr>
-                        <th>Username</th>
-                        <th>Nama &amp; Role</th>
+                        <th>Akun</th>
                         <th>Karyawan KOV Terhubung</th>
+                        <th>Outlet &amp; Divisi</th>
                         <th>Status</th>
                         <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
-                          <th class="text-end">Izin Edit (ACC Super Admin)</th>
+                          <th>Izin Edit</th>
                         <% } %>
+                        <th class="text-end">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      <% accounts.slice(0, 50).forEach(function(acc) { %>
-                        <tr>
-                          <td class="font-monospace">@<%= acc.username %></td>
-                          <td><%= acc.nama %> <span class="text-muted">(<%= acc.role %>)</span></td>
+                    <tbody id="accTableBody">
+                      <% accounts.forEach(function(acc) {
+                        const effOutlet = acc.nama_outlet || acc.emp_outlet || '';
+                        const effDivisi = acc.reviewer_divisions || acc.emp_divisi || '';
+                        const searchText = [acc.username, acc.nama, acc.role, acc.emp_nama_resmi, acc.employee_no, effOutlet, effDivisi].filter(Boolean).join(' ').toLowerCase();
+                      %>
+                        <tr data-search="<%= searchText %>" data-linked="<%= acc.employee_id ? 'linked' : 'unlinked' %>">
+                          <td>
+                            <div class="font-monospace fw-semibold">@<%= acc.username %></div>
+                            <div class="text-muted" style="font-size: 11.5px;"><%= acc.nama %> · <span class="text-uppercase"><%= acc.role %></span></div>
+                          </td>
                           <td>
                             <% if (acc.employee_id) { %>
                               <span class="badge bg-success-subtle text-success border border-success-subtle">
                                 <i class="fas fa-link me-1" aria-hidden="true"></i><%= acc.emp_nama_resmi || acc.nama %>
                               </span>
-                              <div class="text-muted" style="font-size: 11px;">
-                                <%= acc.emp_divisi || '-' %> • <%= acc.emp_outlet || acc.nama_outlet || '-' %> <%= acc.employee_no ? '(' + acc.employee_no + ')' : '' %>
-                              </div>
+                              <% if (acc.employee_no) { %>
+                                <div class="text-muted" style="font-size: 11px;">NIK: <%= acc.employee_no %></div>
+                              <% } %>
                             <% } else { %>
-                              <select class="form-select form-select-sm" style="max-width: 240px; font-size: 11.5px;" onchange="linkAccountToEmployee(<%= acc.id %>, this.value)">
-                                <option value="">Belum terhubung — Pilih Karyawan...</option>
-                                <% if (typeof employees !== 'undefined' && employees.length) { %>
-                                  <% employees.forEach(function(emp) { %>
-                                    <option value="<%= emp.id %>"><%= emp.nama %> (<%= emp.nama_outlet || '-' %>)</option>
-                                  <% }); %>
-                                <% } %>
-                              </select>
+                              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Belum terhubung</span>
                             <% } %>
+                          </td>
+                          <td>
+                            <div class="d-flex flex-wrap gap-1">
+                              <span class="badge bg-light text-dark border"><%= effOutlet || 'Outlet belum dipilih' %></span>
+                              <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><%= effDivisi || 'Divisi belum dikaitkan' %></span>
+                            </div>
                           </td>
                           <td><span class="badge bg-light text-dark border"><%= acc.account_status %></span></td>
                           <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin) { %>
-                            <td class="text-end">
+                            <td>
                               <% if (acc.role === 'superadmin') { %>
                                 <span class="badge bg-success-subtle text-success border border-success-subtle">Super Admin</span>
                               <% } else { %>
@@ -425,6 +609,19 @@
                               <% } %>
                             </td>
                           <% } %>
+                          <td class="text-end">
+                            <button type="button"
+                              class="btn-kov-outline btn-kov-sm"
+                              onclick="openLinkAccountModal(this)"
+                              data-id="<%= acc.id %>"
+                              data-username="<%= acc.username %>"
+                              data-nama="<%= acc.nama %>"
+                              data-emp-id="<%= acc.employee_id || '' %>"
+                              data-outlet="<%= effOutlet %>"
+                              data-divisi="<%= effDivisi %>">
+                              <i class="fas fa-sliders me-1" aria-hidden="true"></i>Atur
+                            </button>
+                          </td>
                         </tr>
                       <% }); %>
                     </tbody>
@@ -506,6 +703,66 @@
         <% } %>
       </div>
     </main>
+  </div>
+
+  <!-- Modal Atur / Hubungkan Karyawan, Outlet & Divisi -->
+  <div class="modal fade" id="modalLinkSelfieAccount" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+        <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+          <div>
+            <h5 class="modal-title fw-bold mb-0">Atur Karyawan, Outlet &amp; Divisi</h5>
+            <small class="text-muted" id="linkModalSubtitle"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form onsubmit="saveLinkAccountModal(event)">
+          <input type="hidden" id="linkModalUserId" />
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">1. Cari &amp; Pilih Karyawan KOV Terdaftar</label>
+              <input type="search" id="linkEmpSearch" class="form-control form-control-sm mb-2" placeholder="Ketik nama karyawan, NIK, divisi, atau outlet..." oninput="filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect')" />
+              <select id="linkEmpSelect" class="form-select form-select-sm" onchange="onSelectLinkModalEmployee(this)">
+                <option value="">-- Tidak mengubah / tanpa tautan karyawan --</option>
+                <% if (typeof employees !== 'undefined' && employees.length) { %>
+                  <% employees.forEach(function(emp) { %>
+                    <option value="<%= emp.id %>"
+                      data-outlet="<%= emp.nama_outlet || '' %>"
+                      data-divisi="<%= emp.divisi || '' %>"
+                      data-search="<%= (emp.nama + ' ' + (emp.employee_no || '') + ' ' + (emp.divisi || '') + ' ' + (emp.nama_outlet || '')).toLowerCase() %>">
+                      <%= emp.nama %> (<%= emp.divisi || '-' %> · <%= emp.nama_outlet || '-' %><%= emp.employee_no ? ' · ' + emp.employee_no : '' %>)
+                    </option>
+                  <% }); %>
+                <% } %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">2. Pilih Outlet</label>
+              <select id="linkOutletSelect" class="form-select form-select-sm">
+                <option value="">-- Pilih Outlet --</option>
+                <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
+                  <option value="<%= outName %>"><%= outName %></option>
+                <% }); %>
+                <option value="Head Office KOV">Head Office KOV</option>
+              </select>
+            </div>
+            <div class="mb-1">
+              <label class="form-label small fw-semibold">3. Kaitkan Divisi</label>
+              <select id="linkDivisiSelect" class="form-select form-select-sm">
+                <option value="">-- Pilih Divisi --</option>
+                <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
+                  <option value="<%= divName %>"><%= divName %></option>
+                <% }); %>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
+            <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn-kov-primary btn-kov-sm">Simpan Pengaturan</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 
   <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
@@ -844,16 +1101,126 @@
       }
     }
 
+    function filterEmployeeSelect(inputId, selectId) {
+      const q = (document.getElementById(inputId)?.value || '').trim().toLowerCase();
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      Array.from(sel.options).forEach((opt, idx) => {
+        if (idx === 0) { opt.hidden = false; return; }
+        const hay = opt.getAttribute('data-search') || opt.textContent.toLowerCase();
+        opt.hidden = Boolean(q && !hay.includes(q));
+      });
+    }
+
+    function filterAccountsTable() {
+      const q = (document.getElementById('accSearchInput')?.value || '').trim().toLowerCase();
+      const linkFilter = document.getElementById('accLinkFilter')?.value || '';
+      const rows = document.querySelectorAll('#accTableBody tr');
+      let visible = 0;
+      rows.forEach((tr) => {
+        const hay = tr.getAttribute('data-search') || '';
+        const linked = tr.getAttribute('data-linked') || '';
+        const matchQ = !q || hay.includes(q);
+        const matchLink = !linkFilter || linked === linkFilter;
+        const show = matchQ && matchLink;
+        tr.style.display = show ? '' : 'none';
+        if (show) visible += 1;
+      });
+      const countEl = document.getElementById('accVisibleCount');
+      if (countEl) countEl.textContent = String(visible);
+    }
+
     function onSelectKovEmployee(sel) {
       const opt = sel.options[sel.selectedIndex];
       if (!opt || !opt.value) return;
       const nama = opt.getAttribute('data-nama') || '';
+      const outlet = opt.getAttribute('data-outlet') || '';
+      const divisi = opt.getAttribute('data-divisi') || '';
       if (nama) {
         document.getElementById('newAccNama').value = nama;
         const userEl = document.getElementById('newAccUser');
         if (!userEl.value.trim()) {
           userEl.value = nama.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 24);
         }
+      }
+      if (outlet) document.getElementById('newAccOutlet').value = outlet;
+      if (divisi) {
+        const divSel = document.getElementById('newAccDivisi');
+        if (!Array.from(divSel.options).some(o => o.value === divisi)) {
+          divSel.add(new Option(divisi, divisi));
+        }
+        divSel.value = divisi;
+      }
+    }
+
+    function openLinkAccountModal(btn) {
+      const id = btn.getAttribute('data-id');
+      const username = btn.getAttribute('data-username') || '';
+      const nama = btn.getAttribute('data-nama') || '';
+      const empId = btn.getAttribute('data-emp-id') || '';
+      const outlet = btn.getAttribute('data-outlet') || '';
+      const divisi = btn.getAttribute('data-divisi') || '';
+
+      document.getElementById('linkModalUserId').value = id;
+      document.getElementById('linkModalSubtitle').textContent = `@${username} — ${nama}`;
+      document.getElementById('linkEmpSearch').value = '';
+      filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect');
+      document.getElementById('linkEmpSelect').value = empId;
+
+      const outSel = document.getElementById('linkOutletSelect');
+      if (outlet && !Array.from(outSel.options).some(o => o.value === outlet)) {
+        outSel.add(new Option(outlet, outlet));
+      }
+      outSel.value = outlet;
+
+      const divSel = document.getElementById('linkDivisiSelect');
+      if (divisi && !Array.from(divSel.options).some(o => o.value === divisi)) {
+        divSel.add(new Option(divisi, divisi));
+      }
+      divSel.value = divisi;
+
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLinkSelfieAccount')).show();
+    }
+
+    function onSelectLinkModalEmployee(sel) {
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+      const outlet = opt.getAttribute('data-outlet') || '';
+      const divisi = opt.getAttribute('data-divisi') || '';
+      if (outlet) {
+        const outSel = document.getElementById('linkOutletSelect');
+        if (!Array.from(outSel.options).some(o => o.value === outlet)) outSel.add(new Option(outlet, outlet));
+        outSel.value = outlet;
+      }
+      if (divisi) {
+        const divSel = document.getElementById('linkDivisiSelect');
+        if (!Array.from(divSel.options).some(o => o.value === divisi)) divSel.add(new Option(divisi, divisi));
+        divSel.value = divisi;
+      }
+    }
+
+    async function saveLinkAccountModal(e) {
+      e.preventDefault();
+      const userId = document.getElementById('linkModalUserId').value;
+      const employee_id = document.getElementById('linkEmpSelect').value;
+      const nama_outlet = document.getElementById('linkOutletSelect').value;
+      const divisi = document.getElementById('linkDivisiSelect').value;
+      const el = document.getElementById('accSelfieAlert');
+      try {
+        const res = await fetch(`/api/absen-selfie/accounts/${userId}/link-employee`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ employee_id, nama_outlet, divisi })
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || 'Gagal menyimpan.');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLinkSelfieAccount')).hide();
+        el.className = 'alert alert-success py-2 mb-3';
+        el.textContent = json.message;
+        el.classList.remove('d-none');
+        setTimeout(() => window.location.reload(), 650);
+      } catch (err) {
+        alert(err.message);
       }
     }
 
@@ -907,6 +1274,8 @@
           headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
           body: JSON.stringify({
             employee_id: empSel ? empSel.value : '',
+            nama_outlet: document.getElementById('newAccOutlet')?.value || '',
+            divisi: document.getElementById('newAccDivisi')?.value || '',
             username: document.getElementById('newAccUser').value,
             nama: document.getElementById('newAccNama').value,
             password: document.getElementById('newAccPass').value

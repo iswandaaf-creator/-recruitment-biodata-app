@@ -138,24 +138,50 @@ function listEmployeesForLinking() {
   }
 }
 
-function linkUserToEmployee(userId, employeeId) {
+function linkUserToEmployee(userId, payload) {
   const uid = parseInt(userId, 10);
-  const eid = parseInt(employeeId, 10);
-  if (!Number.isFinite(uid) || !Number.isFinite(eid)) {
-    throw new Error('ID akun dan ID karyawan harus valid.');
+  if (!Number.isFinite(uid)) {
+    throw new Error('ID akun harus valid.');
   }
-  const emp = findMatchingEmployee({ employee_id: eid });
-  if (!emp) throw new Error('Data karyawan KOV tidak ditemukan.');
-  let companyId = emp.company_id || null;
-  if (!companyId && emp.nama_outlet) {
-    const comp = db.sqlite.prepare('SELECT id FROM companies WHERE LOWER(nama_outlet) = LOWER(?) LIMIT 1').get(emp.nama_outlet);
+  const opts = typeof payload === 'object' && payload !== null ? payload : { employee_id: payload };
+  const rawEmpId = opts.employee_id !== undefined && opts.employee_id !== null && String(opts.employee_id).trim() !== ''
+    ? parseInt(opts.employee_id, 10)
+    : null;
+  const hasExplicitOutlet = typeof opts.nama_outlet === 'string' && opts.nama_outlet.trim().length > 0;
+  const hasExplicitDivisi = typeof opts.divisi === 'string' && opts.divisi.trim().length > 0;
+
+  const existingUser = db.sqlite.prepare('SELECT id, employee_id, employee_no, nama_outlet, company_id, reviewer_divisions FROM users WHERE id = ?').get(uid);
+  if (!existingUser) throw new Error('Akun tidak ditemukan.');
+
+  let emp = null;
+  if (Number.isFinite(rawEmpId)) {
+    emp = findMatchingEmployee({ employee_id: rawEmpId });
+    if (!emp) throw new Error('Data karyawan KOV tidak ditemukan.');
+  } else if (!hasExplicitOutlet && !hasExplicitDivisi) {
+    throw new Error('Pilih karyawan KOV, outlet, atau divisi yang ingin dikaitkan.');
+  }
+
+  const finalEmpId = emp ? emp.id : existingUser.employee_id || null;
+  const finalEmpNo = emp ? (emp.employee_no || '') : (existingUser.employee_no || '');
+  const finalOutlet = hasExplicitOutlet
+    ? opts.nama_outlet.trim()
+    : (emp?.nama_outlet || existingUser.nama_outlet || '');
+  const finalDivisi = hasExplicitDivisi
+    ? opts.divisi.trim()
+    : (emp?.divisi || existingUser.reviewer_divisions || '');
+
+  let companyId = emp?.company_id || existingUser.company_id || null;
+  if (finalOutlet) {
+    const comp = db.sqlite.prepare('SELECT id FROM companies WHERE LOWER(nama_outlet) = LOWER(?) LIMIT 1').get(finalOutlet);
     if (comp) companyId = comp.id;
   }
+
   db.sqlite.prepare(
-    'UPDATE users SET employee_id = ?, employee_no = ?, nama_outlet = ?, company_id = ? WHERE id = ?'
-  ).run(emp.id, emp.employee_no || '', emp.nama_outlet || '', companyId, uid);
+    'UPDATE users SET employee_id = ?, employee_no = ?, nama_outlet = ?, company_id = ?, reviewer_divisions = ? WHERE id = ?'
+  ).run(finalEmpId, finalEmpNo, finalOutlet, companyId, finalDivisi, uid);
+
   return db.sqlite.prepare(
-    'SELECT id, username, nama, role, employee_id, employee_no, nama_outlet, company_id, account_status, can_edit_selfie FROM users WHERE id = ?'
+    'SELECT id, username, nama, role, employee_id, employee_no, nama_outlet, company_id, reviewer_divisions, account_status, can_edit_selfie FROM users WHERE id = ?'
   ).get(uid);
 }
 
@@ -171,7 +197,7 @@ function getMobileUserProfile(user = {}) {
     username: user.username,
     nama: emp?.nama_resmi || user.nama || user.username,
     role: user.role,
-    divisi: emp?.divisi || user.reviewer_divisions || (String(user.role || '').toLowerCase() === 'superadmin' ? 'Management / Super Admin' : 'Operasional / Karyawan'),
+    divisi: String(user.reviewer_divisions || '').trim() || emp?.divisi || (String(user.role || '').toLowerCase() === 'superadmin' ? 'Management / Super Admin' : 'Operasional / Karyawan'),
     jabatan: emp?.jabatan || '',
     employee_no: user.employee_no || emp?.employee_no || '',
     nama_outlet: user.nama_outlet || emp?.nama_outlet || '',
@@ -506,7 +532,7 @@ function listSelfieAccounts() {
   try {
     return db.sqlite.prepare(
       `SELECT u.id, u.username, u.nama, u.role, u.nama_outlet, u.employee_no, u.employee_id, u.company_id,
-              u.account_status, COALESCE(u.can_edit_selfie, 0) AS can_edit_selfie,
+              u.reviewer_divisions, u.account_status, COALESCE(u.can_edit_selfie, 0) AS can_edit_selfie,
               e.nama_resmi AS emp_nama_resmi, e.divisi AS emp_divisi, e.jabatan AS emp_jabatan, e.nama_outlet AS emp_outlet
        FROM users u
        LEFT JOIN attendance_employees e ON e.id = u.employee_id
