@@ -414,7 +414,114 @@
   <script>
     const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';
     let capturedDataUri = '';
+    let rawSelfieDataUri = '';
     let mediaStream = null;
+
+    function getCurrentJakartaStamp() {
+      const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      const iso = now.toISOString();
+      return {
+        tanggal: document.getElementById('selfieTanggal')?.value || iso.slice(0, 10),
+        waktu: document.getElementById('selfieWaktu')?.value || iso.slice(11, 19)
+      };
+    }
+
+    function drawWatermarkOnCanvas(ctx, w, h) {
+      const nama = (document.getElementById('selfieNama')?.value || 'Karyawan').trim();
+      const status = (document.getElementById('selfieStatus')?.value || 'Check-In').trim().toUpperCase();
+      const lokasi = (document.getElementById('selfieLokasi')?.value || 'Kantor / Outlet KOV').trim();
+      const latRaw = document.getElementById('selfieLat')?.value;
+      const lngRaw = document.getElementById('selfieLng')?.value;
+      const { tanggal, waktu } = getCurrentJakartaStamp();
+      const hasGps = latRaw !== '' && lngRaw !== '' && Number.isFinite(Number(latRaw)) && Number.isFinite(Number(lngRaw));
+      const gpsText = hasGps
+        ? `GPS: ${Number(latRaw).toFixed(6)}, ${Number(lngRaw).toFixed(6)}`
+        : 'GPS: Tidak terdeteksi';
+
+      const scale = Math.max(0.75, Math.min(1.6, w / 640));
+      const pad = Math.round(14 * scale);
+
+      // Subtle diagonal authenticity watermark
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-Math.PI / 7);
+      ctx.font = `700 ${Math.round(22 * scale)}px sans-serif`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.textAlign = 'center';
+      ctx.fillText('KOV ABSEN • ASLI', 0, 0);
+      ctx.restore();
+
+      // Top-right authenticity badge
+      const badgeText = 'KOV ABSEN • VERIFIED';
+      ctx.font = `700 ${Math.round(11 * scale)}px sans-serif`;
+      const badgeW = ctx.measureText(badgeText).width + Math.round(22 * scale);
+      const badgeH = Math.round(24 * scale);
+      const badgeX = w - badgeW - pad;
+      const badgeY = pad;
+      ctx.fillStyle = 'rgba(22, 101, 52, 0.88)';
+      ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+      ctx.strokeStyle = 'rgba(187, 247, 208, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + badgeH / 2);
+
+      // Bottom metadata stamp bar
+      const lineH = Math.round(17 * scale);
+      const barH = Math.round(lineH * 4 + pad * 1.4);
+      const barY = h - barH;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(0, barY, w, barH);
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(0, barY, w, Math.max(2, Math.round(3 * scale)));
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      let y = barY + Math.round(pad * 0.7);
+
+      ctx.font = `700 ${Math.round(13 * scale)}px sans-serif`;
+      ctx.fillStyle = '#86EFAC';
+      ctx.fillText(`${status} • ${nama}`.slice(0, 56), pad, y);
+      y += lineH;
+
+      ctx.font = `600 ${Math.round(12 * scale)}px sans-serif`;
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillText(`Waktu: ${tanggal} ${waktu} WIB`, pad, y);
+      y += lineH;
+
+      ctx.font = `400 ${Math.round(11.5 * scale)}px sans-serif`;
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillText(`Lokasi: ${lokasi}`.slice(0, 62), pad, y);
+      y += lineH;
+
+      ctx.fillStyle = '#CBD5E1';
+      ctx.fillText(gpsText, pad, y);
+    }
+
+    function renderWatermarkedFromSource(source, w, h) {
+      const c = document.getElementById('selfieCanvas');
+      const maxW = 960;
+      const ratio = w > maxW ? maxW / w : 1;
+      c.width = Math.max(320, Math.round(w * ratio));
+      c.height = Math.max(240, Math.round(h * ratio));
+      const ctx = c.getContext('2d');
+      ctx.drawImage(source, 0, 0, c.width, c.height);
+      drawWatermarkOnCanvas(ctx, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.85);
+    }
+
+    function applyWatermarkToRawUri(rawUri) {
+      return new Promise((resolve) => {
+        const imgObj = new window.Image();
+        imgObj.onload = () => {
+          resolve(renderWatermarkedFromSource(imgObj, imgObj.naturalWidth || 640, imgObj.naturalHeight || 480));
+        };
+        imgObj.onerror = () => resolve(rawUri);
+        imgObj.src = rawUri;
+      });
+    }
 
     function initClock() {
       const now = new Date();
@@ -444,11 +551,12 @@
 
     function captureSelfiePhoto() {
       const v = document.getElementById('selfieVideo');
-      const c = document.getElementById('selfieCanvas');
-      c.width = v.videoWidth || 640;
-      c.height = v.videoHeight || 480;
-      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-      capturedDataUri = c.toDataURL('image/jpeg', 0.85);
+      const rawCanvas = document.createElement('canvas');
+      rawCanvas.width = v.videoWidth || 640;
+      rawCanvas.height = v.videoHeight || 480;
+      rawCanvas.getContext('2d').drawImage(v, 0, 0, rawCanvas.width, rawCanvas.height);
+      rawSelfieDataUri = rawCanvas.toDataURL('image/jpeg', 0.9);
+      capturedDataUri = renderWatermarkedFromSource(v, rawCanvas.width, rawCanvas.height);
       const img = document.getElementById('selfiePreviewImg');
       img.src = capturedDataUri;
       img.classList.remove('d-none');
@@ -463,8 +571,9 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        capturedDataUri = reader.result;
+      reader.onload = async () => {
+        rawSelfieDataUri = String(reader.result || '');
+        capturedDataUri = await applyWatermarkToRawUri(rawSelfieDataUri);
         const img = document.getElementById('selfiePreviewImg');
         img.src = capturedDataUri;
         img.classList.remove('d-none');
@@ -507,6 +616,9 @@
       const btn = document.getElementById('btnSubmitSelfie');
       btn.disabled = true;
       try {
+        if (rawSelfieDataUri) {
+          capturedDataUri = await applyWatermarkToRawUri(rawSelfieDataUri);
+        }
         const res = await fetch('/api/absen-selfie/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
