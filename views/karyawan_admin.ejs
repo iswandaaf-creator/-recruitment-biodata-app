@@ -203,6 +203,39 @@
       line-height: 1.25;
       margin-top: 2px;
     }
+    .kov-sub-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .kov-sub-pills .nav-link {
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .kov-sub-pills .nav-link:hover {
+      border-color: rgba(22, 101, 52, 0.35);
+      color: #166534;
+    }
+    .kov-sub-pills .nav-link.active {
+      background: #166534;
+      border-color: #166534;
+      color: #ffffff;
+    }
+    .kov-sub-pills .nav-link.active .badge {
+      background: rgba(255, 255, 255, 0.22) !important;
+      color: #ffffff !important;
+      border-color: transparent !important;
+    }
     .kov-card-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
@@ -504,6 +537,58 @@
         <div class="tab-content">
           <!-- TAB 1: DATA KARYAWAN -->
           <div class="tab-pane fade show active" id="tabKaryawan" role="tabpanel">
+            <%
+              const empOutletMap = {};
+              empList.forEach(e => {
+                const out = e.nama_outlet || 'Belum Ditentukan';
+                empOutletMap[out] = (empOutletMap[out] || 0) + 1;
+              });
+              const empOutletStats = Object.entries(empOutletMap).map(([outlet, count]) => ({ outlet, count })).sort((a, b) => b.count - a.count).slice(0, 8);
+              const empDivMap = {};
+              empList.forEach(e => {
+                const d = e.divisi || 'Umum';
+                empDivMap[d] = (empDivMap[d] || 0) + 1;
+              });
+              const empDivStats = Object.entries(empDivMap).map(([divisi, count]) => ({ divisi, count })).sort((a, b) => b.count - a.count).slice(0, 6);
+            %>
+            <div class="row g-3 mb-3">
+              <div class="col-lg-8">
+                <div class="kov-card h-100 p-3">
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div>
+                      <div class="fw-bold" style="font-size: 13px; color: #0f172a;">Sebaran Karyawan per Outlet</div>
+                      <div class="text-muted" style="font-size: 11px;">Top <%= empOutletStats.length %> outlet aktif</div>
+                    </div>
+                    <span class="badge bg-light text-secondary border font-monospace" style="font-size: 10.5px;"><%= outletsCount %> outlet</span>
+                  </div>
+                  <div id="chartEmpOutlet" style="min-height: 210px; width: 100%;"></div>
+                </div>
+              </div>
+              <div class="col-lg-4">
+                <div class="kov-card h-100 p-3 d-flex flex-column justify-content-between">
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div>
+                      <div class="fw-bold" style="font-size: 13px; color: #0f172a;">Komposisi Divisi</div>
+                      <div class="text-muted" style="font-size: 11px;">Klik divisi untuk filter cepat</div>
+                    </div>
+                    <span class="badge bg-light text-secondary border font-monospace" style="font-size: 10.5px;"><%= divisiSet.length %> divisi</span>
+                  </div>
+                  <div class="d-flex flex-wrap gap-1 my-auto">
+                    <% if (!empDivStats.length) { %>
+                      <span class="text-muted small">Belum ada data divisi.</span>
+                    <% } %>
+                    <% empDivStats.forEach(d => { %>
+                      <button type="button" class="kov-filter-pill" onclick="document.getElementById('filterDivisi').value='<%= d.divisi.toLowerCase() %>'; applyAllFilters();">
+                        <span><%= d.divisi %></span>
+                        <strong class="font-monospace ms-1"><%= d.count %></strong>
+                      </button>
+                    <% }); %>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <script id="empChartData" type="application/json"><%- JSON.stringify({ outlets: empOutletStats }) %></script>
+
             <div class="kov-card mb-4">
               <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div class="d-flex align-items-center gap-2">
@@ -788,7 +873,40 @@
 
           <!-- TAB 3: KEHADIRAN, REKAP MESIN, LEMBUR & CUTI -->
           <div class="tab-pane fade" id="tabKehadiran" role="tabpanel">
-            <div class="kov-card mb-3">
+            <ul class="nav kov-sub-pills" id="kehadiranSubTabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#subAutoRecap" type="button" role="tab">
+                  <i class="fas fa-fingerprint" aria-hidden="true"></i>
+                  <span>Auto Rekap Mesin</span>
+                  <span class="badge bg-light text-secondary border font-mono-num"><%= autoRecapList.length %></span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subAttendApp" type="button" role="tab">
+                  <i class="fas fa-calendar-check" aria-hidden="true"></i>
+                  <span>Rekap AttendApp</span>
+                  <span class="badge bg-light text-secondary border font-mono-num"><%= absenRows.length %></span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subLembur" type="button" role="tab">
+                  <i class="fas fa-clock" aria-hidden="true"></i>
+                  <span>Lembur</span>
+                  <span class="badge bg-light text-secondary border font-mono-num"><%= otRows.length %></span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subCuti" type="button" role="tab">
+                  <i class="fas fa-calendar-minus" aria-hidden="true"></i>
+                  <span>Cuti</span>
+                  <span class="badge bg-light text-secondary border font-mono-num"><%= cutiRows.length %></span>
+                </button>
+              </li>
+            </ul>
+
+            <div class="tab-content">
+              <div class="tab-pane fade show active" id="subAutoRecap" role="tabpanel">
+                <div class="kov-card mb-3">
               <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div>
                   <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -839,6 +957,93 @@
                   <div class="kov-mini-stat-val" style="color: <%= autoRecapSum.terlambat > 0 ? '#b45309' : '#1f2923' %>;"><%= autoRecapSum.terlambat %></div>
                 </div>
               </div>
+
+              <!-- Visual Graphics Row: Interactive Chart.js Analytics -->
+              <%
+                const recapTotal = autoRecapList.length;
+                const pctOnTime = recapTotal ? Math.round(((autoRecapSum.tepat_waktu + autoRecapSum.toleransi) / recapTotal) * 100) : 0;
+
+                const outletRecapMap = {};
+                const dateRecapMap = {};
+                autoRecapList.forEach(r => {
+                  const outName = r.nama_outlet || 'Lainnya';
+                  if (!outletRecapMap[outName]) outletRecapMap[outName] = { outlet: outName, onTime: 0, tol: 0, late: 0, total: 0 };
+                  const tgl = r.tanggal || '';
+                  if (tgl && !dateRecapMap[tgl]) dateRecapMap[tgl] = { date: tgl, onTime: 0, tol: 0, late: 0 };
+
+                  const st = String(r.status_masuk || '').toLowerCase();
+                  if (st.includes('terlambat')) {
+                    outletRecapMap[outName].late++;
+                    if (tgl) dateRecapMap[tgl].late++;
+                  } else if (st.includes('toleransi')) {
+                    outletRecapMap[outName].tol++;
+                    if (tgl) dateRecapMap[tgl].tol++;
+                  } else {
+                    outletRecapMap[outName].onTime++;
+                    if (tgl) dateRecapMap[tgl].onTime++;
+                  }
+                  outletRecapMap[outName].total++;
+                });
+                const outletRecapStats = Object.values(outletRecapMap).sort((a, b) => b.total - a.total).slice(0, 7);
+                const dateRecapStats = Object.values(dateRecapMap).sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+                const recapChartPayload = {
+                  summary: {
+                    onTime: Number(autoRecapSum.tepat_waktu) || 0,
+                    tol: Number(autoRecapSum.toleransi) || 0,
+                    late: Number(autoRecapSum.terlambat) || 0,
+                    total: recapTotal,
+                    pctOnTime
+                  },
+                  trend: dateRecapStats,
+                  outlets: outletRecapStats
+                };
+              %>
+              <div class="px-3 py-3 border-bottom" style="background: #fcfcfb; border-color: #efede7 !important;">
+                <div class="row g-3 align-items-stretch">
+                  <!-- Chart 1: Tren Kehadiran Harian (Area/Spline) -->
+                  <div class="col-lg-5">
+                    <div class="border rounded-3 p-3 bg-white h-100 d-flex flex-column" style="border-color: #e2e8f0 !important;">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div>
+                          <div class="fw-bold" style="font-size: 13.5px; color: #0f172a;">Tren Kehadiran Harian</div>
+                          <div class="text-muted" style="font-size: 11.5px;">14 hari terakhir &bull; Tepat Waktu vs Terlambat</div>
+                        </div>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 11px;"><%= dateRecapStats.length %> hari</span>
+                      </div>
+                      <div id="chartRecapTrend" style="min-height: 255px; width: 100%;"></div>
+                    </div>
+                  </div>
+
+                  <!-- Chart 2: Rasio Ketepatan Masuk (Doughnut) -->
+                  <div class="col-lg-3">
+                    <div class="border rounded-3 p-3 bg-white h-100 d-flex flex-column" style="border-color: #e2e8f0 !important;">
+                      <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div>
+                          <div class="fw-bold" style="font-size: 13.5px; color: #0f172a;">Rasio Ketepatan</div>
+                          <div class="text-muted" style="font-size: 11.5px;">Toleransi &le;3 menit</div>
+                        </div>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 11px;"><%= pctOnTime %>%</span>
+                      </div>
+                      <div id="chartRecapDonut" class="my-auto" style="min-height: 235px; width: 100%;"></div>
+                    </div>
+                  </div>
+
+                  <!-- Chart 3: Kehadiran per Outlet (Horizontal Stacked Bar) -->
+                  <div class="col-lg-4">
+                    <div class="border rounded-3 p-3 bg-white h-100 d-flex flex-column" style="border-color: #e2e8f0 !important;">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div>
+                          <div class="fw-bold" style="font-size: 13.5px; color: #0f172a;">Rekap per Outlet</div>
+                          <div class="text-muted" style="font-size: 11.5px;">Top <%= outletRecapStats.length %> outlet aktif</div>
+                        </div>
+                        <span class="badge bg-light text-secondary border font-monospace" style="font-size: 11px;"><%= recapTotal %> tap</span>
+                      </div>
+                      <div id="chartRecapOutlet" style="min-height: 255px; width: 100%;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <script id="recapChartData" type="application/json"><%- JSON.stringify(recapChartPayload) %></script>
 
               <!-- Status Pills & Date Filter for Auto Recap -->
               <% const recapDates = [...new Set(autoRecapList.map(r => r.tanggal).filter(Boolean))].sort().reverse(); %>
@@ -1012,188 +1217,228 @@
                 </table>
               </div>
             </div>
+              </div><!-- /#subAutoRecap -->
 
-            <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Rekap Absensi AttendApp</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= absenRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% absenHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!absenRows.length) { %>
-                      <tr><td colspan="<%= Math.max(absenHeaders.length, 1) %>" class="kov-empty-cell">Belum ada rekap absensi tersinkron.</td></tr>
-                    <% } %>
-                    <% absenRows.forEach(row => { %>
-                      <tr>
-                        <% absenHeaders.forEach((h, i) => { %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+              <div class="tab-pane fade" id="subAttendApp" role="tabpanel">
+                <div class="kov-card mb-3">
+                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h5 class="kov-card-title m-0">Rekap Absensi AttendApp</h5>
+                    <span class="badge bg-light text-secondary border font-mono-num"><%= absenRows.length %> baris</span>
+                  </div>
+                  <div class="table-responsive kov-scroll-table">
+                    <table class="table kov-table align-middle mb-0 searchable-table">
+                      <thead>
+                        <tr>
+                          <% absenHeaders.forEach((h, i) => { %>
+                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
+                          <% }); %>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% if (!absenRows.length) { %>
+                          <tr><td colspan="<%= Math.max(absenHeaders.length, 1) %>" class="kov-empty-cell">Belum ada rekap absensi tersinkron.</td></tr>
+                        <% } %>
+                        <% absenRows.forEach(row => { %>
+                          <tr>
+                            <% absenHeaders.forEach((h, i) => { %>
+                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+                            <% }); %>
+                          </tr>
                         <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div><!-- /#subAttendApp -->
 
-            <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Data Lembur Karyawan</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= otRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% otHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!otRows.length) { %>
-                      <tr><td colspan="<%= Math.max(otHeaders.length, 1) %>" class="kov-empty-cell">Tidak ada data lembur pada periode ini.</td></tr>
-                    <% } %>
-                    <% otRows.forEach(row => { %>
-                      <tr>
-                        <% otHeaders.forEach((h, i) => { %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+              <div class="tab-pane fade" id="subLembur" role="tabpanel">
+                <div class="kov-card mb-3">
+                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h5 class="kov-card-title m-0">Data Lembur Karyawan</h5>
+                    <span class="badge bg-light text-secondary border font-mono-num"><%= otRows.length %> baris</span>
+                  </div>
+                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
+                    <table class="table kov-table align-middle mb-0 searchable-table">
+                      <thead>
+                        <tr>
+                          <% otHeaders.forEach((h, i) => { %>
+                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
+                          <% }); %>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% if (!otRows.length) { %>
+                          <tr><td colspan="<%= Math.max(otHeaders.length, 1) %>" class="kov-empty-cell">Tidak ada data lembur pada periode ini.</td></tr>
+                        <% } %>
+                        <% otRows.forEach(row => { %>
+                          <tr>
+                            <% otHeaders.forEach((h, i) => { %>
+                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+                            <% }); %>
+                          </tr>
                         <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div><!-- /#subLembur -->
 
-            <div class="kov-card mb-4">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Data Cuti Karyawan</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= cutiRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% cutiHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!cutiRows.length) { %>
-                      <tr><td colspan="<%= Math.max(cutiHeaders.length, 1) %>" class="kov-empty-cell">Tidak ada data pengajuan cuti pada periode ini.</td></tr>
-                    <% } %>
-                    <% cutiRows.forEach(row => { %>
-                      <tr>
-                        <% cutiHeaders.forEach((h, i) => { %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+              <div class="tab-pane fade" id="subCuti" role="tabpanel">
+                <div class="kov-card mb-4">
+                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h5 class="kov-card-title m-0">Data Cuti Karyawan</h5>
+                    <span class="badge bg-light text-secondary border font-mono-num"><%= cutiRows.length %> baris</span>
+                  </div>
+                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
+                    <table class="table kov-table align-middle mb-0 searchable-table">
+                      <thead>
+                        <tr>
+                          <% cutiHeaders.forEach((h, i) => { %>
+                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
+                          <% }); %>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% if (!cutiRows.length) { %>
+                          <tr><td colspan="<%= Math.max(cutiHeaders.length, 1) %>" class="kov-empty-cell">Tidak ada data pengajuan cuti pada periode ini.</td></tr>
+                        <% } %>
+                        <% cutiRows.forEach(row => { %>
+                          <tr>
+                            <% cutiHeaders.forEach((h, i) => { %>
+                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+                            <% }); %>
+                          </tr>
                         <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div><!-- /#subCuti -->
             </div>
           </div>
 
           <!-- TAB 4: EVALUASI, BONUS & PAYROLL -->
           <div class="tab-pane fade" id="tabEvaluasi" role="tabpanel">
-            <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Evaluasi Karyawan</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= evalRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% evalHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!evalRows.length) { %>
-                      <tr><td colspan="<%= Math.max(evalHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data evaluasi karyawan.</td></tr>
-                    <% } %>
-                    <% evalRows.forEach(row => { %>
-                      <tr>
-                        <% evalHeaders.forEach((h, i) => { %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                        <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <ul class="nav kov-sub-pills" id="evaluasiSubTabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#subEval" type="button" role="tab">
+                  <i class="fas fa-star-half-stroke" aria-hidden="true"></i>
+                  <span>Evaluasi</span>
+                  <span class="badge bg-light text-secondary border font-mono-num"><%= evalRows.length %></span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subBonus" type="button" role="tab">
+                  <i class="fas fa-award" aria-hidden="true"></i>
+                  <span>Rekap Bonus</span>
+                  <span class="badge bg-light text-secondary border font-mono-num"><%= bonusRows.length %></span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subPayroll" type="button" role="tab">
+                  <i class="fas fa-wallet" aria-hidden="true"></i>
+                  <span>Payroll</span>
+                  <span class="badge bg-light text-secondary border font-mono-num"><%= payRows.length %></span>
+                </button>
+              </li>
+            </ul>
 
-            <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Rekap Bonus</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= bonusRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% bonusHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!bonusRows.length) { %>
-                      <tr><td colspan="<%= Math.max(bonusHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data rekap bonus.</td></tr>
-                    <% } %>
-                    <% bonusRows.forEach(row => { %>
-                      <tr>
-                        <% bonusHeaders.forEach((h, i) => { %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+            <div class="tab-content">
+              <div class="tab-pane fade show active" id="subEval" role="tabpanel">
+                <div class="kov-card mb-3">
+                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h5 class="kov-card-title m-0">Evaluasi Karyawan</h5>
+                    <span class="badge bg-light text-secondary border font-mono-num"><%= evalRows.length %> baris</span>
+                  </div>
+                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
+                    <table class="table kov-table align-middle mb-0 searchable-table">
+                      <thead>
+                        <tr>
+                          <% evalHeaders.forEach((h, i) => { %>
+                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
+                          <% }); %>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% if (!evalRows.length) { %>
+                          <tr><td colspan="<%= Math.max(evalHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data evaluasi karyawan.</td></tr>
+                        <% } %>
+                        <% evalRows.forEach(row => { %>
+                          <tr>
+                            <% evalHeaders.forEach((h, i) => { %>
+                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+                            <% }); %>
+                          </tr>
                         <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div><!-- /#subEval -->
 
-            <div class="kov-card mb-4">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Data Payroll</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= payRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% payHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!payRows.length) { %>
-                      <tr><td colspan="<%= Math.max(payHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data payroll tersinkron.</td></tr>
-                    <% } %>
-                    <% payRows.forEach(row => { %>
-                      <tr>
-                        <% payHeaders.forEach((h, i) => { %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+              <div class="tab-pane fade" id="subBonus" role="tabpanel">
+                <div class="kov-card mb-3">
+                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h5 class="kov-card-title m-0">Rekap Bonus</h5>
+                    <span class="badge bg-light text-secondary border font-mono-num"><%= bonusRows.length %> baris</span>
+                  </div>
+                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
+                    <table class="table kov-table align-middle mb-0 searchable-table">
+                      <thead>
+                        <tr>
+                          <% bonusHeaders.forEach((h, i) => { %>
+                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
+                          <% }); %>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% if (!bonusRows.length) { %>
+                          <tr><td colspan="<%= Math.max(bonusHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data rekap bonus.</td></tr>
+                        <% } %>
+                        <% bonusRows.forEach(row => { %>
+                          <tr>
+                            <% bonusHeaders.forEach((h, i) => { %>
+                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+                            <% }); %>
+                          </tr>
                         <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div><!-- /#subBonus -->
+
+              <div class="tab-pane fade" id="subPayroll" role="tabpanel">
+                <div class="kov-card mb-4">
+                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h5 class="kov-card-title m-0">Data Payroll</h5>
+                    <span class="badge bg-light text-secondary border font-mono-num"><%= payRows.length %> baris</span>
+                  </div>
+                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
+                    <table class="table kov-table align-middle mb-0 searchable-table">
+                      <thead>
+                        <tr>
+                          <% payHeaders.forEach((h, i) => { %>
+                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
+                          <% }); %>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% if (!payRows.length) { %>
+                          <tr><td colspan="<%= Math.max(payHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data payroll tersinkron.</td></tr>
+                        <% } %>
+                        <% payRows.forEach(row => { %>
+                          <tr>
+                            <% payHeaders.forEach((h, i) => { %>
+                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
+                            <% }); %>
+                          </tr>
+                        <% }); %>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div><!-- /#subPayroll -->
             </div>
           </div>
 
@@ -1587,6 +1832,140 @@
       document.querySelectorAll('#recapStatusFilterPills .kov-filter-pill').forEach((p, idx) => p.classList.toggle('active', idx === 0));
       applyAllFilters();
     }
+  </script>
+  <script src="/assets/vendor/apexcharts/apexcharts.min.js"></script>
+  <script>
+    (function initKovApexCharts() {
+      if (typeof ApexCharts === 'undefined') return;
+      const fontStack = "'Plus Jakarta Sans', 'Inter', sans-serif";
+      const apexInstances = [];
+
+      // 0. Sebaran Karyawan per Outlet (Tab 1)
+      const empRawEl = document.getElementById('empChartData');
+      const empEl = document.getElementById('chartEmpOutlet');
+      if (empRawEl && empEl) {
+        try {
+          const empPayload = JSON.parse(empRawEl.textContent || '{}');
+          const empOuts = empPayload.outlets || [];
+          const c0 = new ApexCharts(empEl, {
+            series: [{ name: 'Karyawan', data: empOuts.length ? empOuts.map(o => o.count) : [0] }],
+            chart: { type: 'bar', height: 210, toolbar: { show: false }, fontFamily: fontStack },
+            plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: '58%' } },
+            colors: ['#166534'],
+            dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 700 } },
+            xaxis: { categories: empOuts.length ? empOuts.map(o => o.outlet) : ['Belum ada data'], labels: { style: { colors: '#64748b', fontSize: '11px' } } },
+            yaxis: { labels: { style: { colors: '#1e293b', fontSize: '11.5px', fontWeight: 600 }, maxWidth: 160 } },
+            grid: { borderColor: '#f1f5f9', strokeDashArray: 4 },
+            tooltip: { theme: 'dark' }
+          });
+          c0.render();
+          apexInstances.push(c0);
+        } catch {}
+      }
+
+      const rawEl = document.getElementById('recapChartData');
+      if (!rawEl) return;
+      let payload;
+      try { payload = JSON.parse(rawEl.textContent || '{}'); } catch { return; }
+
+      // 1. Tren Kehadiran Harian (AttendApp / Gymove smooth spline area style)
+      const trendEl = document.getElementById('chartRecapTrend');
+      if (trendEl) {
+        const trend = payload.trend || [];
+        const labels = trend.length ? trend.map(d => d.date.slice(5)) : ['-'];
+        const c1 = new ApexCharts(trendEl, {
+          series: [
+            { name: 'Tepat Waktu', data: trend.length ? trend.map(d => d.onTime) : [0] },
+            { name: 'Toleransi', data: trend.length ? trend.map(d => d.tol) : [0] },
+            { name: 'Terlambat', data: trend.length ? trend.map(d => d.late) : [0] }
+          ],
+          chart: { type: 'area', height: 255, toolbar: { show: false }, zoom: { enabled: false }, fontFamily: fontStack },
+          colors: ['#166534', '#0d9488', '#d97706'],
+          dataLabels: { enabled: false },
+          stroke: { width: [4, 2.5, 2.5], curve: 'smooth', dashArray: [0, 0, 5] },
+          markers: {
+            size: [4, 3, 3],
+            colors: ['#ffffff'],
+            strokeColors: ['#166534', '#0d9488', '#d97706'],
+            strokeWidth: 3,
+            hover: { size: 7 }
+          },
+          fill: {
+            type: 'gradient',
+            gradient: { shadeIntensity: 1, opacityFrom: 0.25, opacityTo: 0.02, stops: [0, 90, 100] }
+          },
+          xaxis: { categories: labels, labels: { style: { colors: '#64748b', fontSize: '11px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
+          yaxis: { min: 0, forceNiceScale: true, labels: { style: { colors: '#64748b', fontSize: '11px' }, formatter: v => Math.round(v) } },
+          grid: { borderColor: '#f1f5f9', xaxis: { lines: { show: true } }, yaxis: { lines: { show: true } } },
+          legend: { position: 'bottom', fontSize: '11.5px', markers: { radius: 12 } },
+          tooltip: { theme: 'dark', shared: true, intersect: false }
+        });
+        c1.render();
+        apexInstances.push(c1);
+      }
+
+      // 2. Rasio Ketepatan (ApexCharts Donut)
+      const donutEl = document.getElementById('chartRecapDonut');
+      if (donutEl) {
+        const s = payload.summary || { onTime: 0, tol: 0, late: 0, pctOnTime: 0 };
+        const hasAny = (s.onTime + s.tol + s.late) > 0;
+        const c2 = new ApexCharts(donutEl, {
+          series: hasAny ? [s.onTime, s.tol, s.late] : [1],
+          labels: hasAny ? ['Tepat Waktu', 'Toleransi <=3m', 'Terlambat'] : ['Belum ada data'],
+          chart: { type: 'donut', height: 235, fontFamily: fontStack },
+          colors: hasAny ? ['#166534', '#0d9488', '#d97706'] : ['#e2e8f0'],
+          dataLabels: { enabled: false },
+          stroke: { width: 2, colors: ['#ffffff'] },
+          plotOptions: {
+            pie: {
+              donut: {
+                size: '74%',
+                labels: {
+                  show: true,
+                  name: { show: true, fontSize: '11px', color: '#64748b', offsetY: 16 },
+                  value: { show: true, fontSize: '22px', fontWeight: 700, color: '#0f172a', offsetY: -14, formatter: () => (s.pctOnTime || 0) + '%' },
+                  total: { show: true, label: 'PATUH', fontSize: '10px', fontWeight: 700, color: '#64748b', formatter: () => (s.pctOnTime || 0) + '%' }
+                }
+              }
+            }
+          },
+          legend: { position: 'bottom', fontSize: '11px', markers: { radius: 12 } },
+          tooltip: { enabled: hasAny, theme: 'dark' }
+        });
+        c2.render();
+        apexInstances.push(c2);
+      }
+
+      // 3. Rekap per Outlet (ApexCharts Horizontal Stacked Bar)
+      const outletEl = document.getElementById('chartRecapOutlet');
+      if (outletEl) {
+        const outs = payload.outlets || [];
+        const c3 = new ApexCharts(outletEl, {
+          series: [
+            { name: 'Tepat', data: outs.length ? outs.map(o => o.onTime) : [0] },
+            { name: 'Toleransi', data: outs.length ? outs.map(o => o.tol) : [0] },
+            { name: 'Terlambat', data: outs.length ? outs.map(o => o.late) : [0] }
+          ],
+          chart: { type: 'bar', height: 255, stacked: true, toolbar: { show: false }, fontFamily: fontStack },
+          plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '56%' } },
+          colors: ['#166534', '#0d9488', '#d97706'],
+          dataLabels: { enabled: false },
+          xaxis: { categories: outs.length ? outs.map(o => o.outlet) : ['Belum ada data'], labels: { style: { colors: '#64748b', fontSize: '11px' } } },
+          yaxis: { labels: { style: { colors: '#1e293b', fontSize: '11px', fontWeight: 600 }, maxWidth: 145 } },
+          grid: { borderColor: '#f1f5f9', strokeDashArray: 4 },
+          legend: { position: 'bottom', fontSize: '11px', markers: { radius: 12 } },
+          tooltip: { theme: 'dark', shared: true, intersect: false }
+        });
+        c3.render();
+        apexInstances.push(c3);
+      }
+
+      document.querySelectorAll('[data-bs-toggle="tab"], [data-bs-toggle="pill"]').forEach(tabEl => {
+        tabEl.addEventListener('shown.bs.tab', () => {
+          window.dispatchEvent(new Event('resize'));
+        });
+      });
+    })();
   </script>
   <script src="/idle-timer.js"></script>
 </body>

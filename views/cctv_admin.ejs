@@ -295,6 +295,330 @@
           </div>
           <div class="row g-3" id="cctvLiveGrid"></div>
         </div>
+
+        <!-- Rekap & Inventaris IP Lokal, NVR & Mesin Absen (Ruijie NAT) -->
+        <%
+          const invList = (typeof networkInventory !== 'undefined' && Array.isArray(networkInventory)) ? networkInventory : [];
+          const invTotal = invList.length;
+          const invNvr = invList.filter(i => i.category && i.category.toUpperCase().startsWith('NVR')).length;
+          const invAbsen = invList.filter(i => i.category && i.category.toLowerCase().includes('absen')).length;
+          const invNatReady = invList.filter(i => Boolean(i.natUrl)).length;
+          const invNatTotal = invList.filter(i => Boolean(i.natHost && i.natPort)).length;
+
+          const invNvrHik = invList.filter(i => i.category && i.category.toUpperCase().startsWith('NVR') && (i.vendor || '').toLowerCase().includes('hik')).length;
+          const invAbsenHik = invList.filter(i => !(i.category && i.category.toUpperCase().startsWith('NVR')) && (i.vendor || '').toLowerCase().includes('hik')).length;
+          const invAbsenZk = Math.max(0, invTotal - invNvrHik - invAbsenHik);
+
+          const circ = 2 * Math.PI * 36;
+          const seg1 = invTotal ? (invNvrHik / invTotal) * circ : 0;
+          const seg2 = invTotal ? (invAbsenHik / invTotal) * circ : 0;
+          const seg3 = invTotal ? (invAbsenZk / invTotal) * circ : 0;
+
+          const projectMap = {};
+          invList.forEach(i => {
+            const p = i.project || 'Lainnya';
+            if (!projectMap[p]) projectMap[p] = { project: p, nvr: 0, absen: 0, natOk: 0, natFail: 0 };
+            if (i.category && i.category.toUpperCase().startsWith('NVR')) projectMap[p].nvr++;
+            else projectMap[p].absen++;
+            if (i.natUrl) projectMap[p].natOk++;
+            else if (i.natHost && i.natPort) projectMap[p].natFail++;
+          });
+          const projectStats = Object.values(projectMap);
+          const maxPerProj = Math.max(2, ...projectStats.map(p => p.nvr + p.absen));
+        %>
+        <section class="mt-4 bg-white border rounded-3 p-3" style="border-color: #e2e8f0 !important;">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+              <h2 class="fw-bold mb-0" style="font-size: 15.5px; color: #0f172a;">
+                <i class="fas fa-chart-pie me-1" style="color: #166534;" aria-hidden="true"></i>
+                Rekap Jaringan: NVR, Mesin Absen &amp; NAT Publik
+              </h2>
+              <small class="text-muted">Ringkasan visual perangkat per outlet, IP lokal, dan akses Ruijie NAT</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn-kov-outline" onclick="openNetworkDeviceModal()">
+                <i class="fas fa-plus" style="color: #166534;" aria-hidden="true"></i>
+                <span>Tambah</span>
+              </button>
+              <button type="button" class="btn-kov-primary" id="btnProbeNat" onclick="probeNatInventory(this)">
+                <i class="fas fa-satellite-dish" aria-hidden="true"></i>
+                <span>Uji Koneksi NAT</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Compact KPI Strip -->
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-3">
+              <div class="border rounded-3 p-2 px-3 bg-light-subtle" style="border-color: #e2e8f0 !important;">
+                <div class="text-muted fw-semibold" style="font-size: 11px; text-transform: uppercase;">Total Perangkat</div>
+                <div class="fw-bold" style="font-size: 20px; color: #0f172a;"><%= invTotal %> <span class="fw-normal text-muted" style="font-size: 12px;">unit (<%= projectStats.length %> outlet)</span></div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="border rounded-3 p-2 px-3 bg-light-subtle" style="border-color: #e2e8f0 !important;">
+                <div class="text-muted fw-semibold" style="font-size: 11px; text-transform: uppercase;">NVR CCTV</div>
+                <div class="fw-bold" style="font-size: 20px; color: #166534;"><%= invNvr %> <span class="fw-normal text-muted" style="font-size: 12px;">unit</span></div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="border rounded-3 p-2 px-3 bg-light-subtle" style="border-color: #e2e8f0 !important;">
+                <div class="text-muted fw-semibold" style="font-size: 11px; text-transform: uppercase;">Mesin Absen</div>
+                <div class="fw-bold" style="font-size: 20px; color: #0284c7;"><%= invAbsen %> <span class="fw-normal text-muted" style="font-size: 12px;">unit</span></div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="border rounded-3 p-2 px-3 bg-light-subtle" style="border-color: #e2e8f0 !important;">
+                <div class="text-muted fw-semibold" style="font-size: 11px; text-transform: uppercase;">Akses NAT Publik</div>
+                <div class="fw-bold" style="font-size: 20px; color: #166534;"><%= invNatReady %><span class="text-muted fw-normal" style="font-size: 13px;"> / <%= invNatTotal %> aktif</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Graphics Row -->
+          <div class="row g-3 mb-3">
+            <!-- Donut Chart: Komposisi Perangkat & Vendor -->
+            <div class="col-lg-4">
+              <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between" style="border-color: #e2e8f0 !important; background: #fcfcfb;">
+                <div class="fw-bold mb-2" style="font-size: 13px; color: #1e293b;">Komposisi Perangkat &amp; Vendor</div>
+                <div class="d-flex align-items-center gap-3 my-auto">
+                  <svg width="96" height="96" viewBox="0 0 96 96" aria-label="Grafik komposisi perangkat">
+                    <circle cx="48" cy="48" r="36" fill="none" stroke="#e2e8f0" stroke-width="12"></circle>
+                    <% if (seg1 > 0) { %>
+                      <circle cx="48" cy="48" r="36" fill="none" stroke="#166534" stroke-width="12"
+                        stroke-dasharray="<%= seg1.toFixed(2) %> <%= circ.toFixed(2) %>"
+                        transform="rotate(-90 48 48)"></circle>
+                    <% } %>
+                    <% if (seg2 > 0) { %>
+                      <circle cx="48" cy="48" r="36" fill="none" stroke="#0284c7" stroke-width="12"
+                        stroke-dasharray="<%= seg2.toFixed(2) %> <%= circ.toFixed(2) %>"
+                        stroke-dashoffset="-<%= seg1.toFixed(2) %>"
+                        transform="rotate(-90 48 48)"></circle>
+                    <% } %>
+                    <% if (seg3 > 0) { %>
+                      <circle cx="48" cy="48" r="36" fill="none" stroke="#d97706" stroke-width="12"
+                        stroke-dasharray="<%= seg3.toFixed(2) %> <%= circ.toFixed(2) %>"
+                        stroke-dashoffset="-<%= (seg1 + seg2).toFixed(2) %>"
+                        transform="rotate(-90 48 48)"></circle>
+                    <% } %>
+                    <text x="48" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a"><%= invTotal %></text>
+                    <text x="48" y="60" text-anchor="middle" font-size="9.5" fill="#64748b">UNIT</text>
+                  </svg>
+                  <div class="d-flex flex-column gap-2 flex-grow-1" style="font-size: 12px;">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#166534;"></span> NVR Hikvision</span>
+                      <strong class="font-monospace"><%= invNvrHik %></strong>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between">
+                      <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#0284c7;"></span> Absen Hikvision</span>
+                      <strong class="font-monospace"><%= invAbsenHik %></strong>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between">
+                      <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#d97706;"></span> Absen ZKTeco</span>
+                      <strong class="font-monospace"><%= invAbsenZk %></strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Horizontal Bar Chart: Perangkat per Proyek -->
+            <div class="col-lg-8">
+              <div class="border rounded-3 p-3 h-100" style="border-color: #e2e8f0 !important; background: #fcfcfb;">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="fw-bold" style="font-size: 13px; color: #1e293b;">Sebaran Perangkat &amp; NAT per Proyek</span>
+                  <div class="d-flex align-items-center gap-3" style="font-size: 11px; color: #64748b;">
+                    <span><span class="d-inline-block rounded-1 me-1" style="width:10px;height:8px;background:#166534;"></span>NVR</span>
+                    <span><span class="d-inline-block rounded-1 me-1" style="width:10px;height:8px;background:#0284c7;"></span>Mesin Absen</span>
+                  </div>
+                </div>
+                <div class="d-flex flex-column gap-2">
+                  <% projectStats.forEach(function(p) { 
+                    const nvrPct = Math.round((p.nvr / maxPerProj) * 100);
+                    const absPct = Math.round((p.absen / maxPerProj) * 100);
+                  %>
+                    <div class="d-flex align-items-center gap-2" style="font-size: 11.5px;">
+                      <div class="text-truncate fw-semibold text-dark" style="width: 165px; flex-shrink: 0;" title="<%= p.project %>"><%= p.project %></div>
+                      <div class="flex-grow-1 bg-white border rounded-pill overflow-hidden d-flex" style="height: 14px; border-color: #e2e8f0 !important;">
+                        <% if (p.nvr > 0) { %>
+                          <div style="width: <%= nvrPct %>%; background: #166534;" title="NVR: <%= p.nvr %>"></div>
+                        <% } %>
+                        <% if (p.absen > 0) { %>
+                          <div style="width: <%= absPct %>%; background: #0284c7;" title="Mesin Absen: <%= p.absen %>"></div>
+                        <% } %>
+                      </div>
+                      <div class="text-end font-monospace text-muted" style="width: 48px; flex-shrink: 0;"><%= p.nvr %>N / <%= p.absen %>A</div>
+                      <div style="width: 72px; flex-shrink: 0;" class="text-end">
+                        <% if (p.natOk > 0) { %>
+                          <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10px;">NAT OK</span>
+                        <% } else if (p.natFail > 0) { %>
+                          <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 10px;">NAT Gagal</span>
+                        <% } else { %>
+                          <span class="badge bg-light text-secondary border" style="font-size: 10px;">Lokal</span>
+                        <% } %>
+                      </div>
+                    </div>
+                  <% }); %>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Filter & Search Bar -->
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="cctv-filter-bar" id="netInvFilterBar">
+              <button type="button" class="cctv-filter-pill active" onclick="filterNetworkInventory('all', this)">Semua (<%= invTotal %>)</button>
+              <button type="button" class="cctv-filter-pill" onclick="filterNetworkInventory('nvr', this)">NVR (<%= invNvr %>)</button>
+              <button type="button" class="cctv-filter-pill" onclick="filterNetworkInventory('absen', this)">Mesin Absen (<%= invAbsen %>)</button>
+              <button type="button" class="cctv-filter-pill" onclick="filterNetworkInventory('nat', this)">Ada NAT Publik (<%= invNatTotal %>)</button>
+            </div>
+            <div class="atelier-search-box" style="min-width: 220px;">
+              <i class="fas fa-magnifying-glass text-muted" style="font-size: 12px;" aria-hidden="true"></i>
+              <input type="text" class="atelier-search-input" id="netInvSearch" placeholder="Cari proyek, IP, MAC..." oninput="filterNetworkInventory()">
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12.5px;" id="networkInventoryTable">
+              <thead style="background: #f8fafc; color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;">
+                <tr>
+                  <th class="py-2 px-2">Proyek / Outlet</th>
+                  <th class="py-2 px-2">Perangkat &amp; Tipe</th>
+                  <th class="py-2 px-2">Jaringan Lokal (IP &amp; MAC)</th>
+                  <th class="py-2 px-2">Akses Publik / NAT &amp; Catatan</th>
+                  <th class="py-2 px-2 text-end">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="networkInventoryTbody">
+                <% if (invList.length === 0) { %>
+                  <tr><td colspan="5" class="text-center text-muted py-3">Belum ada data inventaris jaringan.</td></tr>
+                <% } %>
+                <% invList.forEach(function(item) { 
+                  const isNvr = item.category && item.category.toUpperCase().startsWith('NVR');
+                  const hasNat = Boolean(item.natHost && item.natPort);
+                %>
+                  <tr class="net-inv-row"
+                      data-cat="<%= isNvr ? 'nvr' : 'absen' %>"
+                      data-has-nat="<%= hasNat ? '1' : '0' %>"
+                      data-search="<%= (item.project + ' ' + item.device + ' ' + item.vendor + ' ' + item.localIp + ' ' + item.mac + ' ' + (item.natHost || '') + ' ' + (item.notes || '')).toLowerCase() %>">
+                    <td class="px-2 fw-semibold text-dark"><%= item.project %></td>
+                    <td class="px-2">
+                      <div class="fw-semibold text-dark"><%= item.device %></div>
+                      <span class="badge <%= isNvr ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-info-subtle text-info-emphasis border border-info-subtle' %>" style="font-size: 10.5px;">
+                        <%= item.category %> · <%= item.vendor %>
+                      </span>
+                    </td>
+                    <td class="px-2">
+                      <div class="font-monospace fw-semibold text-dark"><%= item.localIp %></div>
+                      <div class="font-monospace text-muted" style="font-size: 11px;"><%= item.mac || '-' %></div>
+                    </td>
+                    <td class="px-2">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <% if (item.natUrl) { %>
+                          <a href="<%= item.natUrl %>" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-semibold font-monospace" style="color: #166534;">
+                            <i class="fas fa-up-right-from-square me-1" aria-hidden="true"></i><%= item.natHost %>:<%= item.natPort %>
+                          </a>
+                        <% } else if (hasNat) { %>
+                          <span class="font-monospace text-danger fw-semibold"><%= item.natHost %>:<%= item.natPort %></span>
+                        <% } else { %>
+                          <span class="text-muted" style="font-size: 11.5px;">Hanya jaringan lokal</span>
+                        <% } %>
+                        <% if (hasNat) { %>
+                          <span class="badge bg-light text-dark border nat-probe-badge" data-nat-key="<%= item.natHost %>:<%= item.natPort %>">Belum diuji</span>
+                        <% } %>
+                      </div>
+                      <% if (item.notes) { %>
+                        <div class="text-muted" style="font-size: 11.5px;"><%= item.notes %></div>
+                      <% } %>
+                    </td>
+                    <td class="px-2 text-end text-nowrap">
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick='openNetworkDeviceModal(<%- JSON.stringify(item) %>)' title="Edit Perangkat">
+                        <i class="fas fa-pen" aria-hidden="true"></i>
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteNetworkDevice('<%= item.id %>', '<%= item.device %>')" title="Hapus Perangkat">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
+                      </button>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Modal: Tambah / Edit Inventaris IP NVR & Mesin Absen -->
+        <div class="modal fade" id="modalNetworkDevice" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+              <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+                <h5 class="modal-title fw-bold mb-0" id="modalNetDevTitle">Tambah / Edit Perangkat Jaringan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+              </div>
+              <form id="formNetworkDevice" onsubmit="saveNetworkDevice(event)">
+                <div class="modal-body">
+                  <div id="netDevAlert" class="alert d-none py-2 mb-3" style="font-size: 12.5px;"></div>
+                  <input type="hidden" id="netDevId">
+                  <div class="row g-2">
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">Proyek / Outlet *</label>
+                      <input type="text" class="form-control form-control-sm" id="netDevProject" required placeholder="Contoh: KOV_YARD_RAJIMAN_SOLO">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">Nama / Tipe Perangkat *</label>
+                      <input type="text" class="form-control form-control-sm" id="netDevDevice" required placeholder="Contoh: DS-7632NXI-K2(E)">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">Kategori</label>
+                      <select class="form-select form-select-sm" id="netDevCategory">
+                        <option value="NVR">NVR</option>
+                        <option value="NVR 1">NVR 1</option>
+                        <option value="NVR 2">NVR 2</option>
+                        <option value="Mesin Absen">Mesin Absen</option>
+                        <option value="IPC">IPC</option>
+                      </select>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">Vendor</label>
+                      <input type="text" class="form-control form-control-sm" id="netDevVendor" value="Hikvision" placeholder="Hikvision / ZKTeco">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">IP Lokal *</label>
+                      <input type="text" class="form-control form-control-sm font-monospace" id="netDevLocalIp" required placeholder="192.168.20.7">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">MAC Address</label>
+                      <input type="text" class="form-control form-control-sm font-monospace" id="netDevMac" placeholder="04:EE:CD:0C:7F:41">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">IP Publik / NAT Host</label>
+                      <input type="text" class="form-control form-control-sm font-monospace" id="netDevNatHost" placeholder="8.219.141.174">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">NAT Port</label>
+                      <input type="number" class="form-control form-control-sm font-monospace" id="netDevNatPort" min="1" max="65535" placeholder="65286">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">URL Akses NAT (HTTP/HTTPS)</label>
+                      <input type="url" class="form-control form-control-sm" id="netDevNatUrl" placeholder="http://8.219.141.174:65286/doc/index.html">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">eWeb Gateway / Serial</label>
+                      <input type="text" class="form-control form-control-sm" id="netDevEweb" placeholder="j6272157qa.as.ruijiecloud.net">
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label fw-semibold" style="font-size: 12px;">Catatan / Status NAT</label>
+                      <input type="text" class="form-control form-control-sm" id="netDevNotes" placeholder="Keterangan port, switch, atau status tunnel">
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
+                  <button type="button" class="btn-kov-outline" data-bs-dismiss="modal">Batal</button>
+                  <button type="submit" class="btn-kov-primary" id="btnSaveNetDev">Simpan Perangkat</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
   </div>
@@ -486,13 +810,6 @@
       document.querySelectorAll('#filterStatusBar [data-status]').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       applyCctvFilters();
-    // Non-blocking background refresh if snapshot is older than 60s
-    (function() {
-      const syncedAt = currentSnapshot && currentSnapshot.syncedAt ? new Date(currentSnapshot.syncedAt).getTime() : 0;
-      if (!syncedAt || (Date.now() - syncedAt > 60000)) {
-        setTimeout(() => syncHikConnect(false), 120);
-      }
-    })();
     }
 
     function setCategoryFilter(cat, btn) {
@@ -505,13 +822,6 @@
         if (btn) btn.classList.add('active');
       }
       applyCctvFilters();
-    // Non-blocking background refresh if snapshot is older than 60s
-    (function() {
-      const syncedAt = currentSnapshot && currentSnapshot.syncedAt ? new Date(currentSnapshot.syncedAt).getTime() : 0;
-      if (!syncedAt || (Date.now() - syncedAt > 60000)) {
-        setTimeout(() => syncHikConnect(false), 120);
-      }
-    })();
     }
 
     function applyCctvFilters() {
@@ -873,13 +1183,6 @@
       document.getElementById('kpiStorage').textContent = (data.summary?.totalStorageGB ?? 0) + ' GB';
       document.getElementById('liveErrorBanner').classList.add('d-none');
       applyCctvFilters();
-    // Non-blocking background refresh if snapshot is older than 60s
-    (function() {
-      const syncedAt = currentSnapshot && currentSnapshot.syncedAt ? new Date(currentSnapshot.syncedAt).getTime() : 0;
-      if (!syncedAt || (Date.now() - syncedAt > 60000)) {
-        setTimeout(() => syncHikConnect(false), 120);
-      }
-    })();
     }
 
     async function syncHikConnect(forceRefresh) {
@@ -959,6 +1262,139 @@
         showConfigAlert('danger', err.message);
       } finally {
         btn.disabled = false;
+      }
+    }
+
+    let activeNetInvFilter = 'all';
+    function filterNetworkInventory(cat, btn) {
+      if (cat) {
+        activeNetInvFilter = cat;
+        document.querySelectorAll('#netInvFilterBar .cctv-filter-pill').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+      }
+      const q = (document.getElementById('netInvSearch')?.value || '').trim().toLowerCase();
+      document.querySelectorAll('#networkInventoryTbody .net-inv-row').forEach(row => {
+        const rowCat = row.getAttribute('data-cat');
+        const hasNat = row.getAttribute('data-has-nat') === '1';
+        const hay = row.getAttribute('data-search') || '';
+        const matchCat = activeNetInvFilter === 'all' ||
+          (activeNetInvFilter === 'nvr' && rowCat === 'nvr') ||
+          (activeNetInvFilter === 'absen' && rowCat === 'absen') ||
+          (activeNetInvFilter === 'nat' && hasNat);
+        const matchSearch = !q || hay.includes(q);
+        row.style.display = (matchCat && matchSearch) ? '' : 'none';
+      });
+    }
+
+    function openNetworkDeviceModal(item) {
+      document.getElementById('netDevAlert').classList.add('d-none');
+      document.getElementById('modalNetDevTitle').textContent = item ? 'Edit Perangkat Jaringan' : 'Tambah Perangkat Jaringan';
+      document.getElementById('netDevId').value = item?.id || '';
+      document.getElementById('netDevProject').value = item?.project || '';
+      document.getElementById('netDevDevice').value = item?.device || '';
+      document.getElementById('netDevCategory').value = item?.category || 'NVR';
+      document.getElementById('netDevVendor').value = item?.vendor || 'Hikvision';
+      document.getElementById('netDevLocalIp').value = item?.localIp || '';
+      document.getElementById('netDevMac').value = item?.mac || '';
+      document.getElementById('netDevNatHost').value = item?.natHost || '';
+      document.getElementById('netDevNatPort').value = item?.natPort || '';
+      document.getElementById('netDevNatUrl').value = item?.natUrl || '';
+      document.getElementById('netDevEweb').value = item?.ewebGateway || '';
+      document.getElementById('netDevNotes').value = item?.notes || '';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNetworkDevice')).show();
+    }
+
+    async function saveNetworkDevice(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveNetDev');
+      const alertEl = document.getElementById('netDevAlert');
+      btn.disabled = true;
+      alertEl.classList.add('d-none');
+      try {
+        const payload = {
+          id: document.getElementById('netDevId').value,
+          project: document.getElementById('netDevProject').value,
+          device: document.getElementById('netDevDevice').value,
+          category: document.getElementById('netDevCategory').value,
+          vendor: document.getElementById('netDevVendor').value,
+          localIp: document.getElementById('netDevLocalIp').value,
+          mac: document.getElementById('netDevMac').value,
+          natHost: document.getElementById('netDevNatHost').value,
+          natPort: document.getElementById('netDevNatPort').value,
+          natUrl: document.getElementById('netDevNatUrl').value,
+          ewebGateway: document.getElementById('netDevEweb').value,
+          notes: document.getElementById('netDevNotes').value
+        };
+        const res = await fetch('/admin/cctv/api/network-inventory/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (!json.success) {
+          alertEl.className = 'alert alert-danger py-2 mb-3';
+          alertEl.textContent = json.error || 'Gagal menyimpan perangkat.';
+          alertEl.classList.remove('d-none');
+          return;
+        }
+        window.location.reload();
+      } catch (err) {
+        alertEl.className = 'alert alert-danger py-2 mb-3';
+        alertEl.textContent = err.message;
+        alertEl.classList.remove('d-none');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteNetworkDevice(id, name) {
+      if (!confirm(`Hapus perangkat "${name}" dari inventaris?`)) return;
+      try {
+        const res = await fetch('/admin/cctv/api/network-inventory/delete/' + encodeURIComponent(id), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        if (json.success) {
+          window.location.reload();
+        } else if (window.kovToast) {
+          kovToast(json.error || 'Gagal menghapus perangkat.', 'danger');
+        }
+      } catch (err) {
+        if (window.kovToast) kovToast(err.message, 'danger');
+      }
+    }
+
+    async function probeNatInventory(btn) {
+      const icon = btn?.querySelector('i');
+      if (btn) btn.disabled = true;
+      if (icon) icon.classList.add('fa-spin');
+      try {
+        const res = await fetch('/admin/cctv/api/network-inventory/probe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        if (json.success && Array.isArray(json.results)) {
+          json.results.forEach(r => {
+            const key = `${r.host}:${r.port}`;
+            document.querySelectorAll(`.nat-probe-badge[data-nat-key="${key}"]`).forEach(badge => {
+              if (r.reachable) {
+                badge.className = 'badge bg-success-subtle text-success border border-success-subtle nat-probe-badge';
+                badge.textContent = `TCP OK (${r.latencyMs}ms)`;
+              } else {
+                badge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle nat-probe-badge';
+                badge.textContent = `Gagal (${r.error || 'Unreachable'})`;
+              }
+            });
+          });
+          if (window.kovToast) kovToast('Pengujian port NAT selesai.', 'success');
+        }
+      } catch (err) {
+        if (window.kovToast) kovToast('Gagal menguji NAT: ' + err.message, 'danger');
+      } finally {
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove('fa-spin');
       }
     }
 

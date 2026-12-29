@@ -19,6 +19,12 @@ const {
   buildRtspUrl,
   streamRtspAsMjpeg
 } = require('../services/cctvStreamService');
+const {
+  getNetworkInventory,
+  saveNetworkInventoryItem,
+  deleteNetworkInventoryItem,
+  probeAllNatEndpoints
+} = require('../services/networkInventoryService');
 
 const router = express.Router();
 
@@ -41,6 +47,7 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
     }
 
     const streamConfigs = await getSanitizedStreamConfigs();
+    const networkInventory = await getNetworkInventory();
 
     res.render('cctv_admin', {
       active: 'cctv',
@@ -50,6 +57,7 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       snapshot,
       liveError,
       streamConfigs,
+      networkInventory,
       ffmpegAvailable: isFfmpegAvailable(),
       success: req.query.success || null,
       error: req.query.error || null
@@ -63,6 +71,7 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       snapshot: null,
       liveError: err.message,
       streamConfigs: {},
+      networkInventory: await getNetworkInventory().catch(() => []),
       ffmpegAvailable: false,
       success: null,
       error: 'Gagal memuat dashboard monitoring CCTV: ' + err.message
@@ -197,6 +206,51 @@ router.get('/admin/cctv/api/stream/:serial/:channel', requireCctvAuth, async (re
     }
 
     return streamRtspAsMjpeg(rtspUrl, req, res);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// GET /admin/cctv/api/network-inventory — Return local IP, MAC, NVR, and NAT inventory
+router.get('/admin/cctv/api/network-inventory', requireCctvAuth, async (req, res) => {
+  try {
+    const devices = await getNetworkInventory();
+    return res.json({ success: true, devices });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /admin/cctv/api/network-inventory/save — Create or update an inventory device entry
+router.post('/admin/cctv/api/network-inventory/save', requireCctvAuth, async (req, res) => {
+  try {
+    const result = await saveNetworkInventoryItem(req.body || {});
+    return res.json({
+      success: true,
+      message: `Perangkat "${result.item.device}" (${result.item.project}) berhasil disimpan.`,
+      item: result.item,
+      devices: result.list
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// POST /admin/cctv/api/network-inventory/delete/:id — Delete an inventory device entry
+router.post('/admin/cctv/api/network-inventory/delete/:id', requireCctvAuth, async (req, res) => {
+  try {
+    const devices = await deleteNetworkInventoryItem(req.params.id);
+    return res.json({ success: true, message: 'Perangkat berhasil dihapus dari inventaris.', devices });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// POST /admin/cctv/api/network-inventory/probe — Probe all public NAT endpoints
+router.post('/admin/cctv/api/network-inventory/probe', requireCctvAuth, async (req, res) => {
+  try {
+    const results = await probeAllNatEndpoints(4000);
+    return res.json({ success: true, results });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
