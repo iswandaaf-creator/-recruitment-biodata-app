@@ -58,9 +58,15 @@
           <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
           <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Absen Selfie &amp; Lokasi GPS</span>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
           <a href="/absen-app/" class="btn-kov-primary btn-kov-sm text-decoration-none">
-            <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span>Aplikasi Internal KOV Absen</span>
+            <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span>Aplikasi Web</span>
+          </a>
+          <a href="/downloads/Internal-KOV-Absen.apk" class="btn-kov-outline btn-kov-sm text-decoration-none" download>
+            <i class="fab fa-android" aria-hidden="true"></i><span>APK Android</span>
+          </a>
+          <a href="/downloads/Internal-KOV-Absen-unsigned.ipa" class="btn-kov-outline btn-kov-sm text-decoration-none" download>
+            <i class="fab fa-apple" aria-hidden="true"></i><span>IPA iOS</span>
           </a>
           <% if (typeof canViewAll !== 'undefined' && canViewAll) { %>
             <a href="/admin/absensi" class="btn-kov-outline btn-kov-sm text-decoration-none">

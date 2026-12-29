@@ -575,6 +575,7 @@ app.use((req, res, next) => {
     req.path === '/absen-app' ||
     req.path.startsWith('/absen-app/') ||
     req.path.startsWith('/ota-bundles/') ||
+    req.path.startsWith('/downloads/') ||
     req.path === '/api/absensi/hikvision/push' ||
     req.path.startsWith('/api/absensi/hikvision/push/') ||
     req.path.startsWith('/api/mobile/') ||
