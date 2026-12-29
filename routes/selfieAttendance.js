@@ -16,6 +16,7 @@ const {
   saveSelfieSettings,
   getMobileAppVersion,
   saveMobileAppVersion,
+  buildExpoOtaManifest,
   createSelfieLog,
   listSelfieLogs,
   updateSelfieLog,
@@ -310,6 +311,27 @@ module.exports = function () {
   router.get('/api/mobile/app/version', async (req, res) => {
     const appVersion = await getMobileAppVersion();
     res.json({ success: true, ...appVersion });
+  });
+
+  // Self-hosted Expo Updates v1 Protocol Manifest (/api/mobile/ota/manifest)
+  router.get('/api/mobile/ota/manifest', async (req, res) => {
+    try {
+      const platform = String(req.headers['expo-platform'] || req.query.platform || 'android').toLowerCase();
+      const runtimeVersion = String(req.headers['expo-runtime-version'] || req.query.runtimeVersion || '1.0.0');
+      const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+      const host = String(req.headers['x-forwarded-host'] || req.get('host') || 'internal.kovgroups.com').split(',')[0].trim();
+      const origin = `${proto}://${host}`;
+      const manifest = await buildExpoOtaManifest({ platform, runtimeVersion, origin });
+      if (!manifest) {
+        return res.status(404).json({ success: false, error: 'Bundle OTA belum tersedia di server.' });
+      }
+      res.setHeader('expo-protocol-version', '1');
+      res.setHeader('expo-sfv-version', '0');
+      res.setHeader('cache-control', 'private, max-age=0');
+      return res.json(manifest);
+    } catch (err) {
+      return res.status(500).json({ success: false, error: 'Gagal memuat manifest OTA.' });
+    }
   });
 
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {

@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const db = require('../db');
 
 const SELFIE_DIR = path.join(__dirname, '..', 'storage', 'selfies');
+const OTA_BUNDLES_DIR = path.join(__dirname, '..', 'public', 'ota-bundles');
 const SETTINGS_KEY = 'selfie_attendance_settings';
 const MOBILE_VERSION_KEY = 'mobile_app_version';
 
@@ -397,12 +398,100 @@ function saveMobileAppVersion(payload = {}) {
   });
 }
 
+function hashFileForExpo(filePath) {
+  const buf = fs.readFileSync(filePath);
+  const sha256 = crypto.createHash('sha256').update(buf).digest('base64url');
+  const md5 = crypto.createHash('md5').update(buf).digest('hex');
+  return { sha256, md5 };
+}
+
+function toDeterministicUuid(hexStr) {
+  const clean = String(hexStr || '').padEnd(32, '0').slice(0, 32);
+  return `${clean.slice(0, 8)}-${clean.slice(8, 12)}-4${clean.slice(13, 16)}-a${clean.slice(17, 20)}-${clean.slice(20, 32)}`;
+}
+
+function getContentTypeForExt(ext) {
+  const clean = String(ext || '').replace(/^\./, '').toLowerCase();
+  if (clean === 'png') return 'image/png';
+  if (clean === 'jpg' || clean === 'jpeg') return 'image/jpeg';
+  if (clean === 'webp') return 'image/webp';
+  if (clean === 'ttf') return 'font/ttf';
+  if (clean === 'otf') return 'font/otf';
+  if (clean === 'json') return 'application/json';
+  return 'application/octet-stream';
+}
+
+async function buildExpoOtaManifest({ platform = 'android', runtimeVersion = '1.0.0', origin = 'https://internal.kovgroups.com' } = {}) {
+  const plat = platform === 'ios' ? 'ios' : 'android';
+  const appVer = await getMobileAppVersion();
+  const targetVer = appVer.latest_version || '1.0.1';
+  let bundleDir = path.join(OTA_BUNDLES_DIR, targetVer);
+  let activeVer = targetVer;
+
+  if (!fs.existsSync(path.join(bundleDir, 'metadata.json'))) {
+    if (!fs.existsSync(OTA_BUNDLES_DIR)) return null;
+    const dirs = fs.readdirSync(OTA_BUNDLES_DIR).filter((d) =>
+      fs.existsSync(path.join(OTA_BUNDLES_DIR, d, 'metadata.json'))
+    ).sort().reverse();
+    if (!dirs.length) return null;
+    activeVer = dirs[0];
+    bundleDir = path.join(OTA_BUNDLES_DIR, activeVer);
+  }
+
+  const meta = JSON.parse(fs.readFileSync(path.join(bundleDir, 'metadata.json'), 'utf8'));
+  const platMeta = meta?.fileMetadata?.[plat];
+  if (!platMeta || !platMeta.bundle) return null;
+
+  const bundleRel = String(platMeta.bundle).replace(/\\/g, '/');
+  const bundleFull = path.join(bundleDir, bundleRel);
+  if (!fs.existsSync(bundleFull)) return null;
+  const bundleHash = hashFileForExpo(bundleFull);
+
+  const assets = (platMeta.assets || []).map((a) => {
+    const rel = String(a.path || '').replace(/\\/g, '/');
+    const full = path.join(bundleDir, rel);
+    if (!fs.existsSync(full)) return null;
+    const h = hashFileForExpo(full);
+    const ext = String(a.ext || '').replace(/^\./, '');
+    return {
+      hash: h.sha256,
+      key: h.md5,
+      fileExtension: ext ? `.${ext}` : '',
+      contentType: getContentTypeForExt(ext),
+      url: `${origin}/ota-bundles/${encodeURIComponent(activeVer)}/${rel}`
+    };
+  }).filter(Boolean);
+
+  return {
+    id: toDeterministicUuid(bundleHash.md5),
+    createdAt: appVer.updated_at || new Date().toISOString(),
+    runtimeVersion: String(runtimeVersion || '1.0.0'),
+    launchAsset: {
+      hash: bundleHash.sha256,
+      key: bundleHash.md5,
+      contentType: 'application/javascript',
+      url: `${origin}/ota-bundles/${encodeURIComponent(activeVer)}/${bundleRel}`
+    },
+    assets,
+    metadata: {},
+    extra: {
+      expoClient: {
+        name: 'Internal KOV Absen',
+        slug: 'kov-absen-mobile',
+        version: activeVer
+      }
+    }
+  };
+}
+
 module.exports = {
   SELFIE_DIR,
+  OTA_BUNDLES_DIR,
   getSelfieSettings,
   saveSelfieSettings,
   getMobileAppVersion,
   saveMobileAppVersion,
+  buildExpoOtaManifest,
   createSelfieLog,
   listSelfieLogs,
   updateSelfieLog,
