@@ -66,7 +66,7 @@ function getTicketPermissions(user) {
   }
   const role = String(user.role || '').toLowerCase().trim();
   const jabatan = String(user.jabatan || '').toLowerCase();
-  const divisi = String(user.divisi || '').toLowerCase();
+  const divisi = String(user.divisi || user.reviewer_divisions || '').toLowerCase();
   const isHeadOrLead = role === 'head' || role === 'leader' || /\b(head|leader|lead|spv|supervisor|manager)\b/.test(`${divisi} ${jabatan}`);
   const isOpsOrHrOrFat = /\b(operasional|ops|hrd|hr|fat|finance|management)\b/.test(`${divisi} ${jabatan}`);
   const isEngineerOrIt = TICKET_HANDLER_ROLES.includes(role) || /\b(engineer|engineering|teknisi|maintenance|it)\b/.test(`${divisi} ${jabatan}`);

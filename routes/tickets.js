@@ -4,7 +4,8 @@ const path = require('path');
 const { requireAuth, requireTicketAuth } = require('../middleware/auth');
 const {
   KOV_WHIMS_OUTLETS,
-  getUserByMobileToken
+  getUserByMobileToken,
+  getMobileUserProfile
 } = require('../services/selfieAttendanceService');
 const {
   TICKET_DIR,
@@ -24,7 +25,7 @@ const requireMobileBearer = (req, res, next) => {
   if (!user) {
     return res.status(401).json({ success: false, error: 'Sesi mobile tidak valid atau kedaluwarsa.' });
   }
-  req.mobileUser = user;
+  req.mobileUser = { ...user, ...getMobileUserProfile(user) };
   next();
 };
 
