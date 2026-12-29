@@ -14,14 +14,14 @@ const SETTINGS_KEY = 'selfie_attendance_settings';
 const MOBILE_VERSION_KEY = 'mobile_app_version';
 
 const KOV_WHIMS_OUTLETS = [
-  { brand: 'KOV', nama_outlet: 'KOV Koffie Sula / Holding', alamat: 'Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Semarang', lat: -7.0155, lng: 110.4220, radius_m: 350 },
-  { brand: 'KOV', nama_outlet: 'KOV Heritage Kota Lama', alamat: 'Jl. Letjen Suprapto No.3, Tj. Mas, Kec. Semarang Utara, Semarang', lat: -6.9682, lng: 110.4278, radius_m: 350 },
-  { brand: 'KOV', nama_outlet: 'KOV Motion Soeta', alamat: 'Jl. Soekarno Hatta No.37, Sambirejo, Kec. Gayamsari, Semarang', lat: -6.9932, lng: 110.4539, radius_m: 350 },
-  { brand: 'KOV', nama_outlet: 'KOV Factory Rinjani', alamat: 'Jl. Rinjani No.9, Bendungan, Kec. Gajahmungkur, Semarang', lat: -7.0018, lng: 110.4119, radius_m: 350 },
-  { brand: 'KOV', nama_outlet: 'KOV Lab Ngaliyan', alamat: 'Jl. Prof. Dr. Hamka No.3 a, Bringin, Kec. Ngaliyan, Semarang', lat: -6.9998, lng: 110.3435, radius_m: 350 },
-  { brand: 'WHIMS', nama_outlet: 'WHIMS Sula', alamat: 'Jl. Sultan Agung No.1, Gajahmungkur, Semarang', lat: -7.0124, lng: 110.4184, radius_m: 350 },
-  { brand: 'WHIMS', nama_outlet: 'WHIMS Solo', alamat: 'Jl. Slamet Riyadi No.191, Kemlayan, Serengan, Surakarta', lat: -7.5689, lng: 110.8195, radius_m: 350 },
-  { brand: 'KOV', nama_outlet: 'KOV Montre Salatiga', alamat: 'Jl. Diponegoro No.24, Kec. Sidorejo, Salatiga', lat: -7.3266, lng: 110.4995, radius_m: 350 }
+  { brand: 'KOV', nama_outlet: 'KOV Koffie Sula / Holding', alamat: 'Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Semarang', lat: -7.008296, lng: 110.416248, radius_m: 300 },
+  { brand: 'KOV', nama_outlet: 'KOV Heritage Kota Lama', alamat: 'Jl. Letjen Suprapto No.3, Tj. Mas, Kec. Semarang Utara, Semarang', lat: -6.968200, lng: 110.427800, radius_m: 300 },
+  { brand: 'KOV', nama_outlet: 'KOV Motion Soeta', alamat: 'Jl. Soekarno Hatta No.37, Sambirejo, Kec. Gayamsari, Semarang', lat: -6.981208, lng: 110.452618, radius_m: 300 },
+  { brand: 'KOV', nama_outlet: 'KOV Factory Rinjani', alamat: 'Jl. Rinjani No.9, Bendungan, Kec. Gajahmungkur, Semarang', lat: -7.001283, lng: 110.408409, radius_m: 300 },
+  { brand: 'KOV', nama_outlet: 'KOV Lab Ngaliyan', alamat: 'Jl. Prof. Dr. Hamka No.3 a, Bringin, Kec. Ngaliyan, Semarang', lat: -6.999800, lng: 110.343500, radius_m: 300 },
+  { brand: 'WHIMS', nama_outlet: 'WHIMS Sula', alamat: 'Jl. Sultan Agung No.1, Gajahmungkur, Semarang', lat: -7.008296, lng: 110.416248, radius_m: 300 },
+  { brand: 'WHIMS', nama_outlet: 'WHIMS Solo', alamat: 'Jl. Slamet Riyadi No.191, Kemlayan, Serengan, Surakarta', lat: -7.572329, lng: 110.829113, radius_m: 300 },
+  { brand: 'KOV', nama_outlet: 'KOV Montre Salatiga', alamat: 'Jl. Diponegoro No.24, Kec. Sidorejo, Salatiga', lat: -7.321809, lng: 110.500461, radius_m: 300 }
 ];
 
 function haversineDistanceMeters(lat1, lng1, lat2, lng2) {
