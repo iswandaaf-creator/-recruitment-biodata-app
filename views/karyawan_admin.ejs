@@ -640,7 +640,7 @@
                               <%= getInitials(emp.nama_resmi) %>
                             </span>
                             <div class="min-w-0">
-                              <div class="fw-semibold text-dark text-truncate" style="max-width: 240px;"><%= emp.nama_resmi %></div>
+                              <div class="fw-semibold text-dark" style="max-width: 290px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="<%= emp.nama_resmi %>" aria-label="<%= emp.nama_resmi %>"><%= emp.nama_resmi %></div>
                               <div class="small text-muted font-mono-num">
                                 #<%= emp.employee_no %> &bull; <%= emp.jabatan || 'Staff' %><%= emp.jenis_kelamin ? ' · ' + emp.jenis_kelamin : '' %>
                               </div>
@@ -757,6 +757,29 @@
                 <% }); %>
                 <div id="empGridEmptyFilter" class="kov-empty-cell" style="display: none; grid-column: 1 / -1;">
                   Tidak ada karyawan yang cocok dengan filter saat ini.
+                </div>
+              </div>
+
+              <!-- Pagination Bar -->
+              <div class="px-3 py-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2" style="border-color: #e2e8f0 !important; background: #fcfcfb;" id="empPaginationBar">
+                <div class="d-flex align-items-center gap-2 small text-muted">
+                  <span id="empPageInfo">Menampilkan 0 karyawan</span>
+                  <label for="empPerPageSelect" class="visually-hidden">Jumlah baris per halaman</label>
+                  <select id="empPerPageSelect" class="form-select form-select-sm" style="width: auto; min-height: 28px;" onchange="changeEmpPerPage(this.value)">
+                    <option value="25" selected>25 / hal</option>
+                    <option value="50">50 / hal</option>
+                    <option value="100">100 / hal</option>
+                    <option value="9999">Semua</option>
+                  </select>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                  <button type="button" class="btn-kov-outline btn-kov-sm" id="btnEmpPrev" onclick="setEmpPage(empCurrentPage - 1)" style="min-height: 28px;">
+                    <i class="fas fa-chevron-left" aria-hidden="true"></i><span>Prev</span>
+                  </button>
+                  <span class="px-2 small fw-semibold font-mono-num" id="empPageNum">1 / 1</span>
+                  <button type="button" class="btn-kov-outline btn-kov-sm" id="btnEmpNext" onclick="setEmpPage(empCurrentPage + 1)" style="min-height: 28px;">
+                    <span>Next</span><i class="fas fa-chevron-right" aria-hidden="true"></i>
+                  </button>
                 </div>
               </div>
             </div>
@@ -1720,13 +1743,61 @@
       applyAllFilters();
     }
 
+    var empCurrentPage = 1;
+    var empPerPage = 25;
+
+    function setEmpPage(p) {
+      empCurrentPage = Math.max(1, p);
+      renderEmpPagination();
+    }
+
+    function changeEmpPerPage(val) {
+      empPerPage = parseInt(val, 10) || 25;
+      empCurrentPage = 1;
+      renderEmpPagination();
+    }
+
+    function renderEmpPagination() {
+      const empRows = Array.from(document.querySelectorAll('#empDirectoryTable tbody tr.emp-directory-row'));
+      const empCards = Array.from(document.querySelectorAll('#empCardGrid .emp-card-item'));
+      const matchedIndices = [];
+      empRows.forEach((tr, idx) => {
+        if (tr.getAttribute('data-filter-match') !== '0') matchedIndices.push(idx);
+      });
+      const total = matchedIndices.length;
+      const totalPages = Math.max(1, Math.ceil(total / empPerPage));
+      if (empCurrentPage > totalPages) empCurrentPage = totalPages;
+      const startIdx = (empCurrentPage - 1) * empPerPage;
+      const endIdx = startIdx + empPerPage;
+      const visibleSet = new Set(matchedIndices.slice(startIdx, endIdx));
+
+      empRows.forEach((tr, idx) => {
+        tr.style.display = visibleSet.has(idx) ? '' : 'none';
+      });
+      empCards.forEach((card, idx) => {
+        card.style.display = visibleSet.has(idx) ? '' : 'none';
+      });
+
+      const info = document.getElementById('empPageInfo');
+      if (info) {
+        if (total === 0) info.textContent = '0 karyawan cocok';
+        else info.textContent = `Menampilkan ${startIdx + 1}–${Math.min(endIdx, total)} dari ${total} karyawan`;
+      }
+      const numEl = document.getElementById('empPageNum');
+      if (numEl) numEl.textContent = `${empCurrentPage} / ${totalPages}`;
+      const prevBtn = document.getElementById('btnEmpPrev');
+      const nextBtn = document.getElementById('btnEmpNext');
+      if (prevBtn) prevBtn.disabled = empCurrentPage <= 1;
+      if (nextBtn) nextBtn.disabled = empCurrentPage >= totalPages;
+    }
+
     function applyAllFilters() {
       const q = (document.getElementById('filterKeyword')?.value || '').toLowerCase().trim();
       const outlet = (document.getElementById('filterOutlet')?.value || '').toLowerCase().trim();
       const divisi = (document.getElementById('filterDivisi')?.value || '').toLowerCase().trim();
       const accStatus = (document.getElementById('filterAccStatus')?.value || '').toLowerCase().trim();
 
-      // 1. Filter Employee Directory (Table + Grid)
+      // 1. Filter Employee Directory (Table + Grid) with Pagination
       let empVisible = 0;
       const empRows = document.querySelectorAll('#empDirectoryTable tbody tr.emp-directory-row');
       empRows.forEach(tr => {
@@ -1735,16 +1806,11 @@
         const divisiMatch = !divisi || (tr.getAttribute('data-divisi') || '') === divisi;
         const accMatch = !accStatus || (tr.getAttribute('data-acc-status') || '') === accStatus;
         const show = textMatch && outletMatch && divisiMatch && accMatch;
-        tr.style.display = show ? '' : 'none';
+        tr.setAttribute('data-filter-match', show ? '1' : '0');
         if (show) empVisible++;
       });
-      document.querySelectorAll('#empCardGrid .emp-card-item').forEach(card => {
-        const textMatch = !q || card.innerText.toLowerCase().includes(q);
-        const outletMatch = !outlet || (card.getAttribute('data-outlet') || '') === outlet;
-        const divisiMatch = !divisi || (card.getAttribute('data-divisi') || '') === divisi;
-        const accMatch = !accStatus || (card.getAttribute('data-acc-status') || '') === accStatus;
-        card.style.display = (textMatch && outletMatch && divisiMatch && accMatch) ? '' : 'none';
-      });
+      empCurrentPage = 1;
+      renderEmpPagination();
       const badge = document.getElementById('empVisibleBadge');
       if (badge) badge.textContent = empVisible + ' karyawan';
       const empEmpty = document.getElementById('empEmptyFilterRow');
@@ -1832,6 +1898,9 @@
       document.querySelectorAll('#recapStatusFilterPills .kov-filter-pill').forEach((p, idx) => p.classList.toggle('active', idx === 0));
       applyAllFilters();
     }
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof applyAllFilters === 'function') applyAllFilters();
+    });
   </script>
   <script src="/assets/vendor/apexcharts/apexcharts.min.js"></script>
   <script>

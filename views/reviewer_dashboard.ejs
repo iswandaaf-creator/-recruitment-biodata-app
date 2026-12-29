@@ -343,18 +343,21 @@
 
                 <form id="hrMemoForm" onsubmit="submitHrMemo(event)" novalidate>
                   <div class="mb-2">
-                    <input type="text" id="hrMemoTitleInput" placeholder="Tulis jadwal uji praktik..." class="w-100 kov-pastel-input" style="height: 32px; padding: 0 10px; border-radius: 8px; font-size: 12px; border-color: var(--celadon-border);">
+                    <label for="hrMemoTitleInput" class="visually-hidden">Judul Catatan Agenda</label>
+                    <input type="text" id="hrMemoTitleInput" aria-label="Judul Catatan Agenda" placeholder="Tulis jadwal uji praktik..." class="w-100 kov-pastel-input" style="height: 32px; padding: 0 10px; border-radius: 8px; font-size: 12px; border-color: var(--celadon-border);">
                   </div>
                   <div class="row g-1.5 mb-2">
                     <div class="col-6">
-                      <select id="hrMemoCatInput" class="w-100 kov-pastel-input" style="height: 28px; padding: 0 8px; border-radius: 8px; font-size: 11px; font-weight: 600; border-color: var(--celadon-border);">
+                      <label for="hrMemoCatInput" class="visually-hidden">Kategori Agenda</label>
+                      <select id="hrMemoCatInput" aria-label="Kategori Agenda" class="w-100 kov-pastel-input" style="height: 28px; padding: 0 8px; border-radius: 8px; font-size: 12px; font-weight: 600; border-color: var(--celadon-border);">
                         <option value="Uji Praktik">Uji Praktik</option>
                         <option value="Interview">Interview</option>
                         <option value="Approval">Approval</option>
                       </select>
                     </div>
                     <div class="col-6">
-                      <input type="time" id="hrMemoTimeInput" value="14:00" class="w-100 kov-pastel-input font-mono-num" style="height: 28px; padding: 0 8px; border-radius: 8px; font-size: 11px; border-color: var(--celadon-border);">
+                      <label for="hrMemoTimeInput" class="visually-hidden">Jam Agenda</label>
+                      <input type="time" id="hrMemoTimeInput" aria-label="Jam Agenda" value="14:00" class="w-100 kov-pastel-input font-mono-num" style="height: 28px; padding: 0 8px; border-radius: 8px; font-size: 12px; border-color: var(--celadon-border);">
                     </div>
                   </div>
                   <input type="hidden" id="hrMemoDateInput" value="">

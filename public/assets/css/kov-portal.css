@@ -12764,3 +12764,51 @@ button, a, select, input, [role="button"] {
     font-size: 1.2rem !important;
   }
 }
+
+/* =========================================================================
+   WCAG 2.2 AA Target Size (>= 24x24px) & Readable Typography Floor
+   ========================================================================= */
+.kov-logout-btn,
+.atelier-search-input,
+.btn-close,
+.kov-filter-pill,
+.cctv-filter-pill,
+.kov-view-btn,
+.kov-calendar-nav-btn,
+.kov-calendar-day {
+  min-height: 24px !important;
+}
+
+.btn-close,
+.kov-calendar-nav-btn {
+  min-width: 24px !important;
+}
+
+.kov-logout-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 6px 12px !important;
+}
+
+.atelier-search-box {
+  min-height: 32px !important;
+}
+
+.atelier-search-input {
+  min-height: 26px !important;
+}
+
+.form-check-input {
+  min-width: 18px;
+  min-height: 18px;
+}
+
+.kov-kpi-cell-label,
+.kov-mini-stat-label,
+.status-pill,
+.status-pill-modern,
+.kov-filter-pill,
+.cctv-filter-pill {
+  font-size: max(12px, 0.75rem);
+}

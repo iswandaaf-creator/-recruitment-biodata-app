@@ -304,8 +304,8 @@
                             </div>
 
                             <div class="mb-3">
-                              <label class="kov-label" for="role-2">Role Utama Sistem <span class="text-danger">*</span></label>
-                              <select class="form-select" name="role" required id="role-2">
+                              <label class="kov-label" for="role-<%= u.id %>">Role Utama Sistem <span class="text-danger">*</span></label>
+                              <select class="form-select" name="role" required id="role-<%= u.id %>">
                                 <option value="user" <%= u.role === 'user' ? 'selected' : '' %>>USER: Reviewer Pelamar Sesuai Divisi</option>
                                 <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>Admin HR (Kelola Pelamar Penuh)</option>
                                 <option value="operasional" <%= (u.role === 'operasional' || u.role === 'admin_operasional') ? 'selected' : '' %>>Admin Operasional</option>
@@ -315,8 +315,8 @@
                             </div>
 
                             <div class="mb-3">
-                              <label class="kov-label" for="password-2">Password Baru (Opsional)</label>
-                              <input type="password" class="form-control" name="password" placeholder="Biarkan kosong jika tidak diubah" id="password-2">
+                              <label class="kov-label" for="password-<%= u.id %>">Password Baru (Opsional)</label>
+                              <input type="password" class="form-control" name="password" placeholder="Biarkan kosong jika tidak diubah" id="password-<%= u.id %>">
                             </div>
 
                             <!-- Hak Akses Divisi Reviewer -->

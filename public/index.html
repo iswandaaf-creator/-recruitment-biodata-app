@@ -1226,8 +1226,69 @@
     let currentBiodataStep = 1;
     let showAllSteps = false;
 
+    function validateBiodataStep(step) {
+      const stepEl = document.querySelector(`.kov-biodata-step[data-step="${step}"]`);
+      if (!stepEl) return true;
+
+      let prevSummary = stepEl.querySelector('.kov-step-error-summary');
+      if (prevSummary) prevSummary.remove();
+
+      const fields = Array.from(stepEl.querySelectorAll('input, select, textarea'));
+      const errors = [];
+      let firstInvalid = null;
+
+      fields.forEach((f) => {
+        f.classList.remove('is-invalid');
+        f.removeAttribute('aria-invalid');
+        const nextErr = f.parentElement && f.parentElement.querySelector('.kov-field-error');
+        if (nextErr) nextErr.remove();
+
+        const val = String(f.value || '').trim();
+        let msg = '';
+        if (f.hasAttribute('required') && !val) {
+          const lbl = stepEl.querySelector(`label[for="${f.id}"]`);
+          const labelText = (lbl ? lbl.textContent.replace('*', '').trim() : (f.getAttribute('aria-label') || f.name || 'Field ini'));
+          msg = `${labelText} wajib diisi.`;
+        } else if (val && f.name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
+          msg = 'Format email tidak valid.';
+        } else if (val && f.name === 'nomor_ktp' && !/^\d{16}$/.test(val.replace(/\s+/g, ''))) {
+          msg = 'Nomor KTP (NIK) wajib 16 digit angka.';
+        } else if (val && f.name === 'no_hp' && !/^(\+?62|0)8\d{7,12}$/.test(val.replace(/[\s\-().]/g, ''))) {
+          msg = 'Nomor HP tidak valid (contoh: 081234567890).';
+        }
+
+        if (msg) {
+          f.classList.add('is-invalid');
+          f.setAttribute('aria-invalid', 'true');
+          if (!firstInvalid) firstInvalid = f;
+          errors.push(msg);
+          const errDiv = document.createElement('div');
+          errDiv.className = 'kov-field-error invalid-feedback d-block';
+          errDiv.textContent = msg;
+          if (f.parentElement) f.parentElement.appendChild(errDiv);
+        }
+      });
+
+      if (errors.length > 0) {
+        const summary = document.createElement('div');
+        summary.className = 'kov-step-error-summary alert alert-danger mb-3 py-2 px-3';
+        summary.setAttribute('role', 'alert');
+        summary.innerHTML = `<strong>Mohon lengkapi ${errors.length} data wajib sebelum melanjutkan:</strong><ul class="mb-0 mt-1 ps-3 small">${errors.slice(0, 6).map(e => `<li>${e}</li>`).join('')}</ul>`;
+        stepEl.prepend(summary);
+        if (firstInvalid) {
+          firstInvalid.focus({ preventScroll: false });
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return false;
+      }
+      return true;
+    }
+
     function goToBiodataStep(step) {
       if (showAllSteps) return;
+      if (step > currentBiodataStep && !validateBiodataStep(currentBiodataStep)) {
+        return;
+      }
       currentBiodataStep = step;
       document.querySelectorAll('.kov-biodata-step').forEach((el) => {
         el.classList.toggle('kov-step-hidden', Number(el.dataset.step) !== step);
@@ -1239,6 +1300,8 @@
         const s = Number(btn.dataset.stepBtn);
         btn.classList.toggle('active', s === step);
         btn.classList.toggle('done', s < step);
+        if (s === step) btn.setAttribute('aria-current', 'step');
+        else btn.removeAttribute('aria-current');
       });
       if (step === 5 && typeof resizeCanvas === 'function') {
         requestAnimationFrame(resizeCanvas);
@@ -1246,6 +1309,29 @@
       const stepper = document.getElementById('biodataStepper');
       if (stepper) stepper.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+
+    // Programmatic accessibility labels for table controls & initial aria-current
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('[data-step-btn]').forEach((btn) => {
+        if (Number(btn.dataset.stepBtn) === currentBiodataStep) {
+          btn.setAttribute('aria-current', 'step');
+        }
+      });
+      document.querySelectorAll('.kov-biodata-step table').forEach((tbl) => {
+        const headers = Array.from(tbl.querySelectorAll('thead th')).map(th => th.textContent.trim());
+        tbl.querySelectorAll('tbody tr').forEach((tr) => {
+          const cells = Array.from(tr.children);
+          const rowSubject = cells[0] ? cells[0].textContent.trim() : '';
+          cells.forEach((td, idx) => {
+            const ctrl = td.querySelector('input, select, textarea');
+            if (ctrl && !ctrl.getAttribute('aria-label') && (!ctrl.id || !document.querySelector(`label[for="${ctrl.id}"]`))) {
+              const colName = headers[idx] || ctrl.name || 'Kolom';
+              ctrl.setAttribute('aria-label', rowSubject && idx > 0 ? `${rowSubject} — ${colName}` : colName);
+            }
+          });
+        });
+      });
+    });
 
     function toggleAllBiodataSteps() {
       showAllSteps = !showAllSteps;
