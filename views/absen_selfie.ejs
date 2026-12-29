@@ -286,6 +286,41 @@
               </div>
             <% } %>
 
+            <% if (typeof isExactSuperAdmin !== 'undefined' && isExactSuperAdmin && typeof mobileAppVersion !== 'undefined') { %>
+              <div class="kov-card p-3 mb-4">
+                <h2 class="fw-bold mb-2" style="font-size: 14.5px; color: #0f172a;">
+                  <i class="fas fa-mobile-screen-button me-1" style="color: #166534;" aria-hidden="true"></i>
+                  Kirim Notifikasi Update Aplikasi Native (Internal KOV Absen)
+                </h2>
+                <div id="otaNotifyAlert" class="alert d-none py-2 mb-2" style="font-size: 12.5px;"></div>
+                <form onsubmit="publishMobileOtaVersion(event)" class="row g-2 align-items-end">
+                  <div class="col-md-3">
+                    <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Versi Terbaru</label>
+                    <input type="text" id="otaLatestVersion" class="form-control form-control-sm" value="<%= mobileAppVersion.latest_version %>" placeholder="1.0.1" required>
+                  </div>
+                  <div class="col-md-5">
+                    <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Catatan Rilis</label>
+                    <input type="text" id="otaReleaseNotes" class="form-control form-control-sm" value="<%= mobileAppVersion.release_notes %>" placeholder="Ringkasan pembaruan...">
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Link APK/IPA (Opsional)</label>
+                    <input type="url" id="otaDownloadUrl" class="form-control form-control-sm" value="<%= mobileAppVersion.download_url %>" placeholder="https://...">
+                  </div>
+                  <div class="col-md-8 d-flex align-items-center gap-3 pt-1">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="otaForceUpdate" <%= mobileAppVersion.force_update ? 'checked' : '' %>>
+                      <label class="form-check-label" for="otaForceUpdate" style="font-size: 12px;">Wajib Update (Force Update)</label>
+                    </div>
+                  </div>
+                  <div class="col-md-4 text-end">
+                    <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
+                      <i class="fas fa-paper-plane" aria-hidden="true"></i><span>Kirim Notifikasi OTA</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            <% } %>
+
             <div class="kov-card p-3">
               <div class="d-flex align-items-center justify-content-between mb-3">
                 <h2 class="fw-bold mb-0" style="font-size: 14.5px; color: #0f172a;">
@@ -672,6 +707,31 @@
       }
     }
 
+    async function publishMobileOtaVersion(e) {
+      e.preventDefault();
+      const el = document.getElementById('otaNotifyAlert');
+      try {
+        const res = await fetch('/api/absen-selfie/app-version', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({
+            latest_version: document.getElementById('otaLatestVersion').value,
+            release_notes: document.getElementById('otaReleaseNotes').value,
+            download_url: document.getElementById('otaDownloadUrl').value,
+            force_update: document.getElementById('otaForceUpdate').checked
+          })
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
+      }
+    }
+
     async function toggleSelfieEditAcc(id, allowed) {
       const el = document.getElementById('accSelfieAlert');
       try {
@@ -685,6 +745,31 @@
         el.textContent = json.success ? json.message : json.error;
         el.classList.remove('d-none');
         if (json.success) setTimeout(() => window.location.reload(), 700);
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
+      }
+    }
+
+    async function publishMobileOtaVersion(e) {
+      e.preventDefault();
+      const el = document.getElementById('otaNotifyAlert');
+      try {
+        const res = await fetch('/api/absen-selfie/app-version', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({
+            latest_version: document.getElementById('otaLatestVersion').value,
+            release_notes: document.getElementById('otaReleaseNotes').value,
+            download_url: document.getElementById('otaDownloadUrl').value,
+            force_update: document.getElementById('otaForceUpdate').checked
+          })
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
       } catch (err) {
         el.className = 'alert alert-danger py-2 mb-2';
         el.textContent = err.message;
@@ -708,6 +793,31 @@
         el.textContent = json.success ? json.message : json.error;
         el.classList.remove('d-none');
         if (json.success) setTimeout(() => window.location.reload(), 700);
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
+      }
+    }
+
+    async function publishMobileOtaVersion(e) {
+      e.preventDefault();
+      const el = document.getElementById('otaNotifyAlert');
+      try {
+        const res = await fetch('/api/absen-selfie/app-version', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({
+            latest_version: document.getElementById('otaLatestVersion').value,
+            release_notes: document.getElementById('otaReleaseNotes').value,
+            download_url: document.getElementById('otaDownloadUrl').value,
+            force_update: document.getElementById('otaForceUpdate').checked
+          })
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
       } catch (err) {
         el.className = 'alert alert-danger py-2 mb-2';
         el.textContent = err.message;
@@ -750,6 +860,31 @@
           return;
         }
         window.location.reload();
+      } catch (err) {
+        el.className = 'alert alert-danger py-2 mb-2';
+        el.textContent = err.message;
+        el.classList.remove('d-none');
+      }
+    }
+
+    async function publishMobileOtaVersion(e) {
+      e.preventDefault();
+      const el = document.getElementById('otaNotifyAlert');
+      try {
+        const res = await fetch('/api/absen-selfie/app-version', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({
+            latest_version: document.getElementById('otaLatestVersion').value,
+            release_notes: document.getElementById('otaReleaseNotes').value,
+            download_url: document.getElementById('otaDownloadUrl').value,
+            force_update: document.getElementById('otaForceUpdate').checked
+          })
+        });
+        const json = await res.json();
+        el.className = `alert alert-${json.success ? 'success' : 'danger'} py-2 mb-2`;
+        el.textContent = json.success ? json.message : json.error;
+        el.classList.remove('d-none');
       } catch (err) {
         el.className = 'alert alert-danger py-2 mb-2';
         el.textContent = err.message;

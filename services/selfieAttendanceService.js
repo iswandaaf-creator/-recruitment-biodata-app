@@ -10,6 +10,7 @@ const db = require('../db');
 
 const SELFIE_DIR = path.join(__dirname, '..', 'storage', 'selfies');
 const SETTINGS_KEY = 'selfie_attendance_settings';
+const MOBILE_VERSION_KEY = 'mobile_app_version';
 
 function ensureSelfieStorage() {
   fs.mkdirSync(SELFIE_DIR, { recursive: true });
@@ -340,10 +341,68 @@ function getUserByMobileToken(token) {
   }
 }
 
+function getMobileAppVersion() {
+  return new Promise((resolve) => {
+    db.get('SELECT value, updated_at FROM system_settings WHERE key = ?', [MOBILE_VERSION_KEY], (err, row) => {
+      const defaults = {
+        latest_version: '1.0.1',
+        min_supported_version: '1.0.0',
+        force_update: false,
+        release_notes: 'Penambahan watermark keaslian selfie, logo KOV, dan dukungan update OTA mandiri di Internal KOV Absen.',
+        ota_enabled: true,
+        download_url: '',
+        updated_at: new Date().toISOString()
+      };
+      if (err || !row || !row.value) return resolve(defaults);
+      try {
+        const parsed = JSON.parse(row.value);
+        resolve({
+          latest_version: String(parsed.latest_version || defaults.latest_version).trim(),
+          min_supported_version: String(parsed.min_supported_version || defaults.min_supported_version).trim(),
+          force_update: Boolean(parsed.force_update),
+          release_notes: String(parsed.release_notes || defaults.release_notes).trim(),
+          ota_enabled: parsed.ota_enabled !== false,
+          download_url: String(parsed.download_url || '').trim(),
+          updated_at: parsed.updated_at || row.updated_at || defaults.updated_at
+        });
+      } catch {
+        resolve(defaults);
+      }
+    });
+  });
+}
+
+function saveMobileAppVersion(payload = {}) {
+  const latestVersion = String(payload.latest_version || '').trim();
+  if (!/^\d+\.\d+\.\d+$/.test(latestVersion)) {
+    return Promise.reject(new Error('Format versi harus semver (contoh: 1.0.1).'));
+  }
+  const minVersion = String(payload.min_supported_version || '1.0.0').trim();
+  const next = {
+    latest_version: latestVersion,
+    min_supported_version: /^\d+\.\d+\.\d+$/.test(minVersion) ? minVersion : '1.0.0',
+    force_update: Boolean(payload.force_update),
+    release_notes: String(payload.release_notes || '').trim() || 'Pembaruan aplikasi Internal KOV Absen tersedia.',
+    ota_enabled: payload.ota_enabled !== false,
+    download_url: String(payload.download_url || '').trim(),
+    updated_at: new Date().toISOString()
+  };
+  return new Promise((resolve, reject) => {
+    db.run(
+      `INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`,
+      [MOBILE_VERSION_KEY, JSON.stringify(next)],
+      (err) => (err ? reject(err) : resolve(next))
+    );
+  });
+}
+
 module.exports = {
   SELFIE_DIR,
   getSelfieSettings,
   saveSelfieSettings,
+  getMobileAppVersion,
+  saveMobileAppVersion,
   createSelfieLog,
   listSelfieLogs,
   updateSelfieLog,

@@ -14,6 +14,8 @@ const {
   SELFIE_DIR,
   getSelfieSettings,
   saveSelfieSettings,
+  getMobileAppVersion,
+  saveMobileAppVersion,
   createSelfieLog,
   listSelfieLogs,
   updateSelfieLog,
@@ -66,6 +68,7 @@ module.exports = function () {
       const canCreateAccount = ['superadmin', 'admin'].includes(role);
 
       const settings = await getSelfieSettings();
+      const mobileAppVersion = await getMobileAppVersion();
       const logs = await listSelfieLogs({
         limit: 100,
         username: canViewAll ? '' : user.username
@@ -85,6 +88,7 @@ module.exports = function () {
         canViewAll,
         canCreateAccount,
         settings,
+        mobileAppVersion,
         logs,
         accounts,
         outlets,
@@ -191,6 +195,28 @@ module.exports = function () {
     }
   });
 
+  // ONLY Super Admin can broadcast/update mobile app OTA notification
+  router.post('/api/absen-selfie/app-version', requireAuth, requireSuperAdmin, async (req, res) => {
+    try {
+      const body = req.body || {};
+      const saved = await saveMobileAppVersion({
+        latest_version: body.latest_version,
+        min_supported_version: body.min_supported_version,
+        force_update: body.force_update === true || body.force_update === 'true' || body.force_update === '1' || body.force_update === 'on',
+        release_notes: body.release_notes,
+        ota_enabled: body.ota_enabled !== false && body.ota_enabled !== 'false',
+        download_url: body.download_url
+      });
+      res.json({
+        success: true,
+        message: `Notifikasi update aplikasi native v${saved.latest_version} berhasil dikirim ke seluruh perangkat.`,
+        app_version: saved
+      });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+
   router.get('/api/absen-selfie/photo/:filename', (req, res) => {
     const hasWebSession = Boolean(req.session && req.session.user);
     const auth = String(req.headers.authorization || '');
@@ -281,11 +307,17 @@ module.exports = function () {
     }
   });
 
+  router.get('/api/mobile/app/version', async (req, res) => {
+    const appVersion = await getMobileAppVersion();
+    res.json({ success: true, ...appVersion });
+  });
+
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
     const u = req.mobileUser;
     const canEditSelfie = isUserAllowedToEditSelfie(u);
     const canViewAll = canEditSelfie || ['superadmin', 'admin', 'operasional', 'admin_operasional', 'it'].includes(String(u.role || '').toLowerCase());
     const settings = await getSelfieSettings();
+    const appVersion = await getMobileAppVersion();
     const logs = await listSelfieLogs({
       limit: 60,
       username: canViewAll ? '' : u.username
@@ -301,6 +333,7 @@ module.exports = function () {
         can_edit_selfie: canEditSelfie
       },
       settings,
+      app_version: appVersion,
       logs
     });
   });
