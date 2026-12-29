@@ -310,7 +310,9 @@ module.exports = function () {
 
   router.get('/api/mobile/app/version', async (req, res) => {
     const appVersion = await getMobileAppVersion();
-    res.json({ success: true, ...appVersion });
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ success: true, ...appVersion }));
   });
 
   // Self-hosted Expo Updates v1 Protocol Manifest (/api/mobile/ota/manifest)
@@ -327,8 +329,9 @@ module.exports = function () {
       }
       res.setHeader('expo-protocol-version', '1');
       res.setHeader('expo-sfv-version', '0');
-      res.setHeader('cache-control', 'private, max-age=0');
-      return res.json(manifest);
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Content-Type', 'application/expo+json; charset=utf-8');
+      return res.end(JSON.stringify(manifest));
     } catch (err) {
       return res.status(500).json({ success: false, error: 'Gagal memuat manifest OTA.' });
     }

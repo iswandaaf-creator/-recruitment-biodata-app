@@ -438,7 +438,11 @@ async function buildExpoOtaManifest({ platform = 'android', runtimeVersion = '1.
     bundleDir = path.join(OTA_BUNDLES_DIR, activeVer);
   }
 
-  const meta = JSON.parse(fs.readFileSync(path.join(bundleDir, 'metadata.json'), 'utf8'));
+  const metaPath = path.join(bundleDir, 'metadata.json');
+  const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  const metaMtime = fs.statSync(metaPath).mtimeMs;
+  const verUpdatedMs = new Date(appVer.updated_at || 0).getTime() || 0;
+  const createdAt = new Date(Math.max(metaMtime, verUpdatedMs)).toISOString();
   const platMeta = meta?.fileMetadata?.[plat];
   if (!platMeta || !platMeta.bundle) return null;
 
@@ -464,7 +468,7 @@ async function buildExpoOtaManifest({ platform = 'android', runtimeVersion = '1.
 
   return {
     id: toDeterministicUuid(bundleHash.md5),
-    createdAt: appVer.updated_at || new Date().toISOString(),
+    createdAt,
     runtimeVersion: String(runtimeVersion || '1.0.0'),
     launchAsset: {
       hash: bundleHash.sha256,
