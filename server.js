@@ -1116,6 +1116,9 @@ app.post('/admin/candidate/:id/interview', requireHRAuth, (req, res) => {
 app.use(require('./routes/reviewer')({ pdfExportLimiter }));
 // Employee workforce hub & self-service portal (routes/karyawan.js)
 app.use('/', require('./routes/karyawan')({ loginLimiter }));
+
+// Selfie & Location Attendance (routes/selfieAttendance.js)
+app.use('/', require('./routes/selfieAttendance')());
 // DIVISI OPERASIONAL: BERITA ACARA PENGAJUAN BARANG ROUTES
 // =========================================================================
 

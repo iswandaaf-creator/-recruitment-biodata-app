@@ -1,0 +1,282 @@
+/**
+ * Selfie & Location Attendance Service
+ * Supports camera selfie capture, GPS coordinates, date/time recording,
+ * and admin-configurable editability for location & time.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const db = require('../db');
+
+const SELFIE_DIR = path.join(__dirname, '..', 'storage', 'selfies');
+const SETTINGS_KEY = 'selfie_attendance_settings';
+
+function ensureSelfieStorage() {
+  fs.mkdirSync(SELFIE_DIR, { recursive: true });
+}
+
+function ensureSelfieTable() {
+  db.sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS selfie_attendance_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER DEFAULT NULL,
+      username TEXT DEFAULT '',
+      nama_karyawan TEXT NOT NULL,
+      outlet TEXT DEFAULT '',
+      status_absen TEXT NOT NULL DEFAULT 'Check-In',
+      tanggal TEXT NOT NULL,
+      waktu TEXT NOT NULL,
+      lokasi TEXT NOT NULL,
+      latitude REAL DEFAULT NULL,
+      longitude REAL DEFAULT NULL,
+      foto_selfie TEXT DEFAULT '',
+      catatan TEXT DEFAULT '',
+      is_edited INTEGER DEFAULT 0,
+      edited_by TEXT DEFAULT '',
+      edited_at DATETIME DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+}
+
+ensureSelfieTable();
+ensureSelfieStorage();
+
+function getJakartaNowParts() {
+  const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const iso = now.toISOString();
+  return {
+    tanggal: iso.slice(0, 10),
+    waktu: iso.slice(11, 19)
+  };
+}
+
+function getSelfieSettings() {
+  return new Promise((resolve) => {
+    db.get('SELECT value FROM system_settings WHERE key = ?', [SETTINGS_KEY], (err, row) => {
+      const defaults = {
+        allow_location_edit: true,
+        allow_time_edit: true,
+        default_location: 'Kantor / Outlet KOV'
+      };
+      if (err || !row || !row.value) return resolve(defaults);
+      try {
+        const parsed = JSON.parse(row.value);
+        resolve({
+          allow_location_edit: parsed.allow_location_edit !== false,
+          allow_time_edit: parsed.allow_time_edit !== false,
+          default_location: String(parsed.default_location || defaults.default_location).trim()
+        });
+      } catch {
+        resolve(defaults);
+      }
+    });
+  });
+}
+
+function saveSelfieSettings(payload = {}) {
+  const next = {
+    allow_location_edit: Boolean(payload.allow_location_edit),
+    allow_time_edit: Boolean(payload.allow_time_edit),
+    default_location: String(payload.default_location || 'Kantor / Outlet KOV').trim()
+  };
+  return new Promise((resolve, reject) => {
+    db.run(
+      `INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`,
+      [SETTINGS_KEY, JSON.stringify(next)],
+      (err) => (err ? reject(err) : resolve(next))
+    );
+  });
+}
+
+/**
+ * Validate and save a base64 data-URI selfie image (JPEG/PNG/WEBP) to storage/selfies.
+ */
+function saveBase64Selfie(dataUri) {
+  const raw = String(dataUri || '').trim();
+  const m = raw.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+  if (!m) {
+    throw new Error('Foto selfie tidak valid (wajib gambar JPEG/PNG/WEBP).');
+  }
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 100 || buf.length > 5 * 1024 * 1024) {
+    throw new Error('Ukuran foto selfie harus antara 100 byte hingga 5 MB.');
+  }
+  // Magic byte verification
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isWebp = buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP';
+  if (!isJpeg && !isPng && !isWebp) {
+    throw new Error('Isi file foto selfie bukan gambar yang valid.');
+  }
+
+  ensureSelfieStorage();
+  const ext = isPng ? 'png' : (isWebp ? 'webp' : 'jpg');
+  const filename = `selfie-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(SELFIE_DIR, filename), buf);
+  return filename;
+}
+
+async function createSelfieLog(payload = {}, user = {}) {
+  const settings = await getSelfieSettings();
+  const namaKaryawan = String(payload.nama_karyawan || user.nama || user.username || '').trim();
+  if (!namaKaryawan) throw new Error('Nama karyawan wajib diisi.');
+
+  const statusAbsen = payload.status_absen === 'Check-Out' ? 'Check-Out' : 'Check-In';
+  const outlet = String(payload.outlet || user.nama_outlet || '').trim();
+
+  const serverNow = getJakartaNowParts();
+  let tanggal = serverNow.tanggal;
+  let waktu = serverNow.waktu;
+  if (settings.allow_time_edit) {
+    if (payload.tanggal && /^\d{4}-\d{2}-\d{2}$/.test(String(payload.tanggal).trim())) {
+      tanggal = String(payload.tanggal).trim();
+    }
+    if (payload.waktu && /^\d{2}:\d{2}(:\d{2})?$/.test(String(payload.waktu).trim())) {
+      const t = String(payload.waktu).trim();
+      waktu = t.length === 5 ? `${t}:00` : t;
+    }
+  }
+
+  const lat = payload.latitude !== undefined && payload.latitude !== null && payload.latitude !== '' ? Number(payload.latitude) : null;
+  const lng = payload.longitude !== undefined && payload.longitude !== null && payload.longitude !== '' ? Number(payload.longitude) : null;
+  const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+
+  let lokasi = settings.default_location;
+  if (settings.allow_location_edit && payload.lokasi && String(payload.lokasi).trim()) {
+    lokasi = String(payload.lokasi).trim();
+  } else if (hasCoords) {
+    lokasi = `${settings.default_location} (${lat.toFixed(6)}, ${lng.toFixed(6)})`;
+  }
+
+  let fotoFilename = '';
+  if (payload.foto_selfie_file) {
+    fotoFilename = path.basename(String(payload.foto_selfie_file));
+  } else if (payload.foto_selfie) {
+    fotoFilename = saveBase64Selfie(payload.foto_selfie);
+  } else {
+    throw new Error('Foto selfie wajib diambil atau diunggah.');
+  }
+
+  const catatan = String(payload.catatan || '').trim();
+
+  return new Promise((resolve, reject) => {
+    db.run(
+      `INSERT INTO selfie_attendance_logs
+       (user_id, username, nama_karyawan, outlet, status_absen, tanggal, waktu, lokasi, latitude, longitude, foto_selfie, catatan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        user.id || null,
+        String(user.username || ''),
+        namaKaryawan,
+        outlet,
+        statusAbsen,
+        tanggal,
+        waktu,
+        lokasi,
+        hasCoords ? lat : null,
+        hasCoords ? lng : null,
+        fotoFilename,
+        catatan
+      ],
+      function (err) {
+        if (err) return reject(err);
+        db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [this.lastID], (gErr, row) => {
+          if (gErr) return reject(gErr);
+          resolve(row);
+        });
+      }
+    );
+  });
+}
+
+function listSelfieLogs({ limit = 100, username = '' } = {}) {
+  return new Promise((resolve) => {
+    const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
+    if (username) {
+      db.all(
+        'SELECT * FROM selfie_attendance_logs WHERE username = ? ORDER BY tanggal DESC, waktu DESC, id DESC LIMIT ?',
+        [username, safeLimit],
+        (err, rows) => resolve(err ? [] : (rows || []))
+      );
+    } else {
+      db.all(
+        'SELECT * FROM selfie_attendance_logs ORDER BY tanggal DESC, waktu DESC, id DESC LIMIT ?',
+        [safeLimit],
+        (err, rows) => resolve(err ? [] : (rows || []))
+      );
+    }
+  });
+}
+
+function updateSelfieLog(id, payload = {}, editorUsername = 'admin') {
+  const numId = parseInt(id, 10);
+  if (!Number.isFinite(numId)) return Promise.reject(new Error('ID log tidak valid.'));
+
+  const tanggal = String(payload.tanggal || '').trim();
+  const waktuRaw = String(payload.waktu || '').trim();
+  const lokasi = String(payload.lokasi || '').trim();
+  const statusAbsen = payload.status_absen === 'Check-Out' ? 'Check-Out' : 'Check-In';
+  const catatan = String(payload.catatan || '').trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+    return Promise.reject(new Error('Format tanggal harus YYYY-MM-DD.'));
+  }
+  if (!/^\d{2}:\d{2}(:\d{2})?$/.test(waktuRaw)) {
+    return Promise.reject(new Error('Format jam harus HH:MM atau HH:MM:SS.'));
+  }
+  if (!lokasi) {
+    return Promise.reject(new Error('Lokasi wajib diisi.'));
+  }
+  const waktu = waktuRaw.length === 5 ? `${waktuRaw}:00` : waktuRaw;
+
+  return new Promise((resolve, reject) => {
+    db.run(
+      `UPDATE selfie_attendance_logs
+       SET tanggal = ?, waktu = ?, lokasi = ?, status_absen = ?, catatan = ?,
+           is_edited = 1, edited_by = ?, edited_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [tanggal, waktu, lokasi, statusAbsen, catatan, String(editorUsername || 'admin'), numId],
+      function (err) {
+        if (err) return reject(err);
+        if (!this || this.changes === 0) return reject(new Error('Data absen selfie tidak ditemukan.'));
+        db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
+          if (gErr) return reject(gErr);
+          resolve(row);
+        });
+      }
+    );
+  });
+}
+
+function deleteSelfieLog(id) {
+  const numId = parseInt(id, 10);
+  if (!Number.isFinite(numId)) return Promise.reject(new Error('ID log tidak valid.'));
+  return new Promise((resolve, reject) => {
+    db.get('SELECT foto_selfie FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
+      if (gErr) return reject(gErr);
+      if (!row) return reject(new Error('Data tidak ditemukan.'));
+      db.run('DELETE FROM selfie_attendance_logs WHERE id = ?', [numId], (dErr) => {
+        if (dErr) return reject(dErr);
+        if (row.foto_selfie) {
+          const p = path.join(SELFIE_DIR, path.basename(row.foto_selfie));
+          if (fs.existsSync(p)) {
+            try { fs.unlinkSync(p); } catch {}
+          }
+        }
+        resolve(true);
+      });
+    });
+  });
+}
+
+module.exports = {
+  SELFIE_DIR,
+  getSelfieSettings,
+  saveSelfieSettings,
+  createSelfieLog,
+  listSelfieLogs,
+  updateSelfieLog,
+  deleteSelfieLog
+};
