@@ -300,16 +300,18 @@ function saveBase64Selfie(dataUri) {
 
 async function createSelfieLog(payload = {}, user = {}) {
   const settings = await getSelfieSettings();
-  const namaKaryawan = String(payload.nama_karyawan || user.nama || user.username || '').trim();
+  const canEdit = isUserAllowedToEditSelfie(user);
+  const namaKaryawan = canEdit
+    ? String(payload.nama_karyawan || user.nama || user.username || '').trim()
+    : String(user.nama || user.username || '').trim();
   if (!namaKaryawan) throw new Error('Nama karyawan wajib diisi.');
 
   const statusAbsen = payload.status_absen === 'Check-Out' ? 'Check-Out' : 'Check-In';
-  const outlet = String(payload.outlet || user.nama_outlet || '').trim();
 
   const serverNow = getJakartaNowParts();
   let tanggal = serverNow.tanggal;
   let waktu = serverNow.waktu;
-  if (settings.allow_time_edit) {
+  if (canEdit && settings.allow_time_edit) {
     if (payload.tanggal && /^\d{4}-\d{2}-\d{2}$/.test(String(payload.tanggal).trim())) {
       tanggal = String(payload.tanggal).trim();
     }
@@ -322,11 +324,16 @@ async function createSelfieLog(payload = {}, user = {}) {
   const lat = payload.latitude !== undefined && payload.latitude !== null && payload.latitude !== '' ? Number(payload.latitude) : null;
   const lng = payload.longitude !== undefined && payload.longitude !== null && payload.longitude !== '' ? Number(payload.longitude) : null;
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const detected = hasCoords ? detectKovWhimsLocation(lat, lng) : null;
 
-  let lokasi = settings.default_location;
-  if (settings.allow_location_edit && payload.lokasi && String(payload.lokasi).trim()) {
+  const outlet = canEdit
+    ? String(payload.outlet || detected?.nama_outlet || user.nama_outlet || '').trim()
+    : String(detected?.nama_outlet || user.nama_outlet || '').trim();
+
+  let lokasi = detected ? `${detected.nama_outlet} — ${detected.alamat}` : settings.default_location;
+  if (canEdit && settings.allow_location_edit && payload.lokasi && String(payload.lokasi).trim()) {
     lokasi = String(payload.lokasi).trim();
-  } else if (hasCoords) {
+  } else if (!detected && hasCoords) {
     lokasi = `${settings.default_location} (${lat.toFixed(6)}, ${lng.toFixed(6)})`;
   }
 
