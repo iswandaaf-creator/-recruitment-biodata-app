@@ -3,31 +3,50 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ticket Perbaikan & Job Order — KOV Internal</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/kov-portal.css" />
+  <title>Ticket Perbaikan &amp; Job Order — KOV Internal</title>
+  <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet" />
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet" />
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet" />
 </head>
-<body class="kov-shell-body">
-  <%- include('partials/sidebar') %>
+<body>
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
+    <%- include('partials/sidebar', { active: 'tickets', user: typeof user !== 'undefined' ? user : null }) %>
 
-  <main class="kov-main-content">
-    <div class="kov-page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-      <div>
-        <div class="kov-eyebrow">OPERASIONAL · ENGINEERING · IT</div>
-        <h1 class="kov-page-title mb-1">Ticket Perbaikan, Gangguan &amp; Service</h1>
-        <p class="text-muted small mb-0">
-          Pelaporan kerusakan barang/outlet, penugasan Job Order (JO) oleh Manager, serta laporan foto penyelesaian oleh Engineer &amp; IT.
-        </p>
-      </div>
-      <div class="d-flex gap-2">
-        <% if (perms.canOpenTicket) { %>
-          <button type="button" class="btn-kov-primary" data-bs-toggle="modal" data-bs-target="#openTicketModal">
-            <i class="fas fa-plus me-1"></i> Open Ticket Baru
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
           </button>
-        <% } %>
-      </div>
-    </div>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;">Operasional &amp; IT</span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Ticket Perbaikan &amp; JO</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <% if (perms.canOpenTicket) { %>
+            <button type="button" class="btn-kov-primary btn-kov-sm" data-bs-toggle="modal" data-bs-target="#openTicketModal">
+              <i class="fas fa-plus me-1"></i> Open Ticket Baru
+            </button>
+          <% } %>
+        </div>
+      </header>
+
+      <div class="kov-workspace-body p-3 p-lg-4">
+        <div class="kov-page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+          <div>
+            <div class="kov-eyebrow">OPERASIONAL · ENGINEERING · IT</div>
+            <h1 class="kov-page-title mb-1">Ticket Perbaikan, Gangguan &amp; Service</h1>
+            <p class="text-muted small mb-0">
+              Pelaporan kerusakan barang/outlet, penugasan Job Order (JO) oleh Manager, serta laporan foto penyelesaian oleh Engineer &amp; IT.
+            </p>
+          </div>
+        </div>
 
     <!-- KPI Strip -->
     <div class="kov-kpi-strip mb-4">
@@ -180,7 +199,9 @@
         </table>
       </div>
     </section>
-  </main>
+      </div>
+    </main>
+  </div>
 
   <!-- Modal: Open Ticket -->
   <div class="modal fade" id="openTicketModal" tabindex="-1" aria-hidden="true">
@@ -301,7 +322,7 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script>
     const CSRF_TOKEN = '<%= csrfToken %>';
 
