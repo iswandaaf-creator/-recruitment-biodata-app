@@ -124,7 +124,7 @@
             <% (tickets || []).forEach(t => { %>
               <tr>
                 <td class="ps-3">
-                  <div class="fw-bold text-dark font-monospace"><%= t.ticket_code %></div>
+                  <div class="fw-bold text-dark font-monospace"><%= t.no_ticket || t.ticket_code %></div>
                   <div class="small text-muted"><%= t.created_at %></div>
                   <% if (t.prioritas === 'Urgent') { %>
                     <span class="badge bg-danger-subtle text-danger border border-danger mt-1">Urgent</span>
@@ -138,7 +138,7 @@
                 </td>
                 <td style="max-width: 280px;">
                   <div class="fw-semibold text-dark"><%= t.outlet %></div>
-                  <div class="small fw-medium text-secondary"><%= t.judul_barang %></div>
+                  <div class="small fw-medium text-secondary"><%= t.judul || t.judul_barang %></div>
                   <div class="small text-muted text-truncate" title="<%= t.deskripsi %>"><%= t.deskripsi %></div>
                 </td>
                 <td>
@@ -150,7 +150,7 @@
                     <div class="small fw-semibold text-dark">
                       <i class="fas fa-user-gear text-success me-1"></i><%= t.assigned_to_nama || t.assigned_to_username %>
                     </div>
-                    <div class="small text-muted"><%= t.assigned_mode === 'auto' ? 'Auto JO' : 'Manual JO' %></div>
+                    <div class="small text-muted"><%= t.assigned_mode === 'auto' ? 'Auto JO' : (t.assigned_by || 'Manual JO') %></div>
                   <% } else { %>
                     <span class="small text-muted fst-italic">Belum ditugaskan</span>
                   <% } %>
@@ -175,7 +175,7 @@
                   <div class="d-inline-flex flex-wrap justify-content-end gap-1">
                     <% if (perms.canManageTicket && t.target_divisi === 'Engineer' && t.status !== 'Closed') { %>
                       <button type="button" class="btn-kov-outline btn-kov-sm"
-                        onclick="openAssignModal(<%= t.id %>, '<%= t.ticket_code %>', '<%= t.assigned_to_id || '' %>')">
+                        onclick="openAssignModal(<%= t.id %>, '<%= t.no_ticket || t.ticket_code %>', '<%= t.assigned_to_id || '' %>')">
                         <i class="fas fa-user-check me-1"></i>Atur JO
                       </button>
                     <% } %>
@@ -187,7 +187,7 @@
                         </button>
                       <% } %>
                       <button type="button" class="btn-kov-primary btn-kov-sm"
-                        onclick="openCloseModal(<%= t.id %>, '<%= t.ticket_code %>')">
+                        onclick="openCloseModal(<%= t.id %>, '<%= t.no_ticket || t.ticket_code %>')">
                         <i class="fas fa-camera me-1"></i>Selesai + Foto
                       </button>
                     <% } %>
@@ -232,8 +232,8 @@
               <div class="col-md-8">
                 <label class="form-label small fw-semibold">Outlet / Lokasi</label>
                 <select name="outlet" class="form-select" required>
-                  <% (outlets || []).forEach(o => { %>
-                    <option value="<%= o.name %>"><%= o.name %></option>
+                  <% (outlets || []).forEach(o => { const outName = typeof o === 'string' ? o : (o.nama_outlet || o.name || ''); if (!outName) return; %>
+                    <option value="<%= outName %>"><%= outName %></option>
                   <% }) %>
                   <option value="Head Office KOV">Head Office KOV</option>
                 </select>
@@ -247,7 +247,7 @@
               </div>
               <div class="col-12">
                 <label class="form-label small fw-semibold">Nama Barang / Perangkat</label>
-                <input type="text" name="judul_barang" class="form-control" placeholder="Contoh: Mesin Espresso / AC Kasir / Jaringan WiFi" required />
+                <input type="text" name="judul" class="form-control" placeholder="Contoh: Mesin Espresso / AC Kasir / Jaringan WiFi" required />
               </div>
               <div class="col-12">
                 <label class="form-label small fw-semibold">Deskripsi Kerusakan / Kendala</label>

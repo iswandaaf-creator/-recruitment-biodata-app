@@ -73,7 +73,7 @@ const requireMobileBearer = (req, res, next) => {
 };
 
 const handleError = (res, err) => {
-  const code = err?.statusCode || 500;
+  const code = err?.statusCode || (err?.message ? 400 : 500);
   return res.status(code).json({ success: false, error: err?.message || 'Terjadi kesalahan pada server.' });
 };
 

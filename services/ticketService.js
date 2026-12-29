@@ -145,6 +145,16 @@ function findAutoAssignee(targetDivisi) {
   return null;
 }
 
+function withTicketAliases(row) {
+  if (!row) return row;
+  return {
+    ...row,
+    ticket_code: row.no_ticket,
+    judul_barang: row.judul,
+    assigned_mode: String(row.assigned_by || '').startsWith('AUTO-') ? 'auto' : 'manual'
+  };
+}
+
 function createTicket(payload = {}, user = {}) {
   const perms = getTicketPermissions(user);
   if (!perms.canOpenTicket) {
@@ -152,7 +162,7 @@ function createTicket(payload = {}, user = {}) {
   }
 
   const outlet = String(payload.outlet || user.nama_outlet || '').trim();
-  const judul = String(payload.judul || '').trim();
+  const judul = String(payload.judul || payload.judul_barang || '').trim();
   const deskripsi = String(payload.deskripsi || '').trim();
   const kategori = ['Perbaikan', 'Gangguan', 'Service'].includes(payload.kategori) ? payload.kategori : 'Perbaikan';
   const targetDivisi = payload.target_divisi === 'IT' ? 'IT' : 'Engineer';
@@ -228,7 +238,7 @@ function createTicket(payload = {}, user = {}) {
     startedAt
   );
 
-  return db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(info.lastInsertRowid);
+  return withTicketAliases(db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(info.lastInsertRowid));
 }
 
 function assignTicket(ticketId, assigneeId, managerUser = {}) {
@@ -285,7 +295,7 @@ function assignTicket(ticketId, assigneeId, managerUser = {}) {
      WHERE id = ?`
   ).run(nextDivisi, tech.id, tech.username, tech.nama || tech.username, assignedBy, tid);
 
-  return db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
+  return withTicketAliases(db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid));
 }
 
 function startTicket(ticketId, techUser = {}) {
@@ -309,7 +319,7 @@ function startTicket(ticketId, techUser = {}) {
      WHERE id = ?`
   ).run(techUser.id || null, techUser.username || '', techUser.nama || techUser.username || '', tid);
 
-  return db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
+  return withTicketAliases(db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid));
 }
 
 function closeTicket(ticketId, payload = {}, techUser = {}) {
@@ -348,7 +358,7 @@ function closeTicket(ticketId, payload = {}, techUser = {}) {
     tid
   );
 
-  return db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
+  return withTicketAliases(db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid));
 }
 
 function listTicketsForUser(user = {}, { status = '', target_divisi = '', limit = 150 } = {}) {
@@ -387,7 +397,7 @@ function listTicketsForUser(user = {}, { status = '', target_divisi = '', limit 
   params.push(safeLimit);
   return db.sqlite.prepare(
     `SELECT t.* FROM tickets t ${sqlWhere} ORDER BY CASE t.status WHEN 'Open' THEN 1 WHEN 'On Process' THEN 2 ELSE 3 END, t.id DESC LIMIT ?`
-  ).all(...params);
+  ).all(...params).map(withTicketAliases);
 }
 
 function listAssignableTechnicians() {
