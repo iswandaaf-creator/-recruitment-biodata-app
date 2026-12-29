@@ -277,7 +277,24 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
   
   // Public API: Submit Surat Tugas & LPJ (supports JSON & multipart/form-data with per-person LPJ + photo/PDF uploads)
   router.post('/api/operasional/surat-tugas/submit', publicFormLimiter, handleOptionalMultipart, (req, res) => {
-    const body = req.body;
+    const body = req.body || {};
+    const pemberiNama = String(body.pemberi_tugas_nama || '').trim();
+    const keperluan = String(body.keperluan || '').trim();
+    const lokasi = String(body.lokasi_tujuan || body.kota_tujuan || '').trim();
+
+    let parsedPetugas = [];
+    if (Array.isArray(body.petugas)) {
+      parsedPetugas = body.petugas;
+    } else if (typeof body.petugas === 'string' && body.petugas.trim()) {
+      try { parsedPetugas = JSON.parse(body.petugas); } catch { parsedPetugas = []; }
+    }
+    if (!pemberiNama || (!keperluan && !lokasi) || !Array.isArray(parsedPetugas) || parsedPetugas.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Pemberi tugas, keperluan/lokasi tujuan, dan minimal 1 petugas wajib diisi.'
+      });
+    }
+
     const now = new Date();
     const yyyymm = now.getFullYear().toString() + String(now.getMonth() + 1).padStart(2, '0');
     const stPrefix = `ST/KOV/${yyyymm}/`;
@@ -288,7 +305,10 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
         const m = String(r.no_surat || '').match(re);
         if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10) || 0);
       }
-      const generatedNoSurat = (body.no_surat && String(body.no_surat).trim()) || `${stPrefix}${String(maxSeq + 1).padStart(4, '0')}`;
+      const isStaff = Boolean(req.session && req.session.user);
+      const generatedNoSurat = (isStaff && body.no_surat && String(body.no_surat).trim())
+        ? String(body.no_surat).trim()
+        : `${stPrefix}${String(maxSeq + 1).padStart(4, '0')}`;
   
     let petugasJsonStr = '[]';
     if (typeof body.petugas === 'string') {

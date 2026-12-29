@@ -35,6 +35,9 @@ router.post('/admin/users/create', requireAuth, requireSuperAdmin, (req, res) =>
   if (!username || !password || !nama || !role) {
     return res.redirect('/admin/users?error=Semua+field+wajib+diisi!');
   }
+  if (String(password).length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return res.redirect('/admin/users?error=' + encodeURIComponent('Password minimal 8 karakter dan wajib mengandung huruf serta angka!'));
+  }
 
   // Khusus role 'it': Hanya boleh ada tepat 1 akun di seluruh sistem
   if (role === 'it') {

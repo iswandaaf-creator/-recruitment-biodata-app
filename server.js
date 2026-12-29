@@ -1121,7 +1121,17 @@ app.use('/', require('./routes/karyawan')({ loginLimiter }));
 
 // Public API: Submit BA Pengajuan Barang
 app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
-  const body = req.body;
+  const body = req.body || {};
+  const outletDivisi = String(body.outlet_divisi || '').trim();
+  const picPengajuan = String(body.pic_pengajuan || '').trim();
+  const namaBarang = String(body.nama_barang || '').trim();
+  const hasItems = Array.isArray(body.items) ? body.items.length > 0 : (typeof body.items_json === 'string' && body.items_json.trim() !== '' && body.items_json.trim() !== '[]');
+  if (!outletDivisi || !picPengajuan || (!namaBarang && !hasItems)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Outlet/Divisi, PIC Pengajuan, dan Nama Barang (atau daftar item) wajib diisi.'
+    });
+  }
   
   // Generate No BA automatically: BA/OPS/YYYYMM/XXXX (sequence-backed to prevent UNIQUE collisions)
   const dateObj = new Date();
@@ -1167,7 +1177,7 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
       mengetahui_3, status_mengetahui_3,
       menyetujui_owner, status_menyetujui_owner,
       menyetujui_1, menyetujui_2, status_approval, share_token
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   const params = [
@@ -1660,33 +1670,44 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
 
 // API: Tambah Belanja IT Baru (Multi-Item per Nota)
 app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
-  const body = req.body;
+  const body = req.body || {};
   let {
     tanggal, no_transaksi, unit_outlet,
     vendor_toko, metode_bayar, status_bayar, bukti_transaksi, keterangan, items_json
   } = body;
 
   let items = [];
-  if (items_json) {
+  if (items_json !== undefined && items_json !== null && String(items_json).trim() !== '') {
     try {
       items = typeof items_json === 'string' ? JSON.parse(items_json) : items_json;
+      if (!Array.isArray(items)) {
+        return res.status(400).json({ success: false, error: 'items_json harus berupa array.' });
+      }
     } catch (e) {
-      items = [];
+      return res.status(400).json({ success: false, error: 'Format items_json tidak valid (bukan JSON).' });
     }
   }
 
   // Fallback if submitted without items_json
   if (!items || items.length === 0) {
+    const namaBrg = String(body.nama_barang || '').trim();
+    if (!namaBrg) {
+      return res.status(400).json({ success: false, error: 'Nama barang atau daftar item (items_json) wajib diisi.' });
+    }
     const q = parseInt(body.qty, 10) || 1;
     const h = parseFloat(body.harga_satuan) || 0;
     items = [{
-      nama: body.nama_barang || 'Kebutuhan IT',
+      nama: namaBrg,
       kategori: body.kategori || 'Jaringan & Network',
       qty: q,
       satuan: body.satuan || 'Unit',
       harga: h,
       subtotal: q * h
     }];
+  }
+
+  if (!String(unit_outlet || '').trim() && !String(vendor_toko || '').trim()) {
+    return res.status(400).json({ success: false, error: 'Unit/Outlet atau Vendor/Toko wajib diisi.' });
   }
 
   let totalBiaya = 0;
@@ -1841,11 +1862,14 @@ app.get('/api/it/ai/status', requireAuth, requireITAuth, async (req, res) => {
 // API: Simpan / Perbarui Gemini API Key
 app.post('/api/it/ai/save-key', requireAuth, requireITAuth, async (req, res) => {
   try {
-    const { api_key } = req.body;
-    if (!api_key || api_key.trim() === '') {
+    const rawKey = String((req.body && req.body.api_key) || '').trim();
+    if (!rawKey) {
       return res.status(400).json({ success: false, error: 'Google Gemini API Key tidak boleh kosong!' });
     }
-    await saveGeminiApiKey(api_key.trim());
+    if (!/^AIza[0-9A-Za-z\-_]{20,}$/.test(rawKey)) {
+      return res.status(400).json({ success: false, error: 'Format Google Gemini API Key tidak valid (harus diawali AIza...).' });
+    }
+    await saveGeminiApiKey(rawKey);
     res.json({
       success: true,
       message: 'Google Gemini API Key berhasil disimpan dan siap digunakan!'
@@ -1855,8 +1879,28 @@ app.post('/api/it/ai/save-key', requireAuth, requireITAuth, async (req, res) => 
   }
 });
 
+// API: Hapus / Reset Gemini API Key
+app.delete('/api/it/ai/key', requireAuth, requireITAuth, async (req, res) => {
+  try {
+    await saveGeminiApiKey('');
+    res.json({ success: true, message: 'Google Gemini API Key berhasil direset.' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
+  }
+});
+
+// Multer wrapper so fileFilter errors return 400 JSON instead of 500 HTML
+function handleInvoiceUpload(req, res, next) {
+  uploadInvoice.single('invoice_file')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ success: false, error: err.message || 'Format file invoice tidak valid (hanya JPG, PNG, WEBP, atau PDF).' });
+    }
+    next();
+  });
+}
+
 // API: Upload & Scan Invoice secara langsung dengan AI OCR Otomatis (Tanpa API Key)
-app.post('/api/it/ai/scan-invoice', aiScanLimiter, requireAuth, requireITAuth, uploadInvoice.single('invoice_file'), async (req, res) => {
+app.post('/api/it/ai/scan-invoice', aiScanLimiter, requireAuth, requireITAuth, handleInvoiceUpload, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, error: 'Silakan pilih file foto invoice / nota (JPG, PNG, atau PDF) terlebih dahulu.' });

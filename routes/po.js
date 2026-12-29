@@ -42,7 +42,22 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
   
   // Submit PO API
   router.post('/api/operasional/po/submit', requireOperasionalAuth, (req, res) => {
-    const body = req.body;
+    const body = req.body || {};
+    const vendorNama = String(body.vendor_nama || '').trim();
+    let parsedItems = [];
+    if (Array.isArray(body.items_json)) {
+      parsedItems = body.items_json;
+    } else if (typeof body.items_json === 'string' && body.items_json.trim()) {
+      try { parsedItems = JSON.parse(body.items_json); } catch {
+        return res.status(400).json({ success: false, error: 'Format items_json tidak valid.' });
+      }
+    }
+    if (!vendorNama || !Array.isArray(parsedItems) || parsedItems.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Nama vendor dan minimal 1 item PO wajib diisi.'
+      });
+    }
     const now = new Date();
     const monthRoman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][now.getMonth()];
     const year = now.getFullYear();
