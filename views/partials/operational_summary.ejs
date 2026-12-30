@@ -1,11 +1,30 @@
-<!-- Ringkasan Operasional (Refined Executive Layout) -->
+<!-- Ringkasan Operasional (Rock-Solid CSS Grid Executive Cockpit) -->
 <style>
   #kovOperationalSummary {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    box-sizing: border-box;
+    position: relative;
     background: #FFFFFF;
     border: 1px solid #DCE6E0;
     border-radius: 16px;
-    padding: 20px 22px;
-    margin-bottom: 20px;
+    padding: 18px 20px;
+    margin: 0;
+  }
+  #kovOperationalSummary *,
+  #kovOperationalSummary *::before,
+  #kovOperationalSummary *::after {
+    box-sizing: border-box;
+  }
+  #kovOperationalSummary .op-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #EDF2EE;
   }
   #kovOperationalSummary .op-live-dot {
     width: 7px;
@@ -15,36 +34,64 @@
     display: inline-block;
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
   }
+  #kovOperationalSummary .op-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 991px) {
+    #kovOperationalSummary .op-kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 520px) {
+    #kovOperationalSummary .op-kpi-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   #kovOperationalSummary .op-kpi-card {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
-    padding: 14px 16px;
+    padding: 13px 15px;
     border-radius: 12px;
     text-decoration: none;
-    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-    height: 100%;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
   }
   #kovOperationalSummary .op-kpi-card:hover {
     transform: translateY(-1px);
     box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05);
   }
   #kovOperationalSummary .op-kpi-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
   }
+  #kovOperationalSummary .op-cockpit-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+  @media (max-width: 991px) {
+    #kovOperationalSummary .op-cockpit-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   #kovOperationalSummary .op-panel {
     background: #FCFDFC;
     border: 1px solid #E2EAE5;
     border-radius: 14px;
-    padding: 16px 18px;
-    height: 100%;
+    padding: 15px 17px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
   #kovOperationalSummary .op-seg-group {
     display: inline-flex;
@@ -81,6 +128,7 @@
     border-radius: 10px;
     background: #F4F7F5;
     border: 1px solid #E2EAE5;
+    margin-bottom: 10px;
   }
   #kovOperationalSummary .op-metric-btn {
     border: 0;
@@ -101,6 +149,13 @@
     background: #2D6A4F;
     color: #FFFFFF;
   }
+  #kovOperationalSummary .op-comp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
   #kovOperationalSummary .op-comp-item {
     padding: 10px 12px;
     border-radius: 10px;
@@ -113,13 +168,13 @@
   }
 </style>
 
-<section id="kovOperationalSummary" class="kov-paper-card">
+<section id="kovOperationalSummary">
   <!-- Header -->
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3" style="border-bottom: 1px solid #EDF2EE;">
+  <div class="op-header">
     <div>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <h2 class="font-display m-0 fw-bold" style="font-size: 1.15rem; color: #1E293B; letter-spacing: -0.01em;">Ringkasan Operasional</h2>
-        <span class="d-inline-flex align-items-center gap-1.5 px-2.5 py-0.5 rounded-pill font-mono-num fw-semibold" style="font-size: 11px; background: #EAF7EF; color: #166534; border: 1px solid #C6E6D3;" id="opSumLiveBadge">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <h2 class="font-display m-0 fw-bold" style="font-size: 1.12rem; color: #1E293B; letter-spacing: -0.01em;">Ringkasan Operasional</h2>
+        <span class="font-mono-num fw-semibold" style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 11px; background: #EAF7EF; color: #166534; border: 1px solid #C6E6D3;" id="opSumLiveBadge">
           <span class="op-live-dot"></span>
           <span>Live SQLite</span>
         </span>
@@ -128,7 +183,7 @@
         Pantau rekrutmen, kehadiran outlet, pengadaan, dan tiket secara real-time dalam satu layar.
       </p>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div style="display: flex; align-items: center; gap: 8px;">
       <button type="button" id="opSumRefreshBtn" class="btn-kov-outline" style="height: 32px; font-size: 11.5px; padding: 0 11px;" onclick="kovSummaryLoad(true)">
         Muat Ulang
       </button>
@@ -140,116 +195,104 @@
 
   <div id="opSumBody">
     <!-- Row 1: 4-Card KPI Strip -->
-    <div class="row g-3 mb-3">
-      <div class="col-6 col-lg-3">
-        <a href="#tableBody" class="op-kpi-card" style="background: #F1FAF4; border: 1px solid #CBEAD7;">
-          <div class="min-w-0">
-            <div style="font-size: 11px; font-weight: 700; color: #2D6A4F; text-transform: uppercase; letter-spacing: 0.04em;">Pelamar Aktif</div>
-            <div id="opKpiCandidates" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.5rem; line-height: 1.15; color: #1B4332;">—</div>
-            <div id="opKpiCandidatesSub" class="mt-1 text-truncate" style="font-size: 11px; color: #2D6A4F;">Memuat data...</div>
-          </div>
-          <span class="op-kpi-icon" style="background: #DCFCE7; color: #166534;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          </span>
-        </a>
-      </div>
+    <div class="op-kpi-grid">
+      <a href="#tableBody" class="op-kpi-card" style="background: #F1FAF4; border: 1px solid #CBEAD7;">
+        <div style="min-width: 0;">
+          <div style="font-size: 11px; font-weight: 700; color: #2D6A4F; text-transform: uppercase; letter-spacing: 0.04em;">Pelamar Aktif</div>
+          <div id="opKpiCandidates" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.45rem; line-height: 1.15; color: #1B4332;">—</div>
+          <div id="opKpiCandidatesSub" class="mt-1 text-truncate" style="font-size: 11px; color: #2D6A4F;">Memuat data...</div>
+        </div>
+        <span class="op-kpi-icon" style="background: #DCFCE7; color: #166534;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </span>
+      </a>
 
-      <div class="col-6 col-lg-3">
-        <a href="/admin/absensi" class="op-kpi-card" style="background: #F0F7FD; border: 1px solid #CBE1F5;">
-          <div class="min-w-0">
-            <div style="font-size: 11px; font-weight: 700; color: #1E568A; text-transform: uppercase; letter-spacing: 0.04em;">Hadir Hari Ini</div>
-            <div id="opKpiAttendance" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.5rem; line-height: 1.15; color: #133A5E;">—</div>
-            <div id="opKpiAttendanceSub" class="mt-1 text-truncate" style="font-size: 11px; color: #2E5F8A;">Memuat data...</div>
-          </div>
-          <span class="op-kpi-icon" style="background: #DBEAFE; color: #1D4ED8;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg>
-          </span>
-        </a>
-      </div>
+      <a href="/admin/absensi" class="op-kpi-card" style="background: #F0F7FD; border: 1px solid #CBE1F5;">
+        <div style="min-width: 0;">
+          <div style="font-size: 11px; font-weight: 700; color: #1E568A; text-transform: uppercase; letter-spacing: 0.04em;">Hadir Hari Ini</div>
+          <div id="opKpiAttendance" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.45rem; line-height: 1.15; color: #133A5E;">—</div>
+          <div id="opKpiAttendanceSub" class="mt-1 text-truncate" style="font-size: 11px; color: #2E5F8A;">Memuat data...</div>
+        </div>
+        <span class="op-kpi-icon" style="background: #DBEAFE; color: #1D4ED8;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg>
+        </span>
+      </a>
 
-      <div class="col-6 col-lg-3">
-        <a href="/admin/operasional" class="op-kpi-card" style="background: #FFF7EC; border: 1px solid #F7DCB9;">
-          <div class="min-w-0">
-            <div style="font-size: 11px; font-weight: 700; color: #9C4221; text-transform: uppercase; letter-spacing: 0.04em;">Menunggu ACC</div>
-            <div id="opKpiApprovals" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.5rem; line-height: 1.15; color: #7B341E;">—</div>
-            <div class="mt-1 text-truncate" style="font-size: 11px; color: #9C4221;">PO, BA &amp; Surat Tugas</div>
-          </div>
-          <span class="op-kpi-icon" style="background: #FEF3C7; color: #B45309;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
-          </span>
-        </a>
-      </div>
+      <a href="/admin/operasional" class="op-kpi-card" style="background: #FFF7EC; border: 1px solid #F7DCB9;">
+        <div style="min-width: 0;">
+          <div style="font-size: 11px; font-weight: 700; color: #9C4221; text-transform: uppercase; letter-spacing: 0.04em;">Menunggu ACC</div>
+          <div id="opKpiApprovals" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.45rem; line-height: 1.15; color: #7B341E;">—</div>
+          <div class="mt-1 text-truncate" style="font-size: 11px; color: #9C4221;">PO, BA &amp; Surat Tugas</div>
+        </div>
+        <span class="op-kpi-icon" style="background: #FEF3C7; color: #B45309;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+        </span>
+      </a>
 
-      <div class="col-6 col-lg-3">
-        <a href="/admin/tickets" class="op-kpi-card" style="background: #F6F2FC; border: 1px solid #E2D6F3;">
-          <div class="min-w-0">
-            <div style="font-size: 11px; font-weight: 700; color: #5B3A82; text-transform: uppercase; letter-spacing: 0.04em;">Tiket Terbuka</div>
-            <div id="opKpiTickets" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.5rem; line-height: 1.15; color: #3B235A;">—</div>
-            <div class="mt-1 text-truncate" style="font-size: 11px; color: #5B3A82;">Maintenance &amp; IT outlet</div>
-          </div>
-          <span class="op-kpi-icon" style="background: #EDE9FE; color: #6D28D9;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-          </span>
-        </a>
-      </div>
+      <a href="/admin/tickets" class="op-kpi-card" style="background: #F6F2FC; border: 1px solid #E2D6F3;">
+        <div style="min-width: 0;">
+          <div style="font-size: 11px; font-weight: 700; color: #5B3A82; text-transform: uppercase; letter-spacing: 0.04em;">Tiket Terbuka</div>
+          <div id="opKpiTickets" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.45rem; line-height: 1.15; color: #3B235A;">—</div>
+          <div class="mt-1 text-truncate" style="font-size: 11px; color: #5B3A82;">Maintenance &amp; IT outlet</div>
+        </div>
+        <span class="op-kpi-icon" style="background: #EDE9FE; color: #6D28D9;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </span>
+      </a>
     </div>
 
-    <!-- Row 2: Asymmetric 8:4 Executive Cockpit (Smooth Chart Left + Status Composition Right) -->
-    <div class="row g-3 align-items-stretch">
-      <div class="col-12 col-lg-8">
-        <div class="op-panel d-flex flex-column">
-          <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
-            <div>
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span id="opChartTitle" class="fw-bold" style="font-size: 14px; color: #1E293B;">Tren Seluruh Aktivitas Portal</span>
-                <span id="opChartDelta" class="font-mono-num fw-semibold px-2 py-0.5 rounded-pill" style="font-size: 11px; background: #DCFCE7; color: #166534; border: 1px solid #86EFAC;">▲ 0%</span>
-              </div>
-              <div id="opChartSubtitle" class="font-mono-num mt-1" style="font-size: 11.5px; color: #64748B;">Menyiapkan grafik...</div>
+    <!-- Row 2: Asymmetric Cockpit (Smooth Chart Left + Status Composition Right) -->
+    <div class="op-cockpit-grid">
+      <div class="op-panel">
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+          <div style="min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span id="opChartTitle" class="fw-bold" style="font-size: 14px; color: #1E293B;">Tren Seluruh Aktivitas Portal</span>
+              <span id="opChartDelta" class="font-mono-num fw-semibold" style="padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #DCFCE7; color: #166534; border: 1px solid #86EFAC;">▲ 0%</span>
             </div>
+            <div id="opChartSubtitle" class="font-mono-num mt-1" style="font-size: 11.5px; color: #64748B;">Menyiapkan grafik...</div>
+          </div>
 
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <div class="op-seg-group" role="group" aria-label="Rentang waktu">
-                <button type="button" class="op-seg-btn op-tf-btn" data-tf="7" onclick="kovSummarySetTimeframe(7)">7H</button>
-                <button type="button" class="op-seg-btn op-tf-btn active" data-tf="14" onclick="kovSummarySetTimeframe(14)">14H</button>
-                <button type="button" class="op-seg-btn op-tf-btn" data-tf="30" onclick="kovSummarySetTimeframe(30)">30H</button>
-              </div>
-              <div class="op-seg-group" role="group" aria-label="Mode grafik">
-                <button type="button" class="op-seg-btn op-mode-btn active" data-mode="area" onclick="kovSummarySetMode('area')">Kurva</button>
-                <button type="button" class="op-seg-btn op-mode-btn" data-mode="bar" onclick="kovSummarySetMode('bar')">Batang</button>
-              </div>
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <div class="op-seg-group" role="group" aria-label="Rentang waktu">
+              <button type="button" class="op-seg-btn op-tf-btn" data-tf="7" onclick="kovSummarySetTimeframe(7)">7H</button>
+              <button type="button" class="op-seg-btn op-tf-btn active" data-tf="14" onclick="kovSummarySetTimeframe(14)">14H</button>
+              <button type="button" class="op-seg-btn op-tf-btn" data-tf="30" onclick="kovSummarySetTimeframe(30)">30H</button>
+            </div>
+            <div class="op-seg-group" role="group" aria-label="Mode grafik">
+              <button type="button" class="op-seg-btn op-mode-btn active" data-mode="area" onclick="kovSummarySetMode('area')">Kurva</button>
+              <button type="button" class="op-seg-btn op-mode-btn" data-mode="bar" onclick="kovSummarySetMode('bar')">Batang</button>
             </div>
           </div>
+        </div>
 
-          <!-- Metric Switcher -->
-          <div class="op-metric-bar mb-2" id="opMetricTabs">
-            <button type="button" class="op-metric-btn active" data-metric="all" onclick="kovSummarySetMetric('all')">Semua Aktivitas</button>
-            <button type="button" class="op-metric-btn" data-metric="candidates" onclick="kovSummarySetMetric('candidates')">Rekrutmen</button>
-            <button type="button" class="op-metric-btn" data-metric="approvals" onclick="kovSummarySetMetric('approvals')">Operasional &amp; PO</button>
-            <button type="button" class="op-metric-btn" data-metric="tickets" onclick="kovSummarySetMetric('tickets')">Tiket</button>
-            <button type="button" class="op-metric-btn" data-metric="itExpenses" onclick="kovSummarySetMetric('itExpenses')">Biaya IT</button>
-            <button type="button" class="op-metric-btn" data-metric="attendance" onclick="kovSummarySetMetric('attendance')">Absensi</button>
-          </div>
+        <!-- Metric Switcher -->
+        <div class="op-metric-bar" id="opMetricTabs">
+          <button type="button" class="op-metric-btn active" data-metric="all" onclick="kovSummarySetMetric('all')">Semua Aktivitas</button>
+          <button type="button" class="op-metric-btn" data-metric="candidates" onclick="kovSummarySetMetric('candidates')">Rekrutmen</button>
+          <button type="button" class="op-metric-btn" data-metric="approvals" onclick="kovSummarySetMetric('approvals')">Operasional &amp; PO</button>
+          <button type="button" class="op-metric-btn" data-metric="tickets" onclick="kovSummarySetMetric('tickets')">Tiket</button>
+          <button type="button" class="op-metric-btn" data-metric="itExpenses" onclick="kovSummarySetMetric('itExpenses')">Biaya IT</button>
+          <button type="button" class="op-metric-btn" data-metric="attendance" onclick="kovSummarySetMetric('attendance')">Absensi</button>
+        </div>
 
-          <!-- Interactive Legend (Multi-Series) -->
-          <div id="opChartLegend" class="d-flex flex-wrap gap-2 mb-2"></div>
+        <!-- Interactive Legend (Multi-Series) -->
+        <div id="opChartLegend" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;"></div>
 
-          <!-- Responsive SVG Chart Container -->
-          <div id="opChartWrap" class="position-relative w-100 mt-auto" style="height: 256px; touch-action: none; user-select: none;">
-            <svg id="opChartSvg" class="w-100 h-100" style="overflow: visible; display: block;"></svg>
-            <div id="opChartTooltip" class="d-none position-absolute" style="top: 8px; z-index: 25; min-width: 180px; max-width: 240px; pointer-events: none; background: rgba(255,255,255,0.97); backdrop-filter: blur(6px); border: 1px solid #DCE6E0; border-radius: 10px; padding: 8px 11px; box-shadow: 0 12px 28px rgba(15,23,42,0.12);"></div>
-          </div>
+        <!-- Responsive SVG Chart Container -->
+        <div id="opChartWrap" style="position: relative; width: 100%; height: 244px; touch-action: none; user-select: none; margin-top: auto;">
+          <svg id="opChartSvg" style="width: 100%; height: 100%; overflow: visible; display: block;"></svg>
+          <div id="opChartTooltip" class="d-none" style="position: absolute; top: 8px; z-index: 25; min-width: 180px; max-width: 240px; pointer-events: none; background: rgba(255,255,255,0.97); backdrop-filter: blur(6px); border: 1px solid #DCE6E0; border-radius: 10px; padding: 8px 11px; box-shadow: 0 12px 28px rgba(15,23,42,0.12);"></div>
         </div>
       </div>
 
       <!-- Right Column: Compact Stacked Status Composition -->
-      <div class="col-12 col-lg-4">
-        <div class="op-panel d-flex flex-column">
-          <div class="d-flex align-items-center justify-content-between mb-2 pb-2" style="border-bottom: 1px solid #E6ECE8;">
-            <span class="fw-bold" style="font-size: 13px; color: #1E293B;">Komposisi Status Data</span>
-            <span class="font-mono-num" style="font-size: 11px; color: #64748B;">Semua Modul</span>
-          </div>
-          <div id="opBreakdownsGrid" class="d-flex flex-column gap-2 flex-grow-1 justify-content-between"></div>
+      <div class="op-panel">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #E6ECE8;">
+          <span class="fw-bold" style="font-size: 13px; color: #1E293B;">Komposisi Status Data</span>
+          <span class="font-mono-num" style="font-size: 11px; color: #64748B;">Semua Modul</span>
         </div>
+        <div id="opBreakdownsGrid" class="op-comp-list"></div>
       </div>
     </div>
   </div>
@@ -487,7 +530,7 @@
     if (cfg.series.length > 1) {
       legendEl.innerHTML = cfg.series.map(function (s) {
         var hidden = !!state.hiddenKeys[s.key];
-        return '<button type="button" data-lkey="' + s.key + '" class="d-inline-flex align-items-center gap-1.5 rounded-pill px-2.5 py-0.5" style="font-size:11px;font-weight:600;border:1px solid #DCE6E0;cursor:pointer;background:' + (hidden ? '#F8FAFC' : '#FFFFFF') + ';color:' + (hidden ? '#94A3B8' : '#1E293B') + ';opacity:' + (hidden ? '0.6' : '1') + ';">' +
+        return '<button type="button" data-lkey="' + s.key + '" style="display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600;border:1px solid #DCE6E0;cursor:pointer;background:' + (hidden ? '#F8FAFC' : '#FFFFFF') + ';color:' + (hidden ? '#94A3B8' : '#1E293B') + ';opacity:' + (hidden ? '0.6' : '1') + ';">' +
           '<span style="width:8px;height:8px;border-radius:99px;background:' + (hidden ? '#CBD5E1' : s.color) + ';display:inline-block;"></span>' + s.label + '</button>';
       }).join('');
       legendEl.querySelectorAll('button[data-lkey]').forEach(function (btn) {
@@ -515,7 +558,7 @@
     if (!wrap || !svg) return;
 
     var width = Math.max(wrap.clientWidth || 640, 260);
-    var height = 256;
+    var height = 244;
     var padLeft = valueType === 'currency' ? 54 : 34;
     var padRight = 14, padTop = 16, padBottom = 26;
     var plotW = Math.max(width - padLeft - padRight, 100);
@@ -615,8 +658,8 @@
         if (diff !== null && diff !== 0) {
           diffHtml = ' <span style="font-size:10px;color:' + (diff > 0 ? '#166534' : '#B91C1C') + ';">' + (diff > 0 ? '+' : '') + fmtCompact(diff, valueType) + '</span>';
         }
-        tipHtml += '<div class="d-flex align-items-center justify-content-between gap-2" style="font-size:11px;margin-bottom:2px;">' +
-          '<span class="d-inline-flex align-items-center gap-1.5" style="color:#475569;"><span style="width:7px;height:7px;border-radius:99px;background:' + s.color + ';display:inline-block;"></span>' + s.label + '</span>' +
+        tipHtml += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;margin-bottom:2px;">' +
+          '<span style="display:inline-flex;align-items:center;gap:5px;color:#475569;"><span style="width:7px;height:7px;border-radius:99px;background:' + s.color + ';display:inline-block;"></span>' + s.label + '</span>' +
           '<span class="font-mono-num fw-semibold" style="color:#1E293B;">' + fmtFull(val, valueType) + diffHtml + '</span></div>';
       });
       tip.innerHTML = tipHtml;
@@ -682,17 +725,17 @@
         return s.pct > 0 ? '<div title="' + s.label + ': ' + s.count + ' (' + s.pct + '%)" style="width:' + s.pct + '%;background:' + s.color + ';height:100%;"></div>' : '';
       }).join('');
       var legHtml = c.segs.map(function (s) {
-        return '<span class="d-inline-flex align-items-center gap-1" style="font-size:10.5px;color:#475569;"><span style="width:6px;height:6px;border-radius:99px;background:' + s.color + ';display:inline-block;"></span>' + s.label + ': <strong style="color:#1E293B;">' + s.count + '</strong></span>';
+        return '<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#475569;"><span style="width:6px;height:6px;border-radius:99px;background:' + s.color + ';display:inline-block;"></span>' + s.label + ': <strong style="color:#1E293B;">' + s.count + '</strong></span>';
       }).join(' ');
       return '<div class="op-comp-item">' +
-        '<div class="d-flex align-items-center justify-content-between gap-2">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
           '<span class="fw-bold text-truncate" style="font-size:11.5px;color:#1E293B;">' + c.title + '</span>' +
           '<span class="font-mono-num fw-bold flex-shrink-0" style="font-size:11.5px;color:#1B4332;">' + c.total + '</span>' +
         '</div>' +
-        '<div class="d-flex overflow-hidden rounded-pill mt-1.5" style="height:6px;background:#F1F5F2;">' + barHtml + '</div>' +
-        '<div class="d-flex align-items-center justify-content-between gap-2 mt-1.5">' +
-          '<div class="d-flex flex-wrap gap-2">' + legHtml + '</div>' +
-          '<a href="' + c.href + '" class="flex-shrink-0" style="font-size:10.5px;font-weight:600;color:#2D6A4F;text-decoration:none;">Buka →</a>' +
+        '<div style="display:flex;overflow:hidden;border-radius:999px;margin-top:6px;height:6px;background:#F1F5F2;">' + barHtml + '</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + legHtml + '</div>' +
+          '<a href="' + c.href + '" style="flex-shrink:0;font-size:10.5px;font-weight:600;color:#2D6A4F;text-decoration:none;">Buka →</a>' +
         '</div>' +
       '</div>';
     }).join('');
