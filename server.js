@@ -507,12 +507,10 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // 2. Izinkan rute halaman login, logout, dan React SPA (/app) beserta auth JSON-nya
+  // 2. Izinkan rute halaman login, logout, dan auth JSON-nya
   if (
     req.path === '/admin/login' ||
     req.path === '/admin/logout' ||
-    req.path === '/app' ||
-    req.path.startsWith('/app/') ||
     req.path === '/api/auth/me' ||
     req.path === '/api/auth/login' ||
     req.path === '/api/auth/logout'
@@ -2803,22 +2801,6 @@ app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
     }
   );
 });
-
-// Hybrid React SPA (served under /app when built)
-const frontendDistDir = path.join(__dirname, 'frontend', 'dist');
-if (fs.existsSync(frontendDistDir)) {
-  app.use('/app', express.static(frontendDistDir, {
-    setHeaders: (res, filePath) => {
-      if (filePath.endsWith('index.html')) {
-        res.setHeader('Cache-Control', 'no-store');
-      }
-    }
-  }));
-  app.use('/app', (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    res.sendFile(path.join(frontendDistDir, 'index.html'));
-  });
-}
 
 app.listen(PORT, '0.0.0.0', () => {
   // Sinkronisasi otomatis PO ke Rekap IT saat server booting
