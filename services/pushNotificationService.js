@@ -1,3 +1,5 @@
+const http = require('http');
+const https = require('https');
 const db = require('../db');
 
 function ensurePushTokensTable() {
@@ -131,22 +133,42 @@ function getNtfyTopicsForUser(perms = {}, user = {}) {
 async function sendNtfyPush({ topic, title, message, priority = 4, tags = 'wrench,bell', clickUrl = 'https://internal.kovgroups.com/admin/tickets' } = {}) {
   if (!topic || !message) return { skipped: true };
   const cfg = getNtfyConfig();
-  try {
-    const res = await fetch(`${cfg.baseUrl}/${encodeURIComponent(topic)}`, {
-      method: 'POST',
-      headers: {
-        Title: String(title || 'KOV Internal Ticket').slice(0, 120),
-        Priority: String(priority),
-        Tags: String(tags),
-        Click: String(clickUrl)
-      },
-      body: String(message)
-    });
-    return { ok: res.ok, status: res.status };
-  } catch (err) {
-    console.warn('[NTFY] Gagal kirim notifikasi ntfy:', err?.message || err);
-    return { ok: false };
-  }
+  const targetUrl = `${cfg.baseUrl}/${encodeURIComponent(topic)}`;
+  const client = targetUrl.startsWith('http://') ? http : https;
+  return new Promise((resolve) => {
+    try {
+      const req = client.request(
+        targetUrl,
+        {
+          method: 'POST',
+          family: 4,
+          timeout: 8000,
+          headers: {
+            Title: String(title || 'KOV Internal Ticket').slice(0, 120),
+            Priority: String(priority),
+            Tags: String(tags),
+            Click: String(clickUrl)
+          }
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode }));
+        }
+      );
+      req.on('timeout', () => {
+        req.destroy(new Error('ntfy request timeout'));
+      });
+      req.on('error', (err) => {
+        console.warn('[NTFY] Gagal kirim notifikasi ntfy:', err?.message || err);
+        resolve({ ok: false, error: err?.message });
+      });
+      req.write(String(message));
+      req.end();
+    } catch (err) {
+      console.warn('[NTFY] Gagal kirim notifikasi ntfy:', err?.message || err);
+      resolve({ ok: false, error: err?.message });
+    }
+  });
 }
 
 module.exports = {
