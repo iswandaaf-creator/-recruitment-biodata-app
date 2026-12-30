@@ -45,8 +45,16 @@ function requireRoles(allowed, extraCheck) {
   };
 }
 
+function isApiRequest(req) {
+  const p = (req && req.path) || '';
+  return p.startsWith('/api/') || Boolean(req && req.xhr) || Boolean(req && req.headers && req.headers.accept && req.headers.accept.includes('application/json'));
+}
+
 function requireAuth(req, res, next) {
   if (req.session && req.session.user) return next();
+  if (isApiRequest(req)) {
+    return res.status(401).json({ success: false, error: 'Sesi tidak valid atau belum login.' });
+  }
   return res.redirect('/admin/login');
 }
 
@@ -54,6 +62,9 @@ function requireSuperAdmin(req, res, next) {
   const role = getSessionRole(req);
   if (req.session && req.session.user && role === 'superadmin') {
     return next();
+  }
+  if (isApiRequest(req)) {
+    return res.status(403).json({ success: false, error: 'Akses ditolak. Hanya Super Admin yang dapat mengakses fitur ini.' });
   }
   return res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses fitur ini.</h3><a href="/admin">Kembali ke Dashboard</a>');
 }

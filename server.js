@@ -507,8 +507,16 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // 2. Izinkan rute halaman login & logout
-  if (req.path === '/admin/login' || req.path === '/admin/logout') {
+  // 2. Izinkan rute halaman login, logout, dan React SPA (/app) beserta auth JSON-nya
+  if (
+    req.path === '/admin/login' ||
+    req.path === '/admin/logout' ||
+    req.path === '/app' ||
+    req.path.startsWith('/app/') ||
+    req.path === '/api/auth/me' ||
+    req.path === '/api/auth/login' ||
+    req.path === '/api/auth/logout'
+  ) {
     return next();
   }
 
@@ -739,10 +747,92 @@ app.get('/admin/logout', (req, res) => {
   });
 });
 
+// ==========================================
+// JSON Auth API (React SPA / Hybrid UI)
+// ==========================================
+app.get('/api/auth/me', (req, res) => {
+  if (req.session && req.session.user) {
+    return res.json({ success: true, user: req.session.user });
+  }
+  return res.status(401).json({ success: false, user: null, error: 'Belum login.' });
+});
+
+app.post('/api/auth/login', loginLimiter, (req, res) => {
+  const { username, password } = req.body || {};
+  if (!username || !password) {
+    return res.status(400).json({ success: false, error: 'Username dan kata sandi wajib diisi!' });
+  }
+
+  const genericError = 'Username atau kata sandi tidak valid.';
+  db.get('SELECT * FROM users WHERE username = ?', [String(username).trim()], async (err, user) => {
+    if (err) {
+      console.error(err);
+      return res.status(500).json({ success: false, error: 'Terjadi kesalahan sistem.' });
+    }
+    if (!user) {
+      try { await bcrypt.compare(password, '$2b$10$WvHh.JKP/.AIGm5Ofp5YguasW/hGYxIvB77eOQHv873IQnUAfjnMG'); } catch (e) {}
+      return res.status(401).json({ success: false, error: genericError });
+    }
+
+    try {
+      const isMatch = await bcrypt.compare(password, user.password);
+      if (!isMatch) {
+        return res.status(401).json({ success: false, error: genericError });
+      }
+
+      const cleanRole = (user.role || '').toLowerCase().trim();
+      const accountStatus = (user.account_status || 'active').toLowerCase().trim();
+
+      if (accountStatus === 'pending') {
+        return res.status(403).json({ success: false, error: 'Akun Anda masih menunggu persetujuan (ACC) Super Admin.' });
+      }
+      if (accountStatus === 'rejected') {
+        return res.status(403).json({ success: false, error: 'Pengajuan akun Anda ditolak oleh Super Admin.' });
+      }
+
+      req.session.regenerate((regenErr) => {
+        if (regenErr) {
+          console.error('Session regenerate error:', regenErr);
+          return res.status(500).json({ success: false, error: 'Gagal membuat sesi login yang aman.' });
+        }
+
+        req.session.user = {
+          id: user.id,
+          username: user.username,
+          nama: user.nama,
+          role: cleanRole,
+          reviewer_divisions: user.reviewer_divisions || '',
+          employee_no: user.employee_no || '',
+          nama_outlet: user.nama_outlet || ''
+        };
+        req.session.lastActivity = Date.now();
+        req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+        delete req.session.returnTo;
+
+        req.session.save(() => {
+          res.json({ success: true, user: req.session.user });
+        });
+      });
+    } catch (bcryptErr) {
+      console.error('Bcrypt error:', bcryptErr);
+      return res.status(500).json({ success: false, error: 'Terjadi kesalahan sistem saat verifikasi kata sandi.' });
+    }
+  });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.clearCookie('kov_portal_session_id');
+    res.clearCookie('connect.sid');
+    res.json({ success: true });
+  });
+});
+
 // User management + master companies + CCTV monitoring (extracted to routes/)
 app.use(require('./routes/users'));
 app.use(require('./routes/companies')({ handleLogoUpload, verifyCsrfMiddleware }));
 app.use(require('./routes/cctv'));
+app.use(require('./routes/reactApi'));
 
 // API: Submit Candidate Biodata (Public)
 app.post('/api/submit', publicFormLimiter, (req, res) => {
@@ -2713,6 +2803,22 @@ app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
     }
   );
 });
+
+// Hybrid React SPA (served under /app when built)
+const frontendDistDir = path.join(__dirname, 'frontend', 'dist');
+if (fs.existsSync(frontendDistDir)) {
+  app.use('/app', express.static(frontendDistDir, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-store');
+      }
+    }
+  }));
+  app.use('/app', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
 
 app.listen(PORT, '0.0.0.0', () => {
   // Sinkronisasi otomatis PO ke Rekap IT saat server booting

@@ -11,6 +11,51 @@ module.exports = function ({ handleLogoUpload, verifyCsrfMiddleware }) {
   const router = express.Router();
 
   // ==========================================
+  // JSON API: MASTER DATA PERUSAHAAN & OUTLET (React UI)
+  // ==========================================
+
+  router.get('/api/companies', requireAuth, requireSuperAdmin, (req, res) => {
+    db.all('SELECT * FROM companies ORDER BY is_holding DESC, id ASC', [], (err, rows) => {
+      if (err) return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
+      res.json({ success: true, companies: rows || [] });
+    });
+  });
+
+  router.post('/api/companies', requireAuth, requireSuperAdmin, (req, res) => {
+    const body = req.body || {};
+    const nama_outlet = String(body.nama_outlet || '').trim();
+    const nama_perusahaan = String(body.nama_perusahaan || '').trim();
+    const alamat = String(body.alamat || '').trim();
+    const telepon = String(body.telepon || '').trim();
+    const email = String(body.email || '').trim();
+    const is_holding = body.is_holding ? 1 : 0;
+    const status = String(body.status || 'Aktif').trim() || 'Aktif';
+
+    if (!nama_outlet || !nama_perusahaan || !alamat) {
+      return res.status(400).json({
+        success: false,
+        error: 'Nama Outlet, Nama Badan Hukum/Perusahaan, dan Alamat wajib diisi!'
+      });
+    }
+
+    db.run(
+      `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [nama_outlet, nama_perusahaan, alamat, telepon, email, '', is_holding, status],
+      function (err) {
+        if (err) {
+          return res.status(500).json({ success: false, error: 'Gagal menyimpan perusahaan.' });
+        }
+        res.status(201).json({
+          success: true,
+          id: this.lastID,
+          message: `Outlet "${nama_outlet}" (${nama_perusahaan}) berhasil ditambahkan.`
+        });
+      }
+    );
+  });
+
+  // ==========================================
   // MASTER DATA PERUSAHAAN & OUTLET KOV GROUPS
   // ==========================================
   
