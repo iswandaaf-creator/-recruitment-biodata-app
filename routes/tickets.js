@@ -22,9 +22,11 @@ const {
   registerPushToken,
   sendPushToUsers
 } = require('../services/pushNotificationService');
+const { sendTicketNotificationEmail } = require('../services/mailService');
 
 function notifyOnTicketCreated(ticket) {
   if (!ticket) return;
+  sendTicketNotificationEmail({ ticket, eventLabel: 'Ticket Baru Dibuka' }).catch(() => {});
   if (ticket.assigned_to_id) {
     sendPushToUsers([ticket.assigned_to_id], {
       title: `Job Order ${ticket.target_divisi}: ${ticket.no_ticket}`,
@@ -46,6 +48,7 @@ function notifyOnTicketCreated(ticket) {
 
 function notifyOnTicketAssigned(ticket) {
   if (!ticket || !ticket.assigned_to_id) return;
+  sendTicketNotificationEmail({ ticket, eventLabel: 'Penugasan Job Order (JO)' }).catch(() => {});
   sendPushToUsers([ticket.assigned_to_id], {
     title: `Job Order Baru: ${ticket.no_ticket}`,
     body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
@@ -54,7 +57,9 @@ function notifyOnTicketAssigned(ticket) {
 }
 
 function notifyOnTicketClosed(ticket) {
-  if (!ticket || !ticket.created_by_id) return;
+  if (!ticket) return;
+  sendTicketNotificationEmail({ ticket, eventLabel: 'Ticket Selesai (Closed)' }).catch(() => {});
+  if (!ticket.created_by_id) return;
   sendPushToUsers([ticket.created_by_id], {
     title: `Ticket Selesai: ${ticket.no_ticket}`,
     body: `${ticket.outlet} — ${ticket.judul} telah diselesaikan.`,

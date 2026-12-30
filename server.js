@@ -1128,6 +1128,8 @@ app.use('/', require('./routes/karyawan')({ loginLimiter }));
 app.use('/', require('./routes/selfieAttendance')());
 // Open Ticket & Job Order (routes/tickets.js)
 app.use('/', require('./routes/tickets')());
+// Mail Server Integration (routes/mail.js)
+app.use('/', require('./routes/mail')());
 // DIVISI OPERASIONAL: BERITA ACARA PENGAJUAN BARANG ROUTES
 // =========================================================================
 
