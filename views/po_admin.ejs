@@ -89,11 +89,19 @@
     <!-- Main Table Card -->
     <div class="kov-card">
       <div class="kov-card-header">
-        <div class="d-flex flex-wrap align-items-center gap-2 mobile-w-100">
-          <div class="input-group input-group-sm" style="max-width: 360px;">
+        <div class="d-flex flex-wrap align-items-center gap-2 w-100">
+          <div class="input-group input-group-sm" style="max-width: 340px; flex: 1 1 220px;">
             <span class="input-group-text bg-light"><i class="fas fa-search text-secondary"></i></span>
             <input type="text" id="tableSearchInput" class="form-control" placeholder="Cari No PO, Nama Vendor, Perihal, Unit Kerja...">
           </div>
+          <select id="poStatusFilter" class="form-select form-select-sm" style="width: auto; min-width: 165px;" onchange="applyPoFilters()">
+            <option value="">Semua Status PO</option>
+            <option value="pending">Pending / Review</option>
+            <option value="approved">Approved / Disetujui</option>
+            <option value="ditolak">Ditolak</option>
+          </select>
+          <button type="button" class="btn-kov-outline btn-kov-sm" onclick="resetPoFilters()">Reset</button>
+          <span class="ms-auto small text-muted font-mono-num" id="poVisibleInfo"><%= records.length %> PO</span>
         </div>
       </div>
 
@@ -175,6 +183,11 @@
                   </td>
                 </tr>
               <% }); %>
+              <tr id="poEmptyFilterRow" class="d-none">
+                <td colspan="7" class="text-center py-4 text-muted">
+                  Tidak ada Purchase Order yang cocok dengan filter atau pencarian Anda.
+                </td>
+              </tr>
             <% } %>
           </tbody>
         </table>
@@ -192,40 +205,55 @@
   <script>
     const searchInput = document.getElementById('searchInput');
     const tableSearchInput = document.getElementById('tableSearchInput');
+    const poStatusFilter = document.getElementById('poStatusFilter');
+    const tableRows = Array.from(document.querySelectorAll('#poTable tbody tr:not(#poEmptyFilterRow)'));
+
+    function applyPoFilters() {
+      const q = ((tableSearchInput ? tableSearchInput.value : '') || (searchInput ? searchInput.value : '')).toLowerCase().trim();
+      const st = (poStatusFilter ? poStatusFilter.value : '').toLowerCase();
+      let vis = 0;
+      tableRows.forEach(row => {
+        if (!row.querySelector('td') || row.querySelector('td[colspan]')) return;
+        const text = row.innerText.toLowerCase();
+        const show = (!q || text.includes(q)) && (!st || text.includes(st));
+        row.style.display = show ? '' : 'none';
+        if (show) vis++;
+      });
+      const info = document.getElementById('poVisibleInfo');
+      if (info) info.textContent = vis + ' PO';
+      const emptyEl = document.getElementById('poEmptyFilterRow');
+      if (emptyEl) emptyEl.classList.toggle('d-none', vis > 0 || tableRows.length === 0);
+    }
+    window.applyPoFilters = applyPoFilters;
+
+    function resetPoFilters() {
+      if (searchInput) searchInput.value = '';
+      if (tableSearchInput) tableSearchInput.value = '';
+      if (poStatusFilter) poStatusFilter.value = '';
+      applyPoFilters();
+    }
+    window.resetPoFilters = resetPoFilters;
+
     if (tableSearchInput) {
-      tableSearchInput.addEventListener('keyup', function() {
-        const searchVal = this.value.toLowerCase();
+      tableSearchInput.addEventListener('input', function() {
         if (searchInput) searchInput.value = this.value;
-        tableRows.forEach(row => { row.style.display = row.innerText.toLowerCase().includes(searchVal) ? '' : 'none'; });
+        applyPoFilters();
       });
     }
-    const tableRows = document.querySelectorAll('#poTable tbody tr');
+    if (searchInput) {
+      searchInput.addEventListener('input', function() {
+        if (tableSearchInput) tableSearchInput.value = this.value;
+        applyPoFilters();
+      });
+    }
 
     function quickFilterPO(status) {
-      const searchVal = (status || '').toLowerCase();
-      tableRows.forEach(row => {
-        const text = row.innerText.toLowerCase();
-        row.style.display = (!searchVal || text.includes(searchVal)) ? '' : 'none';
-      });
-      document.querySelectorAll('.dd-folder-card').forEach(card => {
-        if (!status && card.getAttribute('onclick') && card.getAttribute('onclick').includes("''")) {
-          card.classList.add('active');
-        } else if (status && card.getAttribute('onclick') && card.getAttribute('onclick').includes(status)) {
-          card.classList.add('active');
-        } else {
-          card.classList.remove('active');
-        }
-      });
+      if (poStatusFilter) {
+        poStatusFilter.value = (status || '').toLowerCase();
+      }
+      applyPoFilters();
     }
     window.quickFilterPO = quickFilterPO;
-
-    searchInput.addEventListener('keyup', function() {
-      const searchVal = this.value.toLowerCase();
-      tableRows.forEach(row => {
-        const text = row.innerText.toLowerCase();
-        row.style.display = text.includes(searchVal) ? '' : 'none';
-      });
-    });
 
     function deletePo(id, label) {
       if (confirm(`Apakah Anda yakin ingin menghapus Purchase Order: "${label}"?`)) {

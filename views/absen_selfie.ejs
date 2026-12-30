@@ -59,6 +59,10 @@
           <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Absen Selfie &amp; Lokasi GPS</span>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
+          <div class="atelier-search-box">
+            <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
+            <input type="text" class="atelier-search-input" id="selfieTopSearch" placeholder="Cari karyawan, outlet, lokasi..." aria-label="Cari Absen Selfie" oninput="syncSelfieSearch(this.value)">
+          </div>
           <a href="/absen-app/" class="btn-kov-primary btn-kov-sm text-decoration-none">
             <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span>Aplikasi Web</span>
           </a>
@@ -247,21 +251,28 @@
                     Riwayat Absen Selfie (<span id="selfieVisibleCount"><%= logs.length %></span>)
                   </h2>
                   <div class="d-flex flex-wrap align-items-center gap-2">
-                    <div class="input-group input-group-sm" style="width: 210px;">
+                    <div class="input-group input-group-sm" style="width: 195px;">
                       <span class="input-group-text bg-light"><i class="fas fa-search text-secondary"></i></span>
-                      <input type="text" id="selfieSearchInput" class="form-control" placeholder="Cari nama, lokasi..." oninput="applySelfieTableFilter()">
+                      <input type="text" id="selfieSearchInput" class="form-control" placeholder="Cari nama, lokasi..." oninput="syncSelfieSearch(this.value)">
                     </div>
+                    <select id="selfieOutletFilter" class="form-select form-select-sm" style="width: auto; max-width: 165px;" onchange="applySelfieTableFilter()">
+                      <option value="">Semua Outlet</option>
+                      <% Array.from(new Set(logs.map(l => l.outlet).filter(Boolean))).sort().forEach(function(o) { %>
+                        <option value="<%= o %>"><%= o %></option>
+                      <% }); %>
+                    </select>
                     <select id="selfieStatusFilter" class="form-select form-select-sm" style="width: auto;" onchange="applySelfieTableFilter()">
                       <option value="">Semua Status</option>
                       <option value="Check-In">Check-In</option>
                       <option value="Check-Out">Check-Out</option>
                     </select>
+                    <button type="button" class="btn-kov-outline btn-kov-sm" onclick="resetSelfieFilter()" title="Reset Filter">Reset</button>
                   </div>
                 </div>
               </div>
-              <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12.5px;">
-                  <thead style="background: #f8fafc; color: #475569; font-size: 11.5px; text-transform: uppercase;">
+              <div class="table-responsive-modern">
+                <table class="kov-table mb-0">
+                  <thead>
                     <tr>
                       <th>Foto</th>
                       <th>Karyawan</th>
@@ -276,7 +287,7 @@
                       <tr><td colspan="<%= (typeof canEditSelfie !== 'undefined' && canEditSelfie) ? 6 : 5 %>" class="text-center text-muted py-4">Belum ada data absen selfie.</td></tr>
                     <% } %>
                     <% logs.forEach(function(item) { %>
-                      <tr class="selfie-log-row" data-status="<%= item.status_absen %>" data-search="<%= (item.nama_karyawan + ' ' + item.lokasi + ' ' + (item.outlet || '')).toLowerCase() %>">
+                      <tr class="selfie-log-row" data-status="<%= item.status_absen %>" data-outlet="<%= item.outlet || '' %>" data-search="<%= (item.nama_karyawan + ' ' + item.lokasi + ' ' + (item.outlet || '')).toLowerCase() %>">
                         <td>
                           <% if (item.foto_selfie) { %>
                             <a href="/api/absen-selfie/photo/<%= encodeURIComponent(item.foto_selfie) %>" target="_blank" rel="noopener noreferrer">
@@ -320,6 +331,11 @@
                         <% } %>
                       </tr>
                     <% }); %>
+                    <tr id="selfieEmptyFilterRow" class="d-none">
+                      <td colspan="<%= (typeof canEditSelfie !== 'undefined' && canEditSelfie) ? 6 : 5 %>" class="text-center text-muted py-4">
+                        Tidak ada log absen selfie yang cocok dengan pencarian Anda.
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -718,20 +734,44 @@
       applySelfieTableFilter();
     }
 
+    function syncSelfieSearch(val) {
+      const top = document.getElementById('selfieTopSearch');
+      const tbl = document.getElementById('selfieSearchInput');
+      if (top && top.value !== val) top.value = val;
+      if (tbl && tbl.value !== val) tbl.value = val;
+      applySelfieTableFilter();
+    }
+
+    function resetSelfieFilter() {
+      const top = document.getElementById('selfieTopSearch');
+      const tbl = document.getElementById('selfieSearchInput');
+      const out = document.getElementById('selfieOutletFilter');
+      const st = document.getElementById('selfieStatusFilter');
+      if (top) top.value = '';
+      if (tbl) tbl.value = '';
+      if (out) out.value = '';
+      if (st) st.value = '';
+      applySelfieTableFilter();
+    }
+
     function applySelfieTableFilter() {
       const q = (document.getElementById('selfieSearchInput')?.value || '').trim().toLowerCase();
+      const out = document.getElementById('selfieOutletFilter')?.value || '';
       const st = document.getElementById('selfieStatusFilter')?.value || '';
       const rows = document.querySelectorAll('.selfie-log-row');
       let vis = 0;
       rows.forEach(r => {
         const matchQ = !q || (r.getAttribute('data-search') || '').includes(q);
+        const matchOut = !out || r.getAttribute('data-outlet') === out;
         const matchSt = !st || r.getAttribute('data-status') === st;
-        const show = matchQ && matchSt;
+        const show = matchQ && matchOut && matchSt;
         r.classList.toggle('d-none', !show);
         if (show) vis += 1;
       });
       const countEl = document.getElementById('selfieVisibleCount');
       if (countEl) countEl.textContent = String(vis);
+      const emptyEl = document.getElementById('selfieEmptyFilterRow');
+      if (emptyEl) emptyEl.classList.toggle('d-none', vis > 0 || rows.length === 0);
     }
 
     const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '';

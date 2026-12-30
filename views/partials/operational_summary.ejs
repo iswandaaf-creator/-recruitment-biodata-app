@@ -1,4 +1,4 @@
-<!-- Ringkasan Operasional (Rock-Solid CSS Grid Executive Cockpit) -->
+<!-- Ringkasan Operasional (Executive Real-Time Cockpit with Outlet Filter) -->
 <style>
   #kovOperationalSummary {
     flex: 0 0 auto !important;
@@ -8,7 +8,7 @@
     background: #FFFFFF;
     border: 1px solid #DCE6E0;
     border-radius: 16px;
-    padding: 18px 20px;
+    padding: 15px 18px;
     margin: 0;
   }
   #kovOperationalSummary *,
@@ -21,10 +21,15 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding-bottom: 14px;
-    margin-bottom: 16px;
+    gap: 10px;
+    padding-bottom: 11px;
+    margin-bottom: 12px;
     border-bottom: 1px solid #EDF2EE;
+  }
+  #kovOperationalSummary.is-collapsed .op-header {
+    padding-bottom: 0;
+    margin-bottom: 0;
+    border-bottom: 0;
   }
   #kovOperationalSummary .op-live-dot {
     width: 7px;
@@ -34,11 +39,27 @@
     display: inline-block;
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
   }
+  #kovOperationalSummary .op-outlet-select {
+    height: 32px;
+    padding: 0 28px 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1E293B;
+    background: #F8FAF8;
+    border: 1px solid #D5E0D9;
+    border-radius: 8px;
+    outline: none;
+    cursor: pointer;
+    max-width: 220px;
+  }
+  #kovOperationalSummary .op-outlet-select:focus {
+    border-color: #2D6A4F;
+  }
   #kovOperationalSummary .op-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 10px;
+    margin-bottom: 12px;
   }
   @media (max-width: 991px) {
     #kovOperationalSummary .op-kpi-grid {
@@ -55,7 +76,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
-    padding: 13px 15px;
+    padding: 11px 14px;
     border-radius: 12px;
     text-decoration: none;
     transition: transform 0.16s ease, box-shadow 0.16s ease;
@@ -75,7 +96,7 @@
   }
   #kovOperationalSummary .op-cockpit-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr);
+    grid-template-columns: minmax(0, 1.9fr) minmax(265px, 1fr);
     gap: 14px;
     align-items: stretch;
   }
@@ -149,6 +170,14 @@
     background: #2D6A4F;
     color: #FFFFFF;
   }
+  #kovOperationalSummary .op-mini-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #EDF2EE;
+  }
   #kovOperationalSummary .op-comp-list {
     display: flex;
     flex-direction: column;
@@ -183,7 +212,10 @@
         Pantau rekrutmen, kehadiran outlet, pengadaan, dan tiket secara real-time dalam satu layar.
       </p>
     </div>
-    <div style="display: flex; align-items: center; gap: 8px;">
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <select id="opOutletFilter" class="op-outlet-select" aria-label="Filter Ringkasan per Outlet" onchange="kovSummarySetOutlet(this.value)">
+        <option value="ALL">Semua Outlet</option>
+      </select>
       <button type="button" id="opSumRefreshBtn" class="btn-kov-outline" style="height: 32px; font-size: 11.5px; padding: 0 11px;" onclick="kovSummaryLoad(true)">
         Muat Ulang
       </button>
@@ -222,7 +254,7 @@
         <div style="min-width: 0;">
           <div style="font-size: 11px; font-weight: 700; color: #9C4221; text-transform: uppercase; letter-spacing: 0.04em;">Menunggu ACC</div>
           <div id="opKpiApprovals" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.45rem; line-height: 1.15; color: #7B341E;">—</div>
-          <div class="mt-1 text-truncate" style="font-size: 11px; color: #9C4221;">PO, BA &amp; Surat Tugas</div>
+          <div id="opKpiApprovalsSub" class="mt-1 text-truncate" style="font-size: 11px; color: #9C4221;">PO, BA &amp; Surat Tugas</div>
         </div>
         <span class="op-kpi-icon" style="background: #FEF3C7; color: #B45309;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
@@ -233,7 +265,7 @@
         <div style="min-width: 0;">
           <div style="font-size: 11px; font-weight: 700; color: #5B3A82; text-transform: uppercase; letter-spacing: 0.04em;">Tiket Terbuka</div>
           <div id="opKpiTickets" class="font-display font-mono-num fw-bold mt-1" style="font-size: 1.45rem; line-height: 1.15; color: #3B235A;">—</div>
-          <div class="mt-1 text-truncate" style="font-size: 11px; color: #5B3A82;">Maintenance &amp; IT outlet</div>
+          <div id="opKpiTicketsSub" class="mt-1 text-truncate" style="font-size: 11px; color: #5B3A82;">Maintenance &amp; IT outlet</div>
         </div>
         <span class="op-kpi-icon" style="background: #EDE9FE; color: #6D28D9;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
@@ -280,9 +312,26 @@
         <div id="opChartLegend" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;"></div>
 
         <!-- Responsive SVG Chart Container -->
-        <div id="opChartWrap" style="position: relative; width: 100%; height: 244px; touch-action: none; user-select: none; margin-top: auto;">
+        <div id="opChartWrap" style="position: relative; width: 100%; height: 204px; touch-action: none; user-select: none; margin-top: auto;">
           <svg id="opChartSvg" style="width: 100%; height: 100%; overflow: visible; display: block;"></svg>
-          <div id="opChartTooltip" class="d-none" style="position: absolute; top: 8px; z-index: 25; min-width: 180px; max-width: 240px; pointer-events: none; background: rgba(255,255,255,0.97); backdrop-filter: blur(6px); border: 1px solid #DCE6E0; border-radius: 10px; padding: 8px 11px; box-shadow: 0 12px 28px rgba(15,23,42,0.12);"></div>
+          <div id="opChartEmptyHint" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #94A3B8; pointer-events: none;">Memuat grafik aktivitas portal...</div>
+          <div id="opChartTooltip" class="d-none" style="position: absolute; top: 8px; z-index: 25; min-width: 180px; max-width: 245px; pointer-events: none; background: rgba(255,255,255,0.97); backdrop-filter: blur(6px); border: 1px solid #DCE6E0; border-radius: 10px; padding: 8px 11px; box-shadow: 0 12px 28px rgba(15,23,42,0.12);"></div>
+        </div>
+
+        <!-- Quick Trend Stats Footer -->
+        <div class="op-mini-stats">
+          <div>
+            <div style="font-size: 10.5px; color: #64748B;">Rata-rata / Hari</div>
+            <div id="opStatAvg" class="font-mono-num fw-bold" style="font-size: 12.5px; color: #1E293B;">—</div>
+          </div>
+          <div>
+            <div style="font-size: 10.5px; color: #64748B;">Hari Puncak</div>
+            <div id="opStatPeak" class="font-mono-num fw-bold" style="font-size: 12.5px; color: #166534;">—</div>
+          </div>
+          <div>
+            <div style="font-size: 10.5px; color: #64748B;">Periode Sebelumnya</div>
+            <div id="opStatPrev" class="font-mono-num fw-bold" style="font-size: 12.5px; color: #475569;">—</div>
+          </div>
         </div>
       </div>
 
@@ -290,9 +339,11 @@
       <div class="op-panel">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #E6ECE8;">
           <span class="fw-bold" style="font-size: 13px; color: #1E293B;">Komposisi Status Data</span>
-          <span class="font-mono-num" style="font-size: 11px; color: #64748B;">Semua Modul</span>
+          <span id="opCompScopeLabel" class="font-mono-num" style="font-size: 11px; color: #64748B;">Semua Modul</span>
         </div>
-        <div id="opBreakdownsGrid" class="op-comp-list"></div>
+        <div id="opBreakdownsGrid" class="op-comp-list">
+          <div class="op-comp-item" style="font-size: 11.5px; color: #64748B;">Menyiapkan komposisi modul...</div>
+        </div>
       </div>
     </div>
   </div>
@@ -302,6 +353,7 @@
 (function () {
   var state = {
     ws: null,
+    outlet: 'ALL',
     metric: 'all',
     timeframe: 14,
     mode: 'area',
@@ -309,6 +361,10 @@
     hoveredIdx: null,
     collapsed: false
   };
+
+  try {
+    state.collapsed = localStorage.getItem('kov_summary_collapsed') === '1';
+  } catch (e) {}
 
   var METRICS = {
     all: {
@@ -443,16 +499,48 @@
     return map;
   }
 
+  function populateOutletFilter(ws) {
+    var sel = document.getElementById('opOutletFilter');
+    if (!sel) return;
+    var names = {};
+    (ws.companies || []).forEach(function (c) { if (c.nama_outlet) names[c.nama_outlet] = true; });
+    (ws.employees || []).forEach(function (e) { if (e.outlet && e.outlet !== '-') names[e.outlet] = true; });
+    var sorted = Object.keys(names).sort();
+    var current = state.outlet;
+    sel.innerHTML = '<option value="ALL">Semua Outlet</option>' +
+      sorted.map(function (n) { return '<option value="' + n.replace(/"/g, '&quot;') + '">' + n + '</option>'; }).join('');
+    sel.value = sorted.indexOf(current) >= 0 ? current : 'ALL';
+    state.outlet = sel.value;
+  }
+
+  function scopeList(list, getter) {
+    if (state.outlet === 'ALL') return list || [];
+    var target = state.outlet.toLowerCase();
+    return (list || []).filter(function (item) {
+      return String((getter ? getter(item) : item.outlet) || '').toLowerCase() === target;
+    });
+  }
+
+  function applyCollapseUi() {
+    var root = document.getElementById('kovOperationalSummary');
+    var body = document.getElementById('opSumBody');
+    var btn = document.getElementById('opSumToggleBtn');
+    if (root) root.classList.toggle('is-collapsed', state.collapsed);
+    if (body) body.classList.toggle('d-none', state.collapsed);
+    if (btn) btn.textContent = state.collapsed ? 'Tampilkan' : 'Sembunyikan';
+  }
+
   function renderAll() {
+    applyCollapseUi();
     if (!state.ws) return;
     var ws = state.ws;
     var candidates = ws.candidates || [];
-    var approvals = ws.approvals || [];
-    var tickets = ws.tickets || [];
-    var employees = ws.employees || [];
+    var approvals = scopeList(ws.approvals);
+    var tickets = scopeList(ws.tickets);
+    var employees = scopeList(ws.employees);
     var companies = ws.companies || [];
-    var itExpenses = ws.itExpenses || [];
-    var attTimeline = ws.attendanceTimeline || [];
+    var itExpenses = scopeList(ws.itExpenses);
+    var attTimeline = scopeList(ws.attendanceTimeline);
 
     var pendingApp = approvals.filter(function (a) { return a.status === 'Pending'; });
     var openTkt = tickets.filter(function (t) { return t.status !== 'Selesai'; });
@@ -462,9 +550,12 @@
     document.getElementById('opKpiCandidates').textContent = candidates.length;
     document.getElementById('opKpiCandidatesSub').textContent = lolosCount + ' lolos seleksi';
     document.getElementById('opKpiAttendance').innerHTML = hadirCount + ' <span style="font-size:13px;font-weight:500;color:#5A82A6;">/ ' + employees.length + '</span>';
-    document.getElementById('opKpiAttendanceSub').textContent = 'Dari ' + companies.length + ' outlet aktif';
+    document.getElementById('opKpiAttendanceSub').textContent = state.outlet === 'ALL' ? ('Dari ' + companies.length + ' outlet aktif') : state.outlet;
     document.getElementById('opKpiApprovals').textContent = pendingApp.length;
+    document.getElementById('opKpiApprovalsSub').textContent = approvals.length + ' total dokumen';
     document.getElementById('opKpiTickets').textContent = openTkt.length;
+    document.getElementById('opKpiTicketsSub').textContent = tickets.length + ' total tiket';
+    document.getElementById('opCompScopeLabel').textContent = state.outlet === 'ALL' ? 'Semua Outlet' : state.outlet;
 
     var candMap = countMap(candidates, function (c) { return c.tanggal_lamar; });
     var appMap = countMap(approvals, function (a) { return a.date; });
@@ -510,6 +601,7 @@
       if (v >= peakVal) { peakVal = v; peakLabel = r.label; }
     });
 
+    var avgVal = rows.length ? Math.round(curTotal / rows.length) : 0;
     var deltaPct = prevTotal > 0 ? Math.round(((curTotal - prevTotal) / prevTotal) * 100) : (curTotal > 0 ? 100 : 0);
     var isUp = deltaPct >= 0;
 
@@ -523,8 +615,11 @@
     document.getElementById('opChartSubtitle').innerHTML =
       'Total <strong style="color:#1E293B;">' +
       (cfg.valueType === 'currency' ? fmtRp(curTotal) : curTotal + ' ' + cfg.unit) +
-      '</strong> (' + state.timeframe + ' hari) · Puncak <strong style="color:#1E293B;">' +
-      (cfg.valueType === 'currency' ? fmtRp(peakVal) : peakVal) + '</strong> (' + peakLabel + ')';
+      '</strong> (' + state.timeframe + ' hari terakhir)';
+
+    document.getElementById('opStatAvg').textContent = cfg.valueType === 'currency' ? fmtRp(avgVal) : (avgVal + ' / hr');
+    document.getElementById('opStatPeak').textContent = (cfg.valueType === 'currency' ? fmtRp(peakVal) : peakVal) + ' (' + peakLabel + ')';
+    document.getElementById('opStatPrev').textContent = cfg.valueType === 'currency' ? fmtRp(prevTotal) : (prevTotal + ' ' + cfg.unit);
 
     var legendEl = document.getElementById('opChartLegend');
     if (cfg.series.length > 1) {
@@ -558,7 +653,9 @@
     if (!wrap || !svg) return;
 
     var width = Math.max(wrap.clientWidth || 640, 260);
-    var height = 244;
+    var height = 204;
+    var hintEl = document.getElementById('opChartEmptyHint');
+    if (hintEl) hintEl.style.display = 'none';
     var padLeft = valueType === 'currency' ? 54 : 34;
     var padRight = 14, padTop = 16, padBottom = 26;
     var plotW = Math.max(width - padLeft - padRight, 100);
@@ -741,6 +838,12 @@
     }).join('');
   }
 
+  window.kovSummarySetOutlet = function (outlet) {
+    state.outlet = outlet || 'ALL';
+    state.hoveredIdx = null;
+    renderAll();
+  };
+
   window.kovSummarySetMetric = function (m) {
     state.metric = m;
     state.hiddenKeys = {};
@@ -768,10 +871,11 @@
 
   window.kovSummaryToggleCollapse = function () {
     state.collapsed = !state.collapsed;
-    var body = document.getElementById('opSumBody');
-    var btn = document.getElementById('opSumToggleBtn');
-    if (body) body.classList.toggle('d-none', state.collapsed);
-    if (btn) btn.textContent = state.collapsed ? 'Tampilkan' : 'Sembunyikan';
+    try { localStorage.setItem('kov_summary_collapsed', state.collapsed ? '1' : '0'); } catch (e) {}
+    applyCollapseUi();
+    if (!state.collapsed && state._rows) {
+      renderChart(state._rows, state._activeSeries, state._valueType);
+    }
   };
 
   window.kovSummaryLoad = function (manual) {
@@ -782,11 +886,14 @@
       .then(function (data) {
         if (!data || !data.success) return;
         state.ws = data;
+        populateOutletFilter(data);
         if (badge) badge.innerHTML = '<span class="op-live-dot"></span><span>Live SQLite</span>';
         renderAll();
       })
       .catch(function () {
         if (badge) badge.innerHTML = '<span>Offline</span>';
+        var hint = document.getElementById('opChartEmptyHint');
+        if (hint) hint.textContent = 'Data ringkasan belum tersedia (periksa koneksi atau sesi login).';
       });
   };
 
@@ -812,6 +919,7 @@
     });
   }
 
+  applyCollapseUi();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { window.kovSummaryLoad(false); });
   } else {
