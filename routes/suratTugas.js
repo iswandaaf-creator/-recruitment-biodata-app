@@ -352,8 +352,8 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
         uang_menginap_malam, uang_menginap_total,
         biaya_transportasi, biaya_penginapan, biaya_lainnya,
         keterangan_biaya_lain, total_biaya,
-        status_lpj, share_token, signers_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        status_lpj, share_token, signers_json, created_by_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
   
     const gmNama = body.gm_nama !== undefined ? String(body.gm_nama).trim() : 'Aldo Widarta';
@@ -419,10 +419,11 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
       totalBiaya,
       'Draft',
       crypto.randomBytes(16).toString('hex'),
-      JSON.stringify(rawSigners)
+      JSON.stringify(rawSigners),
+      req.session && req.session.user ? req.session.user.id : null
     ];
   
-    const stShareToken = params[params.length - 2];
+    const stShareToken = params[params.length - 3];
     db.run(sql, params, function(err) {
       if (err) {
         console.error('Error inserting surat_tugas:', err);
@@ -484,7 +485,13 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
   
   // Admin Dashboard: Surat Tugas & LPJ List
   router.get('/admin/operasional/surat-tugas', requireOperasionalAuth, (req, res) => {
-    db.all('SELECT * FROM surat_tugas ORDER BY id DESC', [], (err, rows) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+    const sql = isSuper
+      ? 'SELECT * FROM surat_tugas ORDER BY id DESC'
+      : 'SELECT * FROM surat_tugas WHERE created_by_id = ? ORDER BY id DESC';
+    const params = isSuper ? [] : [user ? user.id : -1];
+    db.all(sql, params, (err, rows) => {
       if (err) return res.status(500).send('Terjadi kesalahan pada server.');
       const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
       const host = req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000';
@@ -495,6 +502,10 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
 
   // Admin Dashboard: LPJ Only List
   router.get('/admin/operasional/lpj', requireOperasionalAuth, (req, res) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+    const whereClause = isSuper ? '' : 'WHERE s.created_by_id = ?';
+    const params = isSuper ? [] : [user ? user.id : -1];
     const sql = `
       SELECT
         l.*,
@@ -506,9 +517,10 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
         s.status_surat
       FROM surat_tugas_lpj l
       LEFT JOIN surat_tugas s ON s.id = l.surat_tugas_id
+      ${whereClause}
       ORDER BY l.id DESC
     `;
-    db.all(sql, [], (err, rows) => {
+    db.all(sql, params, (err, rows) => {
       if (err) return res.status(500).send('Terjadi kesalahan pada server.');
       const records = (rows || []).map((row) => ({
         ...row,
@@ -525,8 +537,13 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
   
   // Admin Detail & Approval Page (auto-syncs legacy LPJ into surat_tugas_lpj if missing)
   router.get('/admin/operasional/surat-tugas/detail/:id', requireOperasionalAuth, (req, res) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
     db.get('SELECT * FROM surat_tugas WHERE id = ?', [req.params.id], (err, row) => {
       if (err || !row) return res.status(404).send('Surat Tugas tidak ditemukan.');
+      if (!isSuper && row.created_by_id !== (user ? user.id : -1)) {
+        return res.status(403).send('Akses ditolak: Surat Tugas ini bukan milik akun Anda.');
+      }
       db.all('SELECT * FROM surat_tugas_lpj WHERE surat_tugas_id = ? ORDER BY id ASC', [row.id], (lpjErr, lpjRows) => {
         const list = (!lpjErr && Array.isArray(lpjRows)) ? lpjRows : [];
         if (list.length === 0 && row.lpj_diisi === 1) {
@@ -815,7 +832,13 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
   
   // Export All Surat Tugas Excel (Protected)
   router.get('/api/operasional/surat-tugas/export/excel', requireOperasionalAuth, (req, res) => {
-    db.all('SELECT * FROM surat_tugas ORDER BY id DESC', [], async (err, rows) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+    const sql = isSuper
+      ? 'SELECT * FROM surat_tugas ORDER BY id DESC'
+      : 'SELECT * FROM surat_tugas WHERE created_by_id = ? ORDER BY id DESC';
+    const params = isSuper ? [] : [user ? user.id : -1];
+    db.all(sql, params, async (err, rows) => {
       if (err) return res.status(500).send('Terjadi kesalahan pada server.');
   
       try {

@@ -427,13 +427,27 @@ async function createSelfieLog(payload = {}, user = {}) {
   });
 }
 
-function listSelfieLogs({ limit = 100, username = '' } = {}) {
+function listSelfieLogs({ limit = 100, username = '', userId = null } = {}) {
   return new Promise((resolve) => {
     const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
-    if (username) {
+    const hasUid = Number.isFinite(Number(userId)) && Number(userId) > 0;
+    const cleanUser = String(username || '').trim();
+    if (hasUid && cleanUser) {
+      db.all(
+        'SELECT * FROM selfie_attendance_logs WHERE (user_id = ? OR username = ?) ORDER BY tanggal DESC, waktu DESC, id DESC LIMIT ?',
+        [Number(userId), cleanUser, safeLimit],
+        (err, rows) => resolve(err ? [] : (rows || []))
+      );
+    } else if (hasUid) {
+      db.all(
+        'SELECT * FROM selfie_attendance_logs WHERE user_id = ? ORDER BY tanggal DESC, waktu DESC, id DESC LIMIT ?',
+        [Number(userId), safeLimit],
+        (err, rows) => resolve(err ? [] : (rows || []))
+      );
+    } else if (cleanUser) {
       db.all(
         'SELECT * FROM selfie_attendance_logs WHERE username = ? ORDER BY tanggal DESC, waktu DESC, id DESC LIMIT ?',
-        [username, safeLimit],
+        [cleanUser, safeLimit],
         (err, rows) => resolve(err ? [] : (rows || []))
       );
     } else {

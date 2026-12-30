@@ -16,7 +16,13 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
   
   // PO Admin Dashboard
   router.get('/admin/operasional/po', requireOperasionalAuth, (req, res) => {
-    db.all('SELECT * FROM purchase_orders ORDER BY id DESC', [], (err, rows) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+    const sql = isSuper
+      ? 'SELECT * FROM purchase_orders ORDER BY id DESC'
+      : 'SELECT * FROM purchase_orders WHERE created_by_id = ? ORDER BY id DESC';
+    const params = isSuper ? [] : [user ? user.id : -1];
+    db.all(sql, params, (err, rows) => {
       if (err) return res.status(500).send('Terjadi kesalahan pada server.');
       const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
       const host = req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000';
@@ -85,8 +91,8 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
         subtotal, ppn_persen, ppn_nominal, diskon_nominal, total_netto, catatan_syarat,
         dibuat_oleh_nama, dibuat_oleh_jabatan, signature_dibuat,
         disetujui_oleh_nama, disetujui_oleh_jabatan,
-        vendor_konfirmasi_nama, vendor_konfirmasi_jabatan, share_token
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        vendor_konfirmasi_nama, vendor_konfirmasi_jabatan, share_token, created_by_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
   
     const params = [
@@ -115,7 +121,8 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
       body.disetujui_oleh_jabatan || 'Finance Manager',
       body.vendor_konfirmasi_nama || body.vendor_nama || '',
       body.vendor_konfirmasi_jabatan || 'Perwakilan Resmi',
-      body.share_token || ''
+      body.share_token || '',
+      req.session && req.session.user ? req.session.user.id : null
     ];
   
     db.run(sql, params, function(err) {
@@ -162,8 +169,13 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
   
   // PO Detail View
   router.get('/admin/operasional/po/detail/:id', requireOperasionalAuth, (req, res) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
     db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], (err, row) => {
       if (err || !row) return res.status(404).send('Purchase Order tidak ditemukan.');
+      if (!isSuper && row.created_by_id !== (user ? user.id : -1)) {
+        return res.status(403).send('Akses ditolak: Purchase Order ini bukan milik akun Anda.');
+      }
       res.render('po_detail', { po: row, user: req.session.user });
     });
   });
@@ -174,25 +186,33 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
     if (!status_po) {
       return res.status(400).json({ error: 'Status PO diperlukan' });
     }
-    db.run(
-      'UPDATE purchase_orders SET status_po = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-      [status_po, req.params.id],
-      function(err) {
-        if (err) return res.status(500).json({ error: 'Terjadi kesalahan pada server.' });
-  
-        // Sinkronkan pembaruan status ke Rekap IT
-        db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], (getErr, row) => {
-          if (!getErr && row) {
-            syncPOToITExpenses(row, req.params.id);
-          }
-        });
-  
-        if (req.headers.accept && req.headers.accept.includes('application/json')) {
-          return res.json({ success: true, message: 'Status PO berhasil diperbarui', status_po });
-        }
-        res.redirect('/admin/operasional/po/detail/' + req.params.id);
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+    db.get('SELECT created_by_id FROM purchase_orders WHERE id = ?', [req.params.id], (findErr, existing) => {
+      if (findErr || !existing) return res.status(404).json({ error: 'Purchase Order tidak ditemukan.' });
+      if (!isSuper && existing.created_by_id !== (user ? user.id : -1)) {
+        return res.status(403).json({ error: 'Akses ditolak: Purchase Order ini bukan milik akun Anda.' });
       }
-    );
+      db.run(
+        'UPDATE purchase_orders SET status_po = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        [status_po, req.params.id],
+        function(err) {
+          if (err) return res.status(500).json({ error: 'Terjadi kesalahan pada server.' });
+    
+          // Sinkronkan pembaruan status ke Rekap IT
+          db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], (getErr, row) => {
+            if (!getErr && row) {
+              syncPOToITExpenses(row, req.params.id);
+            }
+          });
+    
+          if (req.headers.accept && req.headers.accept.includes('application/json')) {
+            return res.json({ success: true, message: 'Status PO berhasil diperbarui', status_po });
+          }
+          res.redirect('/admin/operasional/po/detail/' + req.params.id);
+        }
+      );
+    });
   });
   
   // Delete PO (Super Admin Only)
@@ -211,8 +231,13 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
   
   // Export Official PO PDF
   router.get('/api/operasional/po/export/pdf/:id', limitPdf, requireOperasionalAuth, (req, res) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
     db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], async (err, row) => {
       if (err || !row) return res.status(404).send('Purchase Order tidak ditemukan.');
+      if (!isSuper && row.created_by_id !== (user ? user.id : -1)) {
+        return res.status(403).send('Akses ditolak: Purchase Order ini bukan milik akun Anda.');
+      }
   
       try {
         const pdfBuffer = await generatePOPDF(row);
@@ -229,7 +254,13 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
   
   // Export All POs Excel
   router.get('/api/operasional/po/export/excel', requireOperasionalAuth, (req, res) => {
-    db.all('SELECT * FROM purchase_orders ORDER BY id DESC', [], async (err, rows) => {
+    const user = req.session && req.session.user;
+    const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+    const sql = isSuper
+      ? 'SELECT * FROM purchase_orders ORDER BY id DESC'
+      : 'SELECT * FROM purchase_orders WHERE created_by_id = ? ORDER BY id DESC';
+    const params = isSuper ? [] : [user ? user.id : -1];
+    db.all(sql, params, async (err, rows) => {
       if (err) return res.status(500).send('Terjadi kesalahan pada server.');
   
       try {

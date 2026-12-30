@@ -301,9 +301,12 @@ db.serialize(() => {
       "ALTER TABLE pengajuan_barang ADD COLUMN tgl_mengetahui_3 TEXT",
       "ALTER TABLE pengajuan_barang ADD COLUMN menyetujui_owner TEXT DEFAULT 'Owner'",
       "ALTER TABLE pengajuan_barang ADD COLUMN status_menyetujui_owner TEXT DEFAULT 'Pending'",
-      "ALTER TABLE pengajuan_barang ADD COLUMN tgl_menyetujui_owner TEXT"
+      "ALTER TABLE pengajuan_barang ADD COLUMN tgl_menyetujui_owner TEXT",
+      "ALTER TABLE pengajuan_barang ADD COLUMN created_by_id INTEGER DEFAULT NULL"
     ];
     columns.forEach(sql => db.run(sql, () => {}));
+    try { sqlite.exec("ALTER TABLE pengajuan_barang ADD COLUMN created_by_id INTEGER DEFAULT NULL;"); } catch (e) {}
+    try { sqlite.exec("ALTER TABLE purchase_orders ADD COLUMN created_by_id INTEGER DEFAULT NULL;"); } catch (e) {}
   });
 
   // Operasional: Purchase Orders Table
@@ -438,6 +441,7 @@ db.serialize(() => {
     try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN gm_jabatan TEXT DEFAULT 'GENERAL MANAGER';"); } catch (e) {}
     try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN bukti_files_json TEXT DEFAULT '[]';"); } catch (e) {}
     try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN signers_json TEXT DEFAULT '[]';"); } catch (e) {}
+    try { sqlite.exec("ALTER TABLE surat_tugas ADD COLUMN created_by_id INTEGER DEFAULT NULL;"); } catch (e) {}
   });
 
   // Per-Person LPJ Table (1 Surat Tugas -> Many LPJ, 1 per assigned person)
@@ -586,6 +590,9 @@ db.serialize(() => {
       } catch (e) {
         // column already exists
       }
+      try {
+        sqlite.exec('ALTER TABLE it_expenses ADD COLUMN created_by_id INTEGER DEFAULT NULL;');
+      } catch (e) {}
     }
   });
 
@@ -736,6 +743,9 @@ db.serialize(() => {
     )
   `, (err) => {
     if (!err) {
+      try {
+        sqlite.exec('ALTER TABLE hr_memos ADD COLUMN created_by_id INTEGER DEFAULT NULL;');
+      } catch (e) {}
       try {
         sqlite.exec('CREATE INDEX IF NOT EXISTS idx_hr_memos_tanggal ON hr_memos(tanggal);');
       } catch (e) {}

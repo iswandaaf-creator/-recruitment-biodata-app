@@ -1190,8 +1190,8 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
       mengetahui_2, status_mengetahui_2,
       mengetahui_3, status_mengetahui_3,
       menyetujui_owner, status_menyetujui_owner,
-      menyetujui_1, menyetujui_2, status_approval, share_token
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      menyetujui_1, menyetujui_2, status_approval, share_token, created_by_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   const params = [
@@ -1266,10 +1266,11 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
     'Christian Octo',
     'Aldo Widarta',
     'Menunggu Approval',
-    crypto.randomBytes(16).toString('hex')
+    crypto.randomBytes(16).toString('hex'),
+    req.session && req.session.user ? req.session.user.id : null
   ];
 
-  const baShareToken = params[params.length - 1];
+  const baShareToken = params[params.length - 2];
   db.run(sql, params, function (err) {
     if (err) {
       console.error('Error inserting pengajuan_barang:', err);
@@ -1288,11 +1289,19 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
 
 // Admin Operasional Dashboard (Protected)
 app.get('/admin/operasional', requireOperasionalAuth, (req, res) => {
+  const user = req.session && req.session.user;
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+  const sql = isSuper
+    ? `SELECT id, no_ba, tanggal_pengajuan, outlet_divisi, departemen, pic_pengajuan,
+              prioritas, nama_barang, status_barang, total_estimasi, status_approval
+       FROM pengajuan_barang ORDER BY id DESC`
+    : `SELECT id, no_ba, tanggal_pengajuan, outlet_divisi, departemen, pic_pengajuan,
+              prioritas, nama_barang, status_barang, total_estimasi, status_approval
+       FROM pengajuan_barang WHERE created_by_id = ? ORDER BY id DESC`;
+  const params = isSuper ? [] : [user ? user.id : -1];
   db.all(
-    `SELECT id, no_ba, tanggal_pengajuan, outlet_divisi, departemen, pic_pengajuan,
-            prioritas, nama_barang, status_barang, total_estimasi, status_approval
-     FROM pengajuan_barang ORDER BY id DESC`,
-    [],
+    sql,
+    params,
     (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');
     const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
@@ -1304,8 +1313,13 @@ app.get('/admin/operasional', requireOperasionalAuth, (req, res) => {
 
 // Admin Operasional Detail View (Protected)
 app.get('/admin/operasional/detail/:id', requireOperasionalAuth, (req, res) => {
+  const user = req.session && req.session.user;
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
   db.get('SELECT * FROM pengajuan_barang WHERE id = ?', [req.params.id], (err, row) => {
     if (err || !row) return res.status(404).send('Berita Acara tidak ditemukan.');
+    if (!isSuper && row.created_by_id !== (user ? user.id : -1)) {
+      return res.status(403).send('Akses ditolak: Berita Acara ini bukan milik akun Anda.');
+    }
     res.render('operasional_detail', { item: row, user: req.session.user });
   });
 });
@@ -1313,8 +1327,13 @@ app.get('/admin/operasional/detail/:id', requireOperasionalAuth, (req, res) => {
 // Admin Operasional Update Status & Treatment (Protected)
 app.post('/admin/operasional/update/:id', requireOperasionalAuth, (req, res) => {
   const body = req.body;
+  const user = req.session && req.session.user;
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
   db.get('SELECT * FROM pengajuan_barang WHERE id = ?', [req.params.id], (findErr, existing) => {
     if (findErr || !existing) return res.status(404).send('Berita Acara tidak ditemukan.');
+    if (!isSuper && existing.created_by_id !== (user ? user.id : -1)) {
+      return res.status(403).send('Akses ditolak: Berita Acara ini bukan milik akun Anda.');
+    }
 
     const sql = `
       UPDATE pengajuan_barang SET
@@ -1403,7 +1422,13 @@ app.get('/api/operasional/export/pdf/:id', pdfExportLimiter, (req, res) => {
 
 // Export Operasional Excel All BA (Protected)
 app.get('/api/operasional/export/excel', requireOperasionalAuth, (req, res) => {
-  db.all('SELECT * FROM pengajuan_barang ORDER BY id DESC', [], async (err, rows) => {
+  const user = req.session && req.session.user;
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+  const sql = isSuper
+    ? 'SELECT * FROM pengajuan_barang ORDER BY id DESC'
+    : 'SELECT * FROM pengajuan_barang WHERE created_by_id = ? ORDER BY id DESC';
+  const params = isSuper ? [] : [user ? user.id : -1];
+  db.all(sql, params, async (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
     try {
@@ -1577,8 +1602,14 @@ app.use(require('./routes/suratTugas')({ publicFormLimiter, pdfExportLimiter, ve
 
 // Dashboard Rekap Pembelanjaan IT (Mendukung Multi-Item per Vendor & Berbasis Outlet)
 app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
+  const user = req.session && req.session.user;
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+  const sql = isSuper
+    ? 'SELECT * FROM it_expenses ORDER BY tanggal DESC, id DESC'
+    : 'SELECT * FROM it_expenses WHERE (created_by_id = ? OR (created_by_id IS NULL AND created_by = ?)) ORDER BY tanggal DESC, id DESC';
+  const params = isSuper ? [] : [user ? user.id : -1, user ? user.username : ''];
   // PO telah disinkronisasi saat server booting dan setiap mutasi PO
-  db.all('SELECT * FROM it_expenses ORDER BY tanggal DESC, id DESC', [], async (err, rows) => {
+  db.all(sql, params, async (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
     const expenses = (rows || []).map(row => {
@@ -1744,13 +1775,14 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
       INSERT INTO it_expenses (
         no_transaksi, tanggal, nama_barang, kategori, unit_outlet,
         qty, satuan, harga_satuan, total_biaya,
-        vendor_toko, metode_bayar, status_bayar, bukti_transaksi, keterangan, items_json, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        vendor_toko, metode_bayar, status_bayar, bukti_transaksi, keterangan, items_json, created_by, created_by_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       finalNo, tanggal || new Date().toISOString().slice(0, 10), mainNama, mainKat, unit_outlet || 'Kantor Pusat Semarang',
       totalQty, 'Item', items[0] ? items[0].harga : totalBiaya, totalBiaya,
       vendor_toko || '', metode_bayar || 'Transfer Bank', status_bayar || 'Lunas',
-      bukti_transaksi || '', keterangan || '', JSON.stringify(items), req.session.user.username || 'it'
+      bukti_transaksi || '', keterangan || '', JSON.stringify(items), req.session.user.username || 'it',
+      req.session && req.session.user ? req.session.user.id : null
     ], (err) => {
       if (err) {
         console.error('Error insert IT expense:', err);
@@ -1823,18 +1855,23 @@ app.post('/api/it/expenses/update/:id', requireAuth, requireITAuth, (req, res) =
     : (items[0] ? items[0].nama : 'Kebutuhan IT');
   const mainKat = items[0] ? items[0].kategori : 'Jaringan & Network';
 
+  const user = req.session && req.session.user;
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+  const whereOwner = isSuper ? '' : ' AND (created_by_id = ? OR (created_by_id IS NULL AND created_by = ?))';
+  const ownerParams = isSuper ? [] : [user ? user.id : -1, user ? user.username : ''];
+
   db.run(`
     UPDATE it_expenses SET
       no_transaksi = ?, tanggal = ?, nama_barang = ?, kategori = ?, unit_outlet = ?,
       qty = ?, satuan = ?, harga_satuan = ?, total_biaya = ?,
       vendor_toko = ?, metode_bayar = ?, status_bayar = ?, bukti_transaksi = ?,
       keterangan = ?, items_json = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
+    WHERE id = ?${whereOwner}
   `, [
     no_transaksi, tanggal, mainNama, mainKat, unit_outlet,
     totalQty, 'Item', items[0] ? items[0].harga : totalBiaya, totalBiaya,
     vendor_toko, metode_bayar, status_bayar, bukti_transaksi,
-    keterangan, JSON.stringify(items), targetId
+    keterangan, JSON.stringify(items), targetId, ...ownerParams
   ], (err) => {
     if (err) {
       console.error('Error update IT expense:', err);
@@ -1847,7 +1884,13 @@ app.post('/api/it/expenses/update/:id', requireAuth, requireITAuth, (req, res) =
 // API: Delete Belanja IT
 app.post('/api/it/expenses/delete/:id', requireAuth, requireITAuth, (req, res) => {
   const targetId = parseInt(req.params.id, 10);
-  db.run('DELETE FROM it_expenses WHERE id = ?', [targetId], (err) => {
+  const user = req.session && req.session.user;
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+  const sql = isSuper
+    ? 'DELETE FROM it_expenses WHERE id = ?'
+    : 'DELETE FROM it_expenses WHERE id = ? AND (created_by_id = ? OR (created_by_id IS NULL AND created_by = ?))';
+  const params = isSuper ? [targetId] : [targetId, user ? user.id : -1, user ? user.username : ''];
+  db.run(sql, params, (err) => {
     if (err) {
       return res.redirect('/admin/it?error=' + encodeURIComponent('Gagal menghapus: ' + 'Terjadi kesalahan pada server.'));
     }
@@ -1958,7 +2001,7 @@ app.post('/api/it/ai/scan-invoice', aiScanLimiter, requireAuth, requireITAuth, h
 });
 
 // Helper for IT filter query
-function buildITFilterQuery(query) {
+function buildITFilterQuery(query, user) {
   const selectedOutlet = query.outlet;
   const selectedVendor = query.vendor;
   const startDate = query.start_date;
@@ -1968,6 +2011,12 @@ function buildITFilterQuery(query) {
 
   let sql = 'SELECT * FROM it_expenses WHERE 1=1';
   let params = [];
+
+  const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
+  if (user && !isSuper) {
+    sql += ' AND (created_by_id = ? OR (created_by_id IS NULL AND created_by = ?))';
+    params.push(user.id || -1, user.username || '');
+  }
 
   if (selectedOutlet && selectedOutlet !== 'ALL' && selectedOutlet !== 'Semua Outlet') {
     sql += ' AND unit_outlet = ?';
@@ -2016,7 +2065,7 @@ function buildITFilterQuery(query) {
 
 // API: Export Rekap Pembelanjaan IT to Excel (Mendukung Filter per Outlet, Tanggal, Item)
 app.get('/api/it/export/excel', requireAuth, requireITAuth, (req, res) => {
-  const { sql, params, filterOptions } = buildITFilterQuery(req.query);
+  const { sql, params, filterOptions } = buildITFilterQuery(req.query, req.session && req.session.user);
 
   db.all(sql, params, async (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');
@@ -2037,7 +2086,7 @@ app.get('/api/it/export/excel', requireAuth, requireITAuth, (req, res) => {
 
 // API: Export Rekap Pembelanjaan IT to PDF (Mendukung Filter per Outlet, Tanggal, Item)
 app.get('/api/it/export/pdf', pdfExportLimiter, requireAuth, requireITAuth, (req, res) => {
-  const { sql, params, filterOptions } = buildITFilterQuery(req.query);
+  const { sql, params, filterOptions } = buildITFilterQuery(req.query, req.session && req.session.user);
 
   db.all(sql, params, async (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');

@@ -305,6 +305,10 @@ function startTicket(ticketId, techUser = {}) {
   const ticket = db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
   if (!ticket) throw new Error('Ticket tidak ditemukan.');
   if (ticket.status === 'Closed') throw new Error('Ticket sudah Closed.');
+  const role = String(techUser.role || '').toLowerCase().trim();
+  if (role !== 'superadmin' && ticket.assigned_to_id && Number(ticket.assigned_to_id) !== Number(techUser.id)) {
+    throw new Error('Akses ditolak: Ticket ini sudah ditugaskan ke teknisi lain.');
+  }
 
   db.sqlite.prepare(
     `UPDATE tickets
@@ -328,6 +332,10 @@ function closeTicket(ticketId, payload = {}, techUser = {}) {
   const tid = parseInt(ticketId, 10);
   const ticket = db.sqlite.prepare('SELECT * FROM tickets WHERE id = ?').get(tid);
   if (!ticket) throw new Error('Ticket tidak ditemukan.');
+  const role = String(techUser.role || '').toLowerCase().trim();
+  if (role !== 'superadmin' && ticket.assigned_to_id && Number(ticket.assigned_to_id) !== Number(techUser.id)) {
+    throw new Error('Akses ditolak: Ticket ini sudah ditugaskan ke teknisi lain.');
+  }
 
   if (!payload.foto_penyelesaian) {
     throw new Error('Foto laporan penyelesaian wajib diunggah sebelum menutup ticket.');
@@ -366,19 +374,19 @@ function listTicketsForUser(user = {}, { status = '', target_divisi = '', limit 
   const params = [];
 
   if (role === 'it') {
-    where.push(`(t.target_divisi = 'IT' OR t.assigned_to_id = ?)`);
-    params.push(user.id || -1);
+    where.push(`(t.created_by_id = ? OR t.assigned_to_id = ? OR (t.target_divisi = 'IT' AND t.assigned_to_id IS NULL))`);
+    params.push(user.id || -1, user.id || -1);
   } else if (role === 'engineer') {
-    where.push(`(t.target_divisi = 'Engineer' OR t.assigned_to_id = ?)`);
-    params.push(user.id || -1);
-  } else if (!['superadmin', 'admin_lv2', 'manager_me', 'general_manager', 'operasional', 'admin_operasional'].includes(role)) {
-    // Head / Leader / HR / FAT see tickets they created or for their outlet
+    where.push(`(t.created_by_id = ? OR t.assigned_to_id = ? OR (t.target_divisi = 'Engineer' AND t.assigned_to_id IS NULL))`);
+    params.push(user.id || -1, user.id || -1);
+  } else if (!['superadmin', 'admin_lv2', 'manager_me', 'general_manager'].includes(role)) {
+    // Operasional / Head / Leader / HR / FAT / Admin see tickets they created, assigned to them, or for their outlet
     if (user.nama_outlet) {
-      where.push(`(t.created_by_id = ? OR LOWER(t.outlet) = LOWER(?))`);
-      params.push(user.id || -1, user.nama_outlet);
+      where.push(`(t.created_by_id = ? OR t.assigned_to_id = ? OR LOWER(t.outlet) = LOWER(?))`);
+      params.push(user.id || -1, user.id || -1, user.nama_outlet);
     } else {
-      where.push(`t.created_by_id = ?`);
-      params.push(user.id || -1);
+      where.push(`(t.created_by_id = ? OR t.assigned_to_id = ?)`);
+      params.push(user.id || -1, user.id || -1);
     }
   }
 
@@ -427,6 +435,28 @@ function listAssignableTechnicians() {
     });
 }
 
+function canUserViewTicket(user = {}, ticket = {}) {
+  if (!user || !ticket) return false;
+  const role = String(user.role || '').toLowerCase().trim();
+  if (['superadmin', 'admin_lv2', 'manager_me', 'general_manager'].includes(role)) {
+    return true;
+  }
+  const uid = Number(user.id || -1);
+  if (Number(ticket.created_by_id) === uid || Number(ticket.assigned_to_id) === uid) {
+    return true;
+  }
+  if (role === 'it' && ticket.target_divisi === 'IT' && !ticket.assigned_to_id) {
+    return true;
+  }
+  if (role === 'engineer' && ticket.target_divisi === 'Engineer' && !ticket.assigned_to_id) {
+    return true;
+  }
+  if (user.nama_outlet && ticket.outlet && String(ticket.outlet).toLowerCase() === String(user.nama_outlet).toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
 function getTicketById(ticketId) {
   const tid = parseInt(ticketId, 10);
   if (!Number.isFinite(tid)) return null;
@@ -438,6 +468,7 @@ module.exports = {
   TICKET_DIR,
   getTicketPermissions,
   getTicketById,
+  canUserViewTicket,
   createTicket,
   assignTicket,
   startTicket,

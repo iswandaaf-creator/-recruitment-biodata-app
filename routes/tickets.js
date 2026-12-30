@@ -11,6 +11,7 @@ const {
   TICKET_DIR,
   getTicketPermissions,
   getTicketById,
+  canUserViewTicket,
   createTicket,
   assignTicket,
   startTicket,
@@ -144,6 +145,9 @@ module.exports = function createTicketRoutes() {
       if (!ticket) {
         return res.status(404).send('Ticket tidak ditemukan.');
       }
+      if (!canUserViewTicket(req.session.user, ticket)) {
+        return res.status(403).send('<h3>403 Forbidden: Ticket ini bukan milik akun Anda.</h3><a href="/admin/tickets">Kembali</a>');
+      }
       res.render('ticket_report', {
         user: req.session.user,
         ticket
@@ -195,6 +199,11 @@ module.exports = function createTicketRoutes() {
 
   // Ticket completion photo serving
   router.get('/api/tickets/photo/:filename', (req, res) => {
+    const webUser = req.session && req.session.user ? req.session.user : null;
+    const auth = String(req.headers.authorization || '');
+    const bearerUser = auth.startsWith('Bearer ') ? getUserByMobileToken(auth.slice(7).trim()) : null;
+    const currentUser = webUser || bearerUser;
+    if (!currentUser) return res.status(401).send('Unauthorized');
     const safeName = path.basename(String(req.params.filename || ''));
     if (!safeName) return res.status(400).send('Invalid filename');
     const filePath = path.join(TICKET_DIR, safeName);
