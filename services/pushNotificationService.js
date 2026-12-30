@@ -96,8 +96,64 @@ async function sendPushToAll({ title, body, data = {}, channelId = 'updates' } =
   return dispatchExpoMessages(messages);
 }
 
+function getNtfyConfig() {
+  const baseUrl = String(process.env.NTFY_BASE_URL || 'https://ntfy.sh').replace(/\/+$/, '');
+  const prefix = String(process.env.NTFY_TOPIC_PREFIX || 'kov-internal-9c4e7a').trim();
+  return {
+    baseUrl,
+    prefix,
+    topics: {
+      engineer: `${prefix}-eng`,
+      it: `${prefix}-it`,
+      manager: `${prefix}-mgr`
+    }
+  };
+}
+
+function getNtfyTopicsForUser(perms = {}, user = {}) {
+  const cfg = getNtfyConfig();
+  const role = String(user.role || '').toLowerCase();
+  const div = String(user.divisi || user.reviewer_divisions || '').toLowerCase();
+  const list = [];
+  if (perms.canHandleTicket) {
+    if (role === 'it' || /\bit\b/.test(div)) {
+      list.push({ label: 'Notif Ticket & JO IT', topic: cfg.topics.it, url: `${cfg.baseUrl}/${cfg.topics.it}` });
+    } else {
+      list.push({ label: 'Notif Ticket & JO Engineer', topic: cfg.topics.engineer, url: `${cfg.baseUrl}/${cfg.topics.engineer}` });
+    }
+  }
+  if (perms.canManageTicket) {
+    list.push({ label: 'Notif Semua Ticket (Manager)', topic: cfg.topics.manager, url: `${cfg.baseUrl}/${cfg.topics.manager}` });
+  }
+  return { baseUrl: cfg.baseUrl, topics: list };
+}
+
+async function sendNtfyPush({ topic, title, message, priority = 4, tags = 'wrench,bell', clickUrl = 'https://internal.kovgroups.com/admin/tickets' } = {}) {
+  if (!topic || !message) return { skipped: true };
+  const cfg = getNtfyConfig();
+  try {
+    const res = await fetch(`${cfg.baseUrl}/${encodeURIComponent(topic)}`, {
+      method: 'POST',
+      headers: {
+        Title: String(title || 'KOV Internal Ticket').slice(0, 120),
+        Priority: String(priority),
+        Tags: String(tags),
+        Click: String(clickUrl)
+      },
+      body: String(message)
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (err) {
+    console.warn('[NTFY] Gagal kirim notifikasi ntfy:', err?.message || err);
+    return { ok: false };
+  }
+}
+
 module.exports = {
   registerPushToken,
   sendPushToUsers,
-  sendPushToAll
+  sendPushToAll,
+  getNtfyConfig,
+  getNtfyTopicsForUser,
+  sendNtfyPush
 };

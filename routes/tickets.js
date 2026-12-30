@@ -20,13 +20,25 @@ const {
 } = require('../services/ticketService');
 const {
   registerPushToken,
-  sendPushToUsers
+  sendPushToUsers,
+  getNtfyConfig,
+  getNtfyTopicsForUser,
+  sendNtfyPush
 } = require('../services/pushNotificationService');
 const { sendTicketNotificationEmail } = require('../services/mailService');
 
 function notifyOnTicketCreated(ticket) {
   if (!ticket) return;
   sendTicketNotificationEmail({ ticket, eventLabel: 'Ticket Baru Dibuka' }).catch(() => {});
+  const cfg = getNtfyConfig();
+  const isIt = String(ticket.target_divisi || '').toLowerCase() === 'it';
+  const targetTopic = isIt ? cfg.topics.it : cfg.topics.engineer;
+  const prio = ticket.prioritas === 'Urgent' ? 5 : 4;
+  const ntfyTitle = `${ticket.assigned_to_id ? 'Job Order' : 'Ticket Baru'} ${ticket.target_divisi}: ${ticket.no_ticket}`;
+  const ntfyMsg = `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet}\n${ticket.judul}`;
+  sendNtfyPush({ topic: targetTopic, title: ntfyTitle, message: ntfyMsg, priority: prio, clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report` }).catch(() => {});
+  sendNtfyPush({ topic: cfg.topics.manager, title: ntfyTitle, message: ntfyMsg, priority: prio, clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report` }).catch(() => {});
+
   if (ticket.assigned_to_id) {
     sendPushToUsers([ticket.assigned_to_id], {
       title: `Job Order ${ticket.target_divisi}: ${ticket.no_ticket}`,
@@ -49,6 +61,15 @@ function notifyOnTicketCreated(ticket) {
 function notifyOnTicketAssigned(ticket) {
   if (!ticket || !ticket.assigned_to_id) return;
   sendTicketNotificationEmail({ ticket, eventLabel: 'Penugasan Job Order (JO)' }).catch(() => {});
+  const cfg = getNtfyConfig();
+  const isIt = String(ticket.target_divisi || '').toLowerCase() === 'it';
+  sendNtfyPush({
+    topic: isIt ? cfg.topics.it : cfg.topics.engineer,
+    title: `Job Order Baru: ${ticket.no_ticket}`,
+    message: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul} (Teknisi: ${ticket.assigned_to_nama || ticket.assigned_to_username})`,
+    priority: ticket.prioritas === 'Urgent' ? 5 : 4,
+    clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report`
+  }).catch(() => {});
   sendPushToUsers([ticket.assigned_to_id], {
     title: `Job Order Baru: ${ticket.no_ticket}`,
     body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
@@ -192,12 +213,14 @@ module.exports = function createTicketRoutes() {
       const target_divisi = String(req.query.target_divisi || '').trim();
       const tickets = listTicketsForUser(req.mobileUser, { status, target_divisi, limit: 120 });
       const technicians = perms.canManageTicket ? listAssignableTechnicians() : [];
+      const ntfy = getNtfyTopicsForUser(perms, req.mobileUser);
       res.json({
         success: true,
         permissions: perms,
         tickets,
         technicians,
-        outlets: KOV_WHIMS_OUTLETS
+        outlets: KOV_WHIMS_OUTLETS,
+        ntfy
       });
     } catch (err) {
       handleError(res, err);
