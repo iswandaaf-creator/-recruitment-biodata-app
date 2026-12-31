@@ -86,8 +86,10 @@ test('karyawanWorkspaceService unit normalization', async (t) => {
         { id: 50, username: 'andhika.old', nama: 'ANDHIKA WRP', role: 'karyawan', account_status: 'active', employee_id: 2, employee_no: 'R', nama_outlet: 'KOV HERITAGE' }
       ],
       dbSchedules: [
-        { id: 1, employee_id: 1, nama_outlet: 'KOV HERITAGE', periode_label: '28 senin - 3 minggu', senin: 'M M-Morning Saving...', selasa: 'OFF OFF Saving...', rabu: 'Pilih Pilih Saving...', kamis: 'MN MN-Midnight Saving...', jumat: 'Evening', sabtu: 'Evening', minggu: 'Morning' },
-        { id: 2, employee_id: 3, nama_outlet: 'Perusahaan 1', periode_label: '28 senin - 3 minggu', senin: 'Morning' }
+        { id: 1, employee_id: null, employee_name_raw: 'SINTA Bar KOV HERITAGE', nama_outlet: '', periode_label: '28 senin - 3 minggu', senin: '-', selasa: '-' },
+        { id: 2, employee_id: 1, nama_outlet: 'KOV HERITAGE', periode_label: '28 senin - 3 minggu', senin: '-', selasa: '-' },
+        { id: 10, employee_id: 1, nama_outlet: 'KOV HERITAGE', periode_label: '28 senin - 3 minggu', senin: 'M M-Morning Saving...', selasa: 'OFF OFF Saving...', rabu: 'Pilih Pilih Saving...', kamis: 'MN MN-Midnight Saving...', jumat: 'Evening', sabtu: 'Evening', minggu: 'Morning' },
+        { id: 11, employee_id: 3, nama_outlet: 'Perusahaan 1', periode_label: '28 senin - 3 minggu', senin: 'Morning' }
       ],
       workingHours: [
         { nama_outlet: 'KOV HERITAGE', nama_jadwal: 'Morning', kode: 'M', jam_masuk: '07:00', jam_keluar: '16:00', terkait_dengan: 'KOV HERITAGE->Bar' },

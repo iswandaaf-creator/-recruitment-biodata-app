@@ -206,6 +206,19 @@ function deduplicateWorkingHoursCatalog(workingHours = []) {
   return Array.from(seen.values()).sort((a, b) => a.outlet.localeCompare(b.outlet) || a.nama_jadwal.localeCompare(b.nama_jadwal));
 }
 
+function hasAnyShiftDay(row) {
+  return DAY_COLS.some((d) => Boolean(cleanScheduleShiftName(row?.[d])));
+}
+
+function sortSchedulesByPriority(dbSchedules = []) {
+  return [...dbSchedules].sort((a, b) => {
+    const scoreA = (hasAnyShiftDay(a) ? 4 : 0) + (a.employee_id ? 2 : 0);
+    const scoreB = (hasAnyShiftDay(b) ? 4 : 0) + (b.employee_id ? 2 : 0);
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
+}
+
 function buildKaryawanWorkspaceData({
   employees = [],
   employeeAccounts = [],
@@ -230,9 +243,11 @@ function buildKaryawanWorkspaceData({
     }
   }
 
-  // Index dbSchedules by employee_id
+  const orderedSchedules = sortSchedulesByPriority(dbSchedules);
+
+  // Index dbSchedules by employee_id (preferring populated, linked, newest row)
   const schedByEmpId = new Map();
-  for (const s of dbSchedules) {
+  for (const s of orderedSchedules) {
     if (s.employee_id && !schedByEmpId.has(Number(s.employee_id))) {
       schedByEmpId.set(Number(s.employee_id), s);
     }
@@ -323,16 +338,16 @@ function buildKaryawanWorkspaceData({
 
   const lookup = buildEmployeeLookup(normalizedEmployees);
 
-  // Build normalized weekly schedules (clean DB source only — zero "M M-Morning Saving..." clutter)
+  // Build normalized weekly schedules (clean deduplicated DB source only — zero "M M-Morning Saving..." or unlinked ghost rows)
   const cleanSchedules = [];
+  const seenSchedKeys = new Set();
   let schedPeriodLabel = '';
-  for (const s of dbSchedules) {
+  for (const s of orderedSchedules) {
     const matchedEmp = s.employee_id ? lookup.byId.get(Number(s.employee_id)) : null;
     const parsedMeta = parseAttendAppNameMeta(s.employee_name_raw || '');
     const outlet = cleanVal(matchedEmp?.nama_outlet || s.nama_outlet || parsedMeta.outlet, 'KOV Group');
     const nama = cleanVal(matchedEmp?.nama_resmi || parsedMeta.nama || s.employee_name_raw, '');
     if (isDummyCompanyOrEmployee(outlet, nama)) continue;
-    if (!schedPeriodLabel && s.periode_label) schedPeriodLabel = s.periode_label;
 
     const days = {};
     let hasAnyDay = false;
@@ -341,6 +356,17 @@ function buildKaryawanWorkspaceData({
       if (cleanedShift) hasAnyDay = true;
       days[d] = cleanedShift || '—';
     }
+    // Skip legacy pre-migration unlinked ghost rows without any shift data
+    if (!matchedEmp && !s.employee_id && !hasAnyDay) continue;
+
+    const dedupKey = matchedEmp
+      ? `emp:${matchedEmp.id}`
+      : (s.employee_id ? `emp:${s.employee_id}` : `name:${outlet.toLowerCase()}::${normMatchKey(nama)}`);
+    if (seenSchedKeys.has(dedupKey)) continue;
+    seenSchedKeys.add(dedupKey);
+
+    if (!schedPeriodLabel && s.periode_label) schedPeriodLabel = s.periode_label;
+
     cleanSchedules.push({
       employee_id: matchedEmp?.id || s.employee_id || null,
       employee_no: matchedEmp?.employee_no || '',
@@ -534,7 +560,7 @@ function getEmployeeDetailPayload(employeeId, {
   const emp = (workspaceData?.employees || []).find((e) => Number(e.id) === Number(employeeId));
   if (!emp) return null;
 
-  const schedRow = dbSchedules.find((s) => Number(s.employee_id) === Number(emp.id));
+  const schedRow = sortSchedulesByPriority(dbSchedules).find((s) => Number(s.employee_id) === Number(emp.id));
   const todayCol = getTodayWibColumn();
   const weeklySchedule = DAY_COLS.map((d) => {
     const rawShift = schedRow ? cleanScheduleShiftName(schedRow[d]) : '';
