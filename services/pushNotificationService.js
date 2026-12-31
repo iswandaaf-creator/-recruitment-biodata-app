@@ -12,6 +12,7 @@ const https = require('https');
 const http2 = require('http2');
 const crypto = require('crypto');
 const db = require('../db');
+const { encryptSecret, decryptSecret } = require('../utils/securityHelpers');
 
 const VAPID_SETTINGS_KEY = 'web_push_vapid_keys';
 const FCM_SETTINGS_KEY = 'fcm_service_account_json';
@@ -451,6 +452,63 @@ async function sendWebPushMessage(subRow, msg) {
 // Direct FCM HTTP v1 API (Android Native APK — Free & Self-Hosted)
 // =============================================================================
 
+function parseAndValidateFirebaseServiceAccount(rawInput) {
+  let obj = rawInput;
+  if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trim();
+    if (!trimmed) {
+      throw new Error('JSON Firebase Service Account wajib diisi.');
+    }
+    const decoded = trimmed.startsWith('{') ? trimmed : Buffer.from(trimmed, 'base64').toString('utf8');
+    try {
+      obj = JSON.parse(decoded);
+    } catch {
+      throw new Error('Format JSON Firebase Service Account tidak valid.');
+    }
+  }
+  if (!obj || typeof obj !== 'object') {
+    throw new Error('Payload Service Account harus berupa objek JSON.');
+  }
+  const projectId = String(obj.project_id || '').trim();
+  const clientEmail = String(obj.client_email || '').trim();
+  const privateKey = String(obj.private_key || '').replace(/\\n/g, '\n').trim();
+  const tokenUri = String(obj.token_uri || 'https://oauth2.googleapis.com/token').trim();
+
+  if (!projectId || !clientEmail.includes('@') || !privateKey.includes('PRIVATE KEY')) {
+    throw new Error('JSON Service Account wajib memiliki project_id, client_email, dan private_key yang valid.');
+  }
+  try {
+    crypto.createPrivateKey(privateKey);
+  } catch {
+    throw new Error('Format private_key RSA pada Firebase Service Account tidak valid.');
+  }
+
+  return {
+    type: 'service_account',
+    project_id: projectId,
+    client_email: clientEmail,
+    private_key: privateKey,
+    token_uri: tokenUri
+  };
+}
+
+function saveFirebaseServiceAccount(rawInput) {
+  const normalized = parseAndValidateFirebaseServiceAccount(rawInput);
+  const encrypted = encryptSecret(JSON.stringify(normalized));
+  db.sqlite.prepare(
+    `INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`
+  ).run(FCM_SETTINGS_KEY, encrypted);
+  cachedFcmAuth = { accessToken: '', expiresAtMs: 0, cacheKey: '' };
+  return { project_id: normalized.project_id, client_email: normalized.client_email };
+}
+
+function clearFirebaseServiceAccount() {
+  db.sqlite.prepare('DELETE FROM system_settings WHERE key = ?').run(FCM_SETTINGS_KEY);
+  cachedFcmAuth = { accessToken: '', expiresAtMs: 0, cacheKey: '' };
+  return { cleared: true };
+}
+
 function loadFirebaseServiceAccount() {
   const inlineRaw = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   if (inlineRaw) {
@@ -470,7 +528,8 @@ function loadFirebaseServiceAccount() {
   try {
     const row = db.sqlite.prepare('SELECT value FROM system_settings WHERE key = ?').get(FCM_SETTINGS_KEY);
     if (row && row.value) {
-      const parsed = JSON.parse(row.value);
+      const decrypted = decryptSecret(row.value);
+      const parsed = JSON.parse(decrypted);
       if (parsed.project_id && parsed.client_email && parsed.private_key) return parsed;
     }
   } catch {}
@@ -1047,6 +1106,8 @@ module.exports = {
   buildApnsPayload,
   buildFcmV1Payload,
   loadFirebaseServiceAccount,
+  saveFirebaseServiceAccount,
+  clearFirebaseServiceAccount,
   loadApnsConfig,
   sendPushToUsers,
   sendPushToAll,

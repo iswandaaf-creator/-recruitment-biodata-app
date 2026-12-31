@@ -596,6 +596,72 @@
                     </form>
                   </div>
                 </div>
+
+                <div class="col-12">
+                  <div class="kov-card p-3">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                      <div>
+                        <h2 class="fw-bold mb-1" style="font-size: 15px; color: #0f172a;">
+                          <i class="fas fa-bell me-1" style="color: #166534;" aria-hidden="true"></i>
+                          Push Notification Native Android (Firebase FCM v1)
+                        </h2>
+                        <p class="text-muted small mb-0">
+                          Agar notifikasi Android APK tembus saat aplikasi ditutup total: tanamkan <code>google-services.json</code> (package <code>com.kovgroups.absen</code>) ke build APK dan simpan Service Account JSON Firebase di sini.
+                        </p>
+                      </div>
+                      <div class="d-flex flex-wrap gap-2" id="fcmStatusBadges">
+                        <span class="badge bg-secondary" id="badgeFcmState">Memuat status...</span>
+                        <span class="badge bg-light text-dark border" id="badgeAndroidTokens">Token Android: -</span>
+                        <span class="badge bg-light text-dark border" id="badgeWebPush">Web Push: -</span>
+                      </div>
+                    </div>
+
+                    <div id="fcmConfigAlert" class="alert d-none py-2 mb-3" style="font-size: 12.5px;"></div>
+
+                    <div class="row g-3">
+                      <div class="col-lg-6">
+                        <label class="form-label fw-semibold mb-1" style="font-size: 12px;">Upload atau Tempel Firebase Service Account JSON (<code>firebase-adminsdk-*.json</code>)</label>
+                        <input type="file" accept=".json,application/json" id="fcmJsonFileInput" class="form-control form-control-sm mb-2" onchange="handleFcmFilePick(this)">
+                        <textarea id="fcmJsonInput" class="form-control form-control-sm font-monospace" rows="5" placeholder='{"type":"service_account","project_id":"...","private_key":"-----BEGIN PRIVATE KEY-----...","client_email":"..."}'></textarea>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                          <button type="button" class="btn-kov-primary btn-kov-sm" onclick="saveFcmConfig()">
+                            <i class="fas fa-shield-halved" aria-hidden="true"></i><span>Simpan Kunci FCM</span>
+                          </button>
+                          <button type="button" class="btn-kov-outline btn-kov-sm" onclick="testAllDevicesPush()">
+                            <i class="fas fa-paper-plane" aria-hidden="true"></i><span>Tes Push Perangkat</span>
+                          </button>
+                          <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearFcmConfig()">
+                            <i class="fas fa-trash" aria-hidden="true"></i><span>Hapus Kunci</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="col-lg-6">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                          <span class="fw-semibold" style="font-size: 12px; color: #334155;">Log Pengiriman Push Terakhir</span>
+                          <button type="button" class="btn-kov-outline btn-kov-sm" onclick="loadPushDiagnostics()">
+                            <i class="fas fa-rotate-right" aria-hidden="true"></i><span>Segarkan</span>
+                          </button>
+                        </div>
+                        <div class="table-responsive" style="max-height: 195px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 10px;">
+                          <table class="table table-sm mb-0" style="font-size: 11.5px;">
+                            <thead class="table-light">
+                              <tr>
+                                <th>Channel</th>
+                                <th>Status</th>
+                                <th>Info / Kode</th>
+                                <th>Waktu</th>
+                              </tr>
+                            </thead>
+                            <tbody id="pushDeliveryLogBody">
+                              <tr><td colspan="4" class="text-muted text-center py-3">Belum ada log pengiriman.</td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               <% } %>
             </div>
           </div>
@@ -728,6 +794,9 @@
         if (panes[k]) panes[k].classList.toggle('d-none', k !== tab);
         if (btns[k]) btns[k].classList.toggle('active', k === tab);
       });
+      if (tab === 'settings' && typeof loadPushDiagnostics === 'function') {
+        loadPushDiagnostics();
+      }
     }
 
     function filterSelfieLogs(statusVal) {
@@ -1241,6 +1310,151 @@
       }
     }
 
+    function showFcmAlert(kind, msg) {
+      const el = document.getElementById('fcmConfigAlert');
+      if (!el) return;
+      el.className = `alert alert-${kind} py-2 mb-3`;
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+
+    function handleFcmFilePick(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const area = document.getElementById('fcmJsonInput');
+        if (area) area.value = String(reader.result || '');
+      };
+      reader.readAsText(file);
+    }
+
+    function renderPushStatusAndLogs(status, logs) {
+      const fcmBadge = document.getElementById('badgeFcmState');
+      const androidBadge = document.getElementById('badgeAndroidTokens');
+      const webBadge = document.getElementById('badgeWebPush');
+      if (fcmBadge && status) {
+        if (status.fcm_configured) {
+          fcmBadge.className = 'badge bg-success';
+          fcmBadge.textContent = 'FCM Aktif · ' + (status.fcm_project_id || 'Terkonfigurasi');
+        } else {
+          fcmBadge.className = 'badge bg-warning text-dark';
+          fcmBadge.textContent = 'FCM Belum Diatur';
+        }
+      }
+      if (androidBadge && status) {
+        const rows = Array.isArray(status.registered_mobile_tokens) ? status.registered_mobile_tokens : [];
+        const fcmTok = rows.find(r => r.kind === 'fcm')?.total || 0;
+        androidBadge.textContent = 'Token Android: ' + fcmTok;
+      }
+      if (webBadge && status) {
+        webBadge.textContent = 'Web Push: ' + (status.registered_web_subscriptions || 0);
+      }
+
+      const tbody = document.getElementById('pushDeliveryLogBody');
+      if (!tbody) return;
+      tbody.textContent = '';
+      const list = Array.isArray(logs) ? logs : [];
+      if (!list.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.className = 'text-muted text-center py-3';
+        td.textContent = 'Belum ada log pengiriman.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      list.slice(0, 20).forEach(item => {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td');
+        c1.textContent = String(item.channel || '-').toUpperCase();
+        const c2 = document.createElement('td');
+        const stBadge = document.createElement('span');
+        stBadge.className = 'badge ' + (item.status === 'sent' ? 'bg-success' : (item.status === 'skipped' ? 'bg-warning text-dark' : 'bg-danger'));
+        stBadge.textContent = item.status || '-';
+        c2.appendChild(stBadge);
+        const c3 = document.createElement('td');
+        c3.textContent = item.error_code || (item.http_status ? 'HTTP ' + item.http_status : (item.title || '-'));
+        const c4 = document.createElement('td');
+        c4.textContent = String(item.created_at || '').slice(5, 16);
+        tr.appendChild(c1);
+        tr.appendChild(c2);
+        tr.appendChild(c3);
+        tr.appendChild(c4);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadPushDiagnostics() {
+      if (!document.getElementById('badgeFcmState')) return;
+      try {
+        const res = await fetch('/api/notifications/status');
+        const json = await res.json();
+        if (json && json.success) {
+          renderPushStatusAndLogs(json.status, json.logs);
+        }
+      } catch {}
+    }
+
+    async function saveFcmConfig() {
+      const raw = (document.getElementById('fcmJsonInput')?.value || '').trim();
+      if (!raw) {
+        showFcmAlert('danger', 'Tempel atau pilih file Firebase Service Account JSON terlebih dahulu.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ service_account_json: raw })
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menyimpan.'));
+        if (json.success) {
+          document.getElementById('fcmJsonInput').value = '';
+          loadPushDiagnostics();
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function clearFcmConfig() {
+      if (!confirm('Hapus konfigurasi Firebase Service Account JSON dari database?')) return;
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menghapus.'));
+        if (json.success) loadPushDiagnostics();
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function testAllDevicesPush() {
+      try {
+        const res = await fetch('/api/notifications/test-devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({})
+        });
+        const json = await res.json();
+        if (json.success) {
+          const r = json.result || {};
+          showFcmAlert('success', `Tes selesai: terkirim ${r.sent || 0}, gagal ${r.failed || 0}, dilewati ${r.skipped || 0}.`);
+          renderPushStatusAndLogs(json.status, json.logs);
+        } else {
+          showFcmAlert('danger', json.error || 'Gagal mengirim tes push.');
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
     async function toggleSelfieEditAcc(id, allowed) {
       const el = document.getElementById('accSelfieAlert');
       try {
@@ -1283,6 +1497,151 @@
         el.className = 'alert alert-danger py-2 mb-2';
         el.textContent = err.message;
         el.classList.remove('d-none');
+      }
+    }
+
+    function showFcmAlert(kind, msg) {
+      const el = document.getElementById('fcmConfigAlert');
+      if (!el) return;
+      el.className = `alert alert-${kind} py-2 mb-3`;
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+
+    function handleFcmFilePick(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const area = document.getElementById('fcmJsonInput');
+        if (area) area.value = String(reader.result || '');
+      };
+      reader.readAsText(file);
+    }
+
+    function renderPushStatusAndLogs(status, logs) {
+      const fcmBadge = document.getElementById('badgeFcmState');
+      const androidBadge = document.getElementById('badgeAndroidTokens');
+      const webBadge = document.getElementById('badgeWebPush');
+      if (fcmBadge && status) {
+        if (status.fcm_configured) {
+          fcmBadge.className = 'badge bg-success';
+          fcmBadge.textContent = 'FCM Aktif · ' + (status.fcm_project_id || 'Terkonfigurasi');
+        } else {
+          fcmBadge.className = 'badge bg-warning text-dark';
+          fcmBadge.textContent = 'FCM Belum Diatur';
+        }
+      }
+      if (androidBadge && status) {
+        const rows = Array.isArray(status.registered_mobile_tokens) ? status.registered_mobile_tokens : [];
+        const fcmTok = rows.find(r => r.kind === 'fcm')?.total || 0;
+        androidBadge.textContent = 'Token Android: ' + fcmTok;
+      }
+      if (webBadge && status) {
+        webBadge.textContent = 'Web Push: ' + (status.registered_web_subscriptions || 0);
+      }
+
+      const tbody = document.getElementById('pushDeliveryLogBody');
+      if (!tbody) return;
+      tbody.textContent = '';
+      const list = Array.isArray(logs) ? logs : [];
+      if (!list.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.className = 'text-muted text-center py-3';
+        td.textContent = 'Belum ada log pengiriman.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      list.slice(0, 20).forEach(item => {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td');
+        c1.textContent = String(item.channel || '-').toUpperCase();
+        const c2 = document.createElement('td');
+        const stBadge = document.createElement('span');
+        stBadge.className = 'badge ' + (item.status === 'sent' ? 'bg-success' : (item.status === 'skipped' ? 'bg-warning text-dark' : 'bg-danger'));
+        stBadge.textContent = item.status || '-';
+        c2.appendChild(stBadge);
+        const c3 = document.createElement('td');
+        c3.textContent = item.error_code || (item.http_status ? 'HTTP ' + item.http_status : (item.title || '-'));
+        const c4 = document.createElement('td');
+        c4.textContent = String(item.created_at || '').slice(5, 16);
+        tr.appendChild(c1);
+        tr.appendChild(c2);
+        tr.appendChild(c3);
+        tr.appendChild(c4);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadPushDiagnostics() {
+      if (!document.getElementById('badgeFcmState')) return;
+      try {
+        const res = await fetch('/api/notifications/status');
+        const json = await res.json();
+        if (json && json.success) {
+          renderPushStatusAndLogs(json.status, json.logs);
+        }
+      } catch {}
+    }
+
+    async function saveFcmConfig() {
+      const raw = (document.getElementById('fcmJsonInput')?.value || '').trim();
+      if (!raw) {
+        showFcmAlert('danger', 'Tempel atau pilih file Firebase Service Account JSON terlebih dahulu.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ service_account_json: raw })
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menyimpan.'));
+        if (json.success) {
+          document.getElementById('fcmJsonInput').value = '';
+          loadPushDiagnostics();
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function clearFcmConfig() {
+      if (!confirm('Hapus konfigurasi Firebase Service Account JSON dari database?')) return;
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menghapus.'));
+        if (json.success) loadPushDiagnostics();
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function testAllDevicesPush() {
+      try {
+        const res = await fetch('/api/notifications/test-devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({})
+        });
+        const json = await res.json();
+        if (json.success) {
+          const r = json.result || {};
+          showFcmAlert('success', `Tes selesai: terkirim ${r.sent || 0}, gagal ${r.failed || 0}, dilewati ${r.skipped || 0}.`);
+          renderPushStatusAndLogs(json.status, json.logs);
+        } else {
+          showFcmAlert('danger', json.error || 'Gagal mengirim tes push.');
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
       }
     }
 
@@ -1331,6 +1690,151 @@
         el.className = 'alert alert-danger py-2 mb-2';
         el.textContent = err.message;
         el.classList.remove('d-none');
+      }
+    }
+
+    function showFcmAlert(kind, msg) {
+      const el = document.getElementById('fcmConfigAlert');
+      if (!el) return;
+      el.className = `alert alert-${kind} py-2 mb-3`;
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+
+    function handleFcmFilePick(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const area = document.getElementById('fcmJsonInput');
+        if (area) area.value = String(reader.result || '');
+      };
+      reader.readAsText(file);
+    }
+
+    function renderPushStatusAndLogs(status, logs) {
+      const fcmBadge = document.getElementById('badgeFcmState');
+      const androidBadge = document.getElementById('badgeAndroidTokens');
+      const webBadge = document.getElementById('badgeWebPush');
+      if (fcmBadge && status) {
+        if (status.fcm_configured) {
+          fcmBadge.className = 'badge bg-success';
+          fcmBadge.textContent = 'FCM Aktif · ' + (status.fcm_project_id || 'Terkonfigurasi');
+        } else {
+          fcmBadge.className = 'badge bg-warning text-dark';
+          fcmBadge.textContent = 'FCM Belum Diatur';
+        }
+      }
+      if (androidBadge && status) {
+        const rows = Array.isArray(status.registered_mobile_tokens) ? status.registered_mobile_tokens : [];
+        const fcmTok = rows.find(r => r.kind === 'fcm')?.total || 0;
+        androidBadge.textContent = 'Token Android: ' + fcmTok;
+      }
+      if (webBadge && status) {
+        webBadge.textContent = 'Web Push: ' + (status.registered_web_subscriptions || 0);
+      }
+
+      const tbody = document.getElementById('pushDeliveryLogBody');
+      if (!tbody) return;
+      tbody.textContent = '';
+      const list = Array.isArray(logs) ? logs : [];
+      if (!list.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.className = 'text-muted text-center py-3';
+        td.textContent = 'Belum ada log pengiriman.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      list.slice(0, 20).forEach(item => {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td');
+        c1.textContent = String(item.channel || '-').toUpperCase();
+        const c2 = document.createElement('td');
+        const stBadge = document.createElement('span');
+        stBadge.className = 'badge ' + (item.status === 'sent' ? 'bg-success' : (item.status === 'skipped' ? 'bg-warning text-dark' : 'bg-danger'));
+        stBadge.textContent = item.status || '-';
+        c2.appendChild(stBadge);
+        const c3 = document.createElement('td');
+        c3.textContent = item.error_code || (item.http_status ? 'HTTP ' + item.http_status : (item.title || '-'));
+        const c4 = document.createElement('td');
+        c4.textContent = String(item.created_at || '').slice(5, 16);
+        tr.appendChild(c1);
+        tr.appendChild(c2);
+        tr.appendChild(c3);
+        tr.appendChild(c4);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadPushDiagnostics() {
+      if (!document.getElementById('badgeFcmState')) return;
+      try {
+        const res = await fetch('/api/notifications/status');
+        const json = await res.json();
+        if (json && json.success) {
+          renderPushStatusAndLogs(json.status, json.logs);
+        }
+      } catch {}
+    }
+
+    async function saveFcmConfig() {
+      const raw = (document.getElementById('fcmJsonInput')?.value || '').trim();
+      if (!raw) {
+        showFcmAlert('danger', 'Tempel atau pilih file Firebase Service Account JSON terlebih dahulu.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ service_account_json: raw })
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menyimpan.'));
+        if (json.success) {
+          document.getElementById('fcmJsonInput').value = '';
+          loadPushDiagnostics();
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function clearFcmConfig() {
+      if (!confirm('Hapus konfigurasi Firebase Service Account JSON dari database?')) return;
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menghapus.'));
+        if (json.success) loadPushDiagnostics();
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function testAllDevicesPush() {
+      try {
+        const res = await fetch('/api/notifications/test-devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({})
+        });
+        const json = await res.json();
+        if (json.success) {
+          const r = json.result || {};
+          showFcmAlert('success', `Tes selesai: terkirim ${r.sent || 0}, gagal ${r.failed || 0}, dilewati ${r.skipped || 0}.`);
+          renderPushStatusAndLogs(json.status, json.logs);
+        } else {
+          showFcmAlert('danger', json.error || 'Gagal mengirim tes push.');
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
       }
     }
 
@@ -1398,6 +1902,151 @@
         el.className = 'alert alert-danger py-2 mb-2';
         el.textContent = err.message;
         el.classList.remove('d-none');
+      }
+    }
+
+    function showFcmAlert(kind, msg) {
+      const el = document.getElementById('fcmConfigAlert');
+      if (!el) return;
+      el.className = `alert alert-${kind} py-2 mb-3`;
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+
+    function handleFcmFilePick(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const area = document.getElementById('fcmJsonInput');
+        if (area) area.value = String(reader.result || '');
+      };
+      reader.readAsText(file);
+    }
+
+    function renderPushStatusAndLogs(status, logs) {
+      const fcmBadge = document.getElementById('badgeFcmState');
+      const androidBadge = document.getElementById('badgeAndroidTokens');
+      const webBadge = document.getElementById('badgeWebPush');
+      if (fcmBadge && status) {
+        if (status.fcm_configured) {
+          fcmBadge.className = 'badge bg-success';
+          fcmBadge.textContent = 'FCM Aktif · ' + (status.fcm_project_id || 'Terkonfigurasi');
+        } else {
+          fcmBadge.className = 'badge bg-warning text-dark';
+          fcmBadge.textContent = 'FCM Belum Diatur';
+        }
+      }
+      if (androidBadge && status) {
+        const rows = Array.isArray(status.registered_mobile_tokens) ? status.registered_mobile_tokens : [];
+        const fcmTok = rows.find(r => r.kind === 'fcm')?.total || 0;
+        androidBadge.textContent = 'Token Android: ' + fcmTok;
+      }
+      if (webBadge && status) {
+        webBadge.textContent = 'Web Push: ' + (status.registered_web_subscriptions || 0);
+      }
+
+      const tbody = document.getElementById('pushDeliveryLogBody');
+      if (!tbody) return;
+      tbody.textContent = '';
+      const list = Array.isArray(logs) ? logs : [];
+      if (!list.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.className = 'text-muted text-center py-3';
+        td.textContent = 'Belum ada log pengiriman.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      list.slice(0, 20).forEach(item => {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td');
+        c1.textContent = String(item.channel || '-').toUpperCase();
+        const c2 = document.createElement('td');
+        const stBadge = document.createElement('span');
+        stBadge.className = 'badge ' + (item.status === 'sent' ? 'bg-success' : (item.status === 'skipped' ? 'bg-warning text-dark' : 'bg-danger'));
+        stBadge.textContent = item.status || '-';
+        c2.appendChild(stBadge);
+        const c3 = document.createElement('td');
+        c3.textContent = item.error_code || (item.http_status ? 'HTTP ' + item.http_status : (item.title || '-'));
+        const c4 = document.createElement('td');
+        c4.textContent = String(item.created_at || '').slice(5, 16);
+        tr.appendChild(c1);
+        tr.appendChild(c2);
+        tr.appendChild(c3);
+        tr.appendChild(c4);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadPushDiagnostics() {
+      if (!document.getElementById('badgeFcmState')) return;
+      try {
+        const res = await fetch('/api/notifications/status');
+        const json = await res.json();
+        if (json && json.success) {
+          renderPushStatusAndLogs(json.status, json.logs);
+        }
+      } catch {}
+    }
+
+    async function saveFcmConfig() {
+      const raw = (document.getElementById('fcmJsonInput')?.value || '').trim();
+      if (!raw) {
+        showFcmAlert('danger', 'Tempel atau pilih file Firebase Service Account JSON terlebih dahulu.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({ service_account_json: raw })
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menyimpan.'));
+        if (json.success) {
+          document.getElementById('fcmJsonInput').value = '';
+          loadPushDiagnostics();
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function clearFcmConfig() {
+      if (!confirm('Hapus konfigurasi Firebase Service Account JSON dari database?')) return;
+      try {
+        const res = await fetch('/api/notifications/fcm-config', {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        showFcmAlert(json.success ? 'success' : 'danger', json.success ? json.message : (json.error || 'Gagal menghapus.'));
+        if (json.success) loadPushDiagnostics();
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
+      }
+    }
+
+    async function testAllDevicesPush() {
+      try {
+        const res = await fetch('/api/notifications/test-devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({})
+        });
+        const json = await res.json();
+        if (json.success) {
+          const r = json.result || {};
+          showFcmAlert('success', `Tes selesai: terkirim ${r.sent || 0}, gagal ${r.failed || 0}, dilewati ${r.skipped || 0}.`);
+          renderPushStatusAndLogs(json.status, json.logs);
+        } else {
+          showFcmAlert('danger', json.error || 'Gagal mengirim tes push.');
+        }
+      } catch (err) {
+        showFcmAlert('danger', err.message || 'Terjadi kesalahan jaringan.');
       }
     }
 

@@ -18,6 +18,9 @@ const {
   getPushConfigStatus,
   getNtfyConfig,
   getNtfyTopicsForUser,
+  saveFirebaseServiceAccount,
+  loadFirebaseServiceAccount,
+  clearFirebaseServiceAccount,
   resetPushCachesForTests
 } = require('./pushNotificationService');
 
@@ -276,6 +279,147 @@ test('pushNotificationService', async (t) => {
       db.sqlite.prepare('DELETE FROM mobile_push_tokens WHERE push_token = ?').run(testFcmTok);
       db.sqlite.prepare('DELETE FROM web_push_subscriptions WHERE endpoint = ?').run(testEndpoint);
       db.sqlite.prepare('DELETE FROM mobile_tokens WHERE token = ?').run(bearer);
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  await t.test('encrypts Firebase FCM Service Account JSON at rest and enforces superadmin RBAC routes', async () => {
+    const prevEnvJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    const prevEnvPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+    const prevRow = db.sqlite.prepare("SELECT value FROM system_settings WHERE key = 'fcm_service_account_json'").get();
+    const maxLogIdRow = db.sqlite.prepare('SELECT COALESCE(MAX(id), 0) AS max_id FROM push_delivery_logs').get();
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+
+    const { privateKey } = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' }
+    });
+    const fakeServiceAccount = {
+      type: 'service_account',
+      project_id: 'kov-test-fcm-project',
+      private_key_id: 'test-key-id-01',
+      private_key: privateKey,
+      client_email: 'firebase-adminsdk-test@kov-test-fcm-project.iam.gserviceaccount.com',
+      client_id: '123456789012345678901'
+    };
+
+    const app = express();
+    app.use(express.json());
+    let mockUser = null;
+    app.use((req, _res, next) => {
+      req.session = mockUser ? { user: mockUser } : {};
+      next();
+    });
+    app.use(createTicketRoutes());
+    const server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+
+    try {
+      // Invalid Service Account JSON must reject
+      assert.throws(() => saveFirebaseServiceAccount({ project_id: 'missing-fields' }));
+      assert.throws(() => saveFirebaseServiceAccount(JSON.stringify({
+        project_id: 'bad-key',
+        client_email: 'bot@bad-key.iam.gserviceaccount.com',
+        private_key: 'not-a-valid-pem-key'
+      })));
+
+      // Service save encrypts in SQLite and decrypts via loadFirebaseServiceAccount()
+      const savedMeta = saveFirebaseServiceAccount(JSON.stringify(fakeServiceAccount));
+      assert.equal(savedMeta.project_id, 'kov-test-fcm-project');
+      assert.equal(savedMeta.client_email, fakeServiceAccount.client_email);
+
+      const storedRow = db.sqlite.prepare("SELECT value FROM system_settings WHERE key = 'fcm_service_account_json'").get();
+      assert.ok(storedRow && storedRow.value.startsWith('enc:v1:'));
+      assert.equal(storedRow.value.includes('BEGIN PRIVATE KEY'), false);
+
+      const loaded = loadFirebaseServiceAccount();
+      assert.equal(loaded.project_id, 'kov-test-fcm-project');
+      assert.equal(loaded.client_email, fakeServiceAccount.client_email);
+      assert.equal(loaded.private_key, privateKey.trim());
+      assert.equal(getPushConfigStatus().fcm_configured, true);
+
+      const cleared = clearFirebaseServiceAccount();
+      assert.equal(cleared.cleared, true);
+      assert.equal(getPushConfigStatus().fcm_configured, false);
+
+      // Unauthenticated -> 401
+      const unauthSave = await fetch(`${base}/api/notifications/fcm-config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_account_json: fakeServiceAccount })
+      });
+      assert.equal(unauthSave.status, 401);
+
+      // Non-superadmin (hr & karyawan) -> 403
+      for (const nonAdminRole of ['hr', 'karyawan']) {
+        mockUser = { id: 99872, username: `role_${nonAdminRole}`, role: nonAdminRole };
+        const deniedSave = await fetch(`${base}/api/notifications/fcm-config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ service_account_json: fakeServiceAccount })
+        });
+        assert.equal(deniedSave.status, 403);
+
+        const deniedDel = await fetch(`${base}/api/notifications/fcm-config`, { method: 'DELETE' });
+        assert.equal(deniedDel.status, 403);
+
+        const deniedTest = await fetch(`${base}/api/notifications/test-devices`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Denied' })
+        });
+        assert.equal(deniedTest.status, 403);
+      }
+
+      // Superadmin -> 400 on malformed JSON, 200 on valid save + test + delete
+      mockUser = { id: 1, username: 'superadmin', role: 'superadmin' };
+      const badReq = await fetch(`${base}/api/notifications/fcm-config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_account_json: '{bad json' })
+      });
+      assert.equal(badReq.status, 400);
+
+      const okSave = await fetch(`${base}/api/notifications/fcm-config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_account_json: JSON.stringify(fakeServiceAccount) })
+      });
+      assert.equal(okSave.status, 200);
+      const okSaveJson = await okSave.json();
+      assert.equal(okSaveJson.success, true);
+      assert.equal(okSaveJson.status.fcm_configured, true);
+
+      const okTest = await fetch(`${base}/api/notifications/test-devices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Test Superadmin Push', body: 'Verifikasi unit test' })
+      });
+      assert.equal(okTest.status, 200);
+      const okTestJson = await okTest.json();
+      assert.equal(okTestJson.success, true);
+      assert.ok(Array.isArray(okTestJson.logs));
+
+      const okDel = await fetch(`${base}/api/notifications/fcm-config`, { method: 'DELETE' });
+      assert.equal(okDel.status, 200);
+      const okDelJson = await okDel.json();
+      assert.equal(okDelJson.success, true);
+      assert.equal(okDelJson.status.fcm_configured, false);
+    } finally {
+      if (prevEnvJson !== undefined) process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevEnvJson;
+      else delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+      if (prevEnvPath !== undefined) process.env.FIREBASE_SERVICE_ACCOUNT_PATH = prevEnvPath;
+      else delete process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+      if (prevRow && prevRow.value !== undefined) {
+        db.sqlite.prepare("INSERT INTO system_settings (key, value) VALUES ('fcm_service_account_json', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(prevRow.value);
+      } else {
+        db.sqlite.prepare("DELETE FROM system_settings WHERE key = 'fcm_service_account_json'").run();
+      }
+      db.sqlite.prepare('DELETE FROM push_delivery_logs WHERE id > ?').run(Number(maxLogIdRow?.max_id || 0));
+      resetPushCachesForTests();
       await new Promise((resolve) => server.close(resolve));
     }
   });

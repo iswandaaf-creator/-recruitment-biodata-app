@@ -1,7 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const { requireAuth, requireTicketAuth } = require('../middleware/auth');
+const { requireAuth, requireTicketAuth, requireSuperAdmin } = require('../middleware/auth');
 const {
   getKovWhimsOutletsGeo,
   getUserByMobileToken,
@@ -27,7 +27,10 @@ const {
   getVapidPublicKey,
   getPushConfigStatus,
   getRecentPushDeliveryLogs,
+  saveFirebaseServiceAccount,
+  clearFirebaseServiceAccount,
   sendPushToUsers,
+  sendPushToAll,
   getNtfyConfig,
   getNtfyTopicsForUser,
   sendNtfyPush
@@ -364,6 +367,55 @@ module.exports = function createTicketRoutes() {
         success: true,
         status: getPushConfigStatus(),
         logs: getRecentPushDeliveryLogs(30)
+      });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/notifications/fcm-config', requireAuth, requireSuperAdmin, (req, res) => {
+    try {
+      const rawJson = req.body?.service_account_json ?? req.body;
+      const saved = saveFirebaseServiceAccount(rawJson);
+      res.json({
+        success: true,
+        message: `Konfigurasi Firebase FCM v1 tersimpan (${saved.project_id}).`,
+        status: getPushConfigStatus()
+      });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.delete('/api/notifications/fcm-config', requireAuth, requireSuperAdmin, (req, res) => {
+    try {
+      clearFirebaseServiceAccount();
+      res.json({
+        success: true,
+        message: 'Konfigurasi Firebase FCM v1 berhasil dihapus.',
+        status: getPushConfigStatus()
+      });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/notifications/test-devices', requireAuth, requireSuperAdmin, async (req, res) => {
+    try {
+      const result = await sendPushToAll({
+        title: 'Tes Broadcast KOV Absen',
+        body: 'Pengujian pengiriman push notification Android/Web dari portal KOV.',
+        priority: 'high',
+        channelId: 'tickets',
+        tag: `admin-test-${Date.now()}`,
+        url: '/absen-app/',
+        data: { type: 'test_push' }
+      });
+      res.json({
+        success: true,
+        result,
+        status: getPushConfigStatus(),
+        logs: getRecentPushDeliveryLogs(20)
       });
     } catch (err) {
       handleError(res, err);
