@@ -19,6 +19,7 @@ const {
   listEmployeesForLinking,
   linkUserToEmployee,
   getMobileUserProfile,
+  updateMobileEmployeeProfile,
   getSelfieSettings,
   saveSelfieSettings,
   getMobileAppVersion,
@@ -443,6 +444,34 @@ module.exports = function () {
       return res.status(500).json({ success: false, error: 'Gagal memuat manifest OTA.' });
     }
   });
+
+  router.get('/api/mobile/profile', requireMobileBearer, (req, res) => {
+    const profile = {
+      ...getMobileUserProfile(req.mobileUser),
+      ticket_permissions: getTicketPermissions(getMobileUserProfile(req.mobileUser))
+    };
+    res.json({ success: true, user: profile });
+  });
+
+  const handleMobileProfileUpdate = (req, res) => {
+    try {
+      const updated = updateMobileEmployeeProfile(req.mobileUser, req.body || {});
+      const profile = {
+        ...updated,
+        ticket_permissions: getTicketPermissions(updated)
+      };
+      res.json({
+        success: true,
+        message: 'Profil karyawan berhasil diperbarui & disinkronkan ke data inti KOV.',
+        user: profile
+      });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err?.message || 'Gagal memperbarui profil karyawan.' });
+    }
+  };
+
+  router.post('/api/mobile/profile/update', requireMobileBearer, handleMobileProfileUpdate);
+  router.put('/api/mobile/profile', requireMobileBearer, handleMobileProfileUpdate);
 
   router.get('/api/mobile/absen-selfie/detect-location', requireMobileBearer, (req, res) => {
     const detected = detectKovWhimsLocation(req.query.lat, req.query.lng);

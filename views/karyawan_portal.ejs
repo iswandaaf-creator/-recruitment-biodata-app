@@ -504,7 +504,11 @@
                   <div class="px-3 py-1">
                     <div class="profile-kv-row"><span class="profile-kv-label">Masa Kerja</span><span class="profile-kv-val"><%= currentEmp.lama_bekerja || '—' %></span></div>
                     <div class="profile-kv-row"><span class="profile-kv-label">NIK</span><span class="profile-kv-val"><%= currentEmp.nik || '—' %></span></div>
-                    <div class="profile-kv-row"><span class="profile-kv-label">Rekening</span><span class="profile-kv-val"><%= currentEmp.bank ? currentEmp.bank + ' · ' + (currentEmp.no_rekening || '—') : '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">No. HP / Telp</span><span class="profile-kv-val font-mono-num"><%= currentEmp.no_hp || '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">Email</span><span class="profile-kv-val"><%= currentEmp.email || '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">Tanggal Lahir</span><span class="profile-kv-val font-mono-num"><%= currentEmp.tanggal_lahir ? formatDate(currentEmp.tanggal_lahir) : '—' %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">Rekening</span><span class="profile-kv-val"><%= currentEmp.bank ? currentEmp.bank + ' · ' + (currentEmp.no_rekening || '—') + (currentEmp.nama_rekening ? ' (' + currentEmp.nama_rekening + ')' : '') : (currentEmp.no_rekening || '—') %></span></div>
+                    <div class="profile-kv-row"><span class="profile-kv-label">Alamat</span><span class="profile-kv-val"><%= currentEmp.address || '—' %></span></div>
                     <div class="profile-kv-row"><span class="profile-kv-label">BPJS Kesehatan</span><span class="profile-kv-val"><%= currentEmp.bpjs_kesehatan || '—' %></span></div>
                     <div class="profile-kv-row"><span class="profile-kv-label">BPJS TK</span><span class="profile-kv-val"><%= currentEmp.bpjs_tk || '—' %></span></div>
                   </div>

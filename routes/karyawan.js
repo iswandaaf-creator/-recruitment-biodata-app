@@ -15,6 +15,7 @@ const {
 } = require('../middleware/auth');
 const { syncAllFromAttendApp, getSnapshot, getSyncStatus } = require('../services/attendAppSyncService');
 const { buildAutoAttendanceRecap } = require('../services/attendanceRecapService');
+const { updateMobileEmployeeProfile } = require('../services/selfieAttendanceService');
 
 function normName(s) {
   return String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
@@ -504,6 +505,15 @@ module.exports = function ({ loginLimiter } = {}) {
       myTapLogs,
       syncStatus
     });
+  });
+
+  router.post('/api/karyawan/profile/update', requireAuth, requireKaryawanAuth, (req, res) => {
+    try {
+      const updated = updateMobileEmployeeProfile(req.session.user, req.body || {});
+      res.json({ success: true, message: 'Data profil karyawan berhasil diperbarui.', profile: updated });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err?.message || 'Gagal memperbarui profil karyawan.' });
+    }
   });
 
   return router;

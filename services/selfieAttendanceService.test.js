@@ -1,11 +1,20 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
+const express = require('express');
+const db = require('../db');
+const createSelfieRoutes = require('../routes/selfieAttendance');
+const createKaryawanRoutes = require('../routes/karyawan');
+const { upsertEmployeesFromRows } = require('./attendAppSyncService');
 const {
   getSelfieSettings,
   saveSelfieSettings,
   createSelfieLog,
   updateSelfieLog,
-  deleteSelfieLog
+  deleteSelfieLog,
+  createMobileToken,
+  updateMobileEmployeeProfile,
+  getMobileUserProfile
 } = require('./selfieAttendanceService');
 
 // Minimal valid 1x1 PNG (67 bytes -> padded to >=100 bytes? Use a valid 120-byte PNG or repeat IEND? Wait: saveBase64Selfie checks >= 100 bytes, so let's build a valid 1x1 PNG with a tEXt chunk)
@@ -58,6 +67,137 @@ describe('selfieAttendanceService', () => {
       await deleteSelfieLog(created.id);
     } finally {
       await saveSelfieSettings(prev);
+    }
+  });
+
+  it('updates employee core profile via mobile API and preserves edits during AttendApp sync', async () => {
+    const uniq = Date.now();
+    const empNo = `EMP-PROF-${uniq}`;
+    const outlet = 'WHIMS Solo';
+    const empInfo = db.sqlite.prepare(
+      `INSERT INTO attendance_employees (nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(outlet, empNo, 'Tester Profil', 'Tester Profil', 'Barista', 'Barista');
+    const empId = Number(empInfo.lastInsertRowid);
+
+    const userInfo = db.sqlite.prepare(
+      `INSERT INTO users (username, password, nama, role, account_status, employee_id, employee_no, nama_outlet)
+       VALUES (?, 'hashed-pw', ?, 'karyawan', 'active', ?, ?, ?)`
+    ).run(`prof_test_${uniq}`, 'Tester Profil', empId, empNo, outlet);
+    const userId = Number(userInfo.lastInsertRowid);
+    const { token } = createMobileToken(userId);
+
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      if (req.headers['x-test-session-karyawan'] === '1') {
+        req.session = {
+          user: {
+            id: userId,
+            username: `prof_test_${uniq}`,
+            nama: 'Tester Profil',
+            role: 'karyawan',
+            employee_id: empId,
+            employee_no: empNo,
+            nama_outlet: outlet
+          }
+        };
+      }
+      next();
+    });
+    app.use(createSelfieRoutes());
+    app.use(createKaryawanRoutes({ loginLimiter: (_req, _res, next) => next() }));
+    const server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+
+    try {
+      const getInitRes = await fetch(`http://127.0.0.1:${port}/api/mobile/profile`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      assert.equal(getInitRes.status, 200);
+      const getInitJson = await getInitRes.json();
+      assert.equal(getInitJson.success, true);
+      assert.equal(getInitJson.user.employee_id, empId);
+
+      const badRes = await fetch(`http://127.0.0.1:${port}/api/mobile/profile/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ email: 'not-an-email' })
+      });
+      assert.equal(badRes.status, 400);
+
+      const okRes = await fetch(`http://127.0.0.1:${port}/api/mobile/profile/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          no_hp: '+62 812-3456-7890',
+          email: 'tester.kov@kovgroups.com',
+          tanggal_lahir: '15/08/1998',
+          bank: 'BCA',
+          no_rekening: '8030-9911-22',
+          nama_rekening: 'Tester Profil',
+          address: 'Jl. Slamet Riyadi No. 10'
+        })
+      });
+      assert.equal(okRes.status, 200);
+      const json = await okRes.json();
+      assert.equal(json.success, true);
+      assert.equal(json.user.no_hp, '081234567890');
+      assert.equal(json.user.email, 'tester.kov@kovgroups.com');
+      assert.equal(json.user.tanggal_lahir, '1998-08-15');
+      assert.equal(json.user.bank, 'BCA');
+      assert.equal(json.user.no_rekening, '8030991122');
+
+      // AttendApp sync running with blank values must NOT overwrite employee's self-updated fields
+      upsertEmployeesFromRows([
+        {
+          ID: empNo,
+          Nama: 'Tester Profil',
+          Posisi: 'Barista',
+          Divisi: 'Barista',
+          'Badan Usaha': outlet,
+          Email: '',
+          Bank: '',
+          'No Rekening': '',
+          _meta: { id_on_company: empNo, name: 'Tester Profil', email: null, birth: '' }
+        }
+      ]);
+
+      const afterSync = getMobileUserProfile({ id: userId, username: `prof_test_${uniq}`, nama: 'Tester Profil', role: 'karyawan', employee_id: empId, employee_no: empNo, nama_outlet: outlet });
+      assert.equal(afterSync.no_hp, '081234567890');
+      assert.equal(afterSync.email, 'tester.kov@kovgroups.com');
+      assert.equal(afterSync.tanggal_lahir, '1998-08-15');
+      assert.equal(afterSync.no_rekening, '8030991122');
+
+      // PUT /api/mobile/profile & web /api/karyawan/profile/update should both persist directly to attendance_employees
+      const putRes = await fetch(`http://127.0.0.1:${port}/api/mobile/profile`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ bank: 'Mandiri', no_rekening: '1400099887766' })
+      });
+      assert.equal(putRes.status, 200);
+      const putJson = await putRes.json();
+      assert.equal(putJson.user.bank, 'Mandiri');
+      assert.equal(putJson.user.no_rekening, '1400099887766');
+
+      const webRes = await fetch(`http://127.0.0.1:${port}/api/karyawan/profile/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-test-session-karyawan': '1' },
+        body: JSON.stringify({ no_hp: '085611223344', address: 'Jl. Diponegoro No. 5' })
+      });
+      assert.equal(webRes.status, 200);
+      const coreRow = db.sqlite.prepare('SELECT no_hp, bank, no_rekening, address, profile_updated_at FROM attendance_employees WHERE id = ?').get(empId);
+      assert.equal(coreRow.no_hp, '085611223344');
+      assert.equal(coreRow.bank, 'Mandiri');
+      assert.equal(coreRow.no_rekening, '1400099887766');
+      assert.equal(coreRow.address, 'Jl. Diponegoro No. 5');
+      assert.ok(coreRow.profile_updated_at);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      db.sqlite.prepare('DELETE FROM mobile_tokens WHERE user_id = ?').run(userId);
+      db.sqlite.prepare('DELETE FROM users WHERE id = ?').run(userId);
+      db.sqlite.prepare('DELETE FROM attendance_employees WHERE id = ?').run(empId);
     }
   });
 });

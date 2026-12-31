@@ -157,16 +157,26 @@ function upsertEmployeesFromRows(rows) {
     INSERT INTO attendance_employees (
       nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan,
       email, nik, jenis_kelamin, lama_bekerja, bank, no_rekening, nama_rekening, bpjs_kesehatan, bpjs_tk,
-      attendapp_id, company_id, hired_date, address, tgl_gajian, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      attendapp_id, company_id, hired_date, address, no_hp, tanggal_lahir, tgl_gajian, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
   `);
   const updEmp = db.sqlite.prepare(`
     UPDATE attendance_employees SET
       raw_name = ?, nama_resmi = ?, divisi = ?, jabatan = ?,
-      email = ?, nik = ?, jenis_kelamin = ?, lama_bekerja = ?, bank = ?, no_rekening = ?, nama_rekening = ?, bpjs_kesehatan = ?, bpjs_tk = ?,
+      email = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(email) != '' THEN email WHEN ? != '' THEN ? ELSE email END,
+      nik = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(nik) != '' THEN nik WHEN ? != '' THEN ? ELSE nik END,
+      jenis_kelamin = CASE WHEN ? != '' THEN ? ELSE jenis_kelamin END,
+      lama_bekerja = CASE WHEN ? != '' THEN ? ELSE lama_bekerja END,
+      bank = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(bank) != '' THEN bank WHEN ? != '' THEN ? ELSE bank END,
+      no_rekening = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(no_rekening) != '' THEN no_rekening WHEN ? != '' THEN ? ELSE no_rekening END,
+      nama_rekening = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(nama_rekening) != '' THEN nama_rekening WHEN ? != '' THEN ? ELSE nama_rekening END,
+      bpjs_kesehatan = CASE WHEN ? != '' THEN ? ELSE bpjs_kesehatan END,
+      bpjs_tk = CASE WHEN ? != '' THEN ? ELSE bpjs_tk END,
       attendapp_id = COALESCE(?, attendapp_id), company_id = COALESCE(?, company_id),
       hired_date = CASE WHEN ? != '' THEN ? ELSE hired_date END,
-      address = CASE WHEN ? != '' THEN ? ELSE address END,
+      address = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(address) != '' THEN address WHEN ? != '' THEN ? ELSE address END,
+      no_hp = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(no_hp) != '' THEN no_hp WHEN ? != '' THEN ? ELSE no_hp END,
+      tanggal_lahir = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(tanggal_lahir) != '' THEN tanggal_lahir WHEN ? != '' THEN ? ELSE tanggal_lahir END,
       tgl_gajian = COALESCE(?, tgl_gajian),
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
@@ -196,19 +206,35 @@ function upsertEmployeesFromRows(rows) {
     const companyId = resolveCompanyIdForOutlet(outlet, companiesList);
     const hiredDate = String(meta.hired || '').trim();
     const address = String(meta.address || '').trim();
+    const noHp = String(k['No HP'] || k['Telepon'] || meta.phone || meta.no_hp || '').trim();
+    const birthDate = String(meta.birth || '').trim();
     const tglGajian = meta.tgl_gajian ? Number(meta.tgl_gajian) : 25;
 
     const ex = checkEmp.get(empNo, outlet);
     if (ex) {
       updEmp.run(
-        nama, nama, divisi, posisi, email, nik, gender, lama, bank, noRek, namaRek, bpjsKes, bpjsTk,
-        attendappId, companyId, hiredDate, hiredDate, address, address, tglGajian, ex.id
+        nama, nama, divisi, posisi,
+        email, email,
+        nik, nik,
+        gender, gender,
+        lama, lama,
+        bank, bank,
+        noRek, noRek,
+        namaRek, namaRek,
+        bpjsKes, bpjsKes,
+        bpjsTk, bpjsTk,
+        attendappId, companyId,
+        hiredDate, hiredDate,
+        address, address,
+        noHp, noHp,
+        birthDate, birthDate,
+        tglGajian, ex.id
       );
       updated++;
     } else {
       insEmp.run(
         outlet, empNo, nama, nama, divisi, posisi, email, nik, gender, lama, bank, noRek, namaRek, bpjsKes, bpjsTk,
-        attendappId, companyId, hiredDate, address, tglGajian
+        attendappId, companyId, hiredDate, address, noHp, birthDate, tglGajian
       );
       inserted++;
     }
@@ -536,8 +562,78 @@ function startAutoSyncLoop(intervalMs = 2 * 60 * 1000) {
   if (syncTimer.unref) syncTimer.unref();
 }
 
+async function pushEmployeeProfileToAttendApp(emp) {
+  const baseUrl = (process.env.ATTD_URL || '').replace(/\/+$/, '');
+  const email = process.env.ATTD_EMAIL || '';
+  const password = process.env.ATTD_PASSWORD || '';
+  if (!baseUrl || !email || !password || !emp || !emp.attendapp_id) {
+    return { pushed: false, skipped: true, reason: 'AttendApp credentials atau attendapp_id tidak tersedia.' };
+  }
+
+  try {
+    const snap = getSnapshot('karyawan');
+    const matchRow = (snap.rows || []).find((r) => Number(r?._meta?.id) === Number(emp.attendapp_id));
+    const meta = matchRow?._meta || {};
+    if (!meta.division_id) {
+      return { pushed: false, skipped: true, reason: 'Metadata division_id AttendApp belum tersedia.' };
+    }
+
+    const lp = await httpReq(`${baseUrl}/login`);
+    let cookies = mergeCookies([], lp.headers['set-cookie']);
+    const csrf = (lp.body.match(/name="_token"\s+value="([^"]+)"/i) || [])[1];
+    if (!csrf) return { pushed: false, reason: 'CSRF token login AttendApp tidak ditemukan.' };
+
+    const loginBody = new URLSearchParams({ _token: csrf, email, password }).toString();
+    const lr = await httpReq(`${baseUrl}/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(loginBody),
+        Cookie: cookies.join('; ')
+      },
+      body: loginBody
+    });
+    cookies = mergeCookies(cookies, lr.headers['set-cookie']);
+    if (lr.status !== 302) return { pushed: false, reason: `Login AttendApp HTTP ${lr.status}` };
+
+    const dash = await httpReq(`${baseUrl}/employe?company_id=`, { headers: { Cookie: cookies.join('; ') } });
+    const patchCsrf = (dash.body.match(/name="csrf-token"\s+content="([^"]+)"/i) || dash.body.match(/name="_token"\s+value="([^"]+)"/i) || [])[1] || csrf;
+    const payload = new URLSearchParams({
+      _token: patchCsrf,
+      _method: 'PATCH',
+      name: emp.nama_resmi || meta.name || '',
+      gender: meta.gender || (/perempuan/i.test(emp.jenis_kelamin || '') ? 'P' : 'L'),
+      division_id: String(meta.division_id),
+      ...(meta.position_id ? { position_id: String(meta.position_id) } : {}),
+      hired: emp.hired_date || meta.hired || new Date().toISOString().slice(0, 10),
+      birth: emp.tanggal_lahir || meta.birth || '',
+      email: emp.email || '',
+      address: emp.address || '',
+      phone: emp.no_hp || '',
+      bank: emp.bank || '',
+      no_rekening: emp.no_rekening || '',
+      nama_rekening: emp.nama_rekening || ''
+    }).toString();
+
+    const updRes = await httpReq(`${baseUrl}/employe/${encodeURIComponent(emp.attendapp_id)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(payload),
+        Cookie: cookies.join('; ')
+      },
+      body: payload
+    });
+    return { pushed: updRes.status >= 200 && updRes.status < 400, status: updRes.status };
+  } catch (err) {
+    return { pushed: false, reason: err?.message || 'Push gagal' };
+  }
+}
+
 module.exports = {
   ATTENDAPP_ENDPOINTS,
+  upsertEmployeesFromRows,
+  pushEmployeeProfileToAttendApp,
   syncAllFromAttendApp,
   reconcileRelations,
   getSnapshot,

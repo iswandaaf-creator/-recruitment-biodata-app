@@ -842,8 +842,11 @@ db.serialize(() => {
       company_id INTEGER DEFAULT NULL,
       hired_date TEXT DEFAULT '',
       address TEXT DEFAULT '',
+      no_hp TEXT DEFAULT '',
+      tanggal_lahir TEXT DEFAULT '',
       tgl_gajian INTEGER DEFAULT 25,
       candidate_id INTEGER DEFAULT NULL,
+      profile_updated_at DATETIME DEFAULT NULL,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(nama_outlet, employee_no)
     )
@@ -862,7 +865,10 @@ db.serialize(() => {
       `ALTER TABLE attendance_employees ADD COLUMN company_id INTEGER DEFAULT NULL`,
       `ALTER TABLE attendance_employees ADD COLUMN hired_date TEXT DEFAULT ''`,
       `ALTER TABLE attendance_employees ADD COLUMN address TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN no_hp TEXT DEFAULT ''`,
+      `ALTER TABLE attendance_employees ADD COLUMN tanggal_lahir TEXT DEFAULT ''`,
       `ALTER TABLE attendance_employees ADD COLUMN tgl_gajian INTEGER DEFAULT 25`,
+      `ALTER TABLE attendance_employees ADD COLUMN profile_updated_at DATETIME DEFAULT NULL`,
       `ALTER TABLE attendance_devices ADD COLUMN company_id INTEGER DEFAULT NULL`,
       `ALTER TABLE attendance_logs ADD COLUMN employee_id INTEGER DEFAULT NULL`,
       `ALTER TABLE attendance_logs ADD COLUMN company_id INTEGER DEFAULT NULL`

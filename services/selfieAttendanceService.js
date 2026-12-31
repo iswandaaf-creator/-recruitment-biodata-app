@@ -7,6 +7,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('../db');
+const { normalizeDateToIso } = require('../utils/dateFormatter');
+const { pushEmployeeProfileToAttendApp } = require('./attendAppSyncService');
 
 const SELFIE_DIR = path.join(__dirname, '..', 'storage', 'selfies');
 const OTA_BUNDLES_DIR = path.join(__dirname, '..', 'public', 'ota-bundles');
@@ -54,31 +56,33 @@ function detectKovWhimsLocation(lat, lng) {
 }
 
 function findMatchingEmployee({ employee_id = null, employee_no = '', nama = '' } = {}) {
+  const selectCols = `id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id,
+    email, nik, no_hp, tanggal_lahir, bank, no_rekening, nama_rekening, address, hired_date, attendapp_id, profile_updated_at`;
   try {
     if (employee_id) {
       const byId = db.sqlite.prepare(
-        'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees WHERE id = ?'
+        `SELECT ${selectCols} FROM attendance_employees WHERE id = ?`
       ).get(Number(employee_id));
       if (byId) return byId;
     }
     const cleanNo = String(employee_no || '').trim();
     if (cleanNo) {
       const byNo = db.sqlite.prepare(
-        'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees WHERE employee_no = ? LIMIT 1'
+        `SELECT ${selectCols} FROM attendance_employees WHERE employee_no = ? LIMIT 1`
       ).get(cleanNo);
       if (byNo) return byNo;
     }
     const cleanName = String(nama || '').trim().toLowerCase();
     if (cleanName) {
       const exact = db.sqlite.prepare(
-        'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees WHERE LOWER(TRIM(nama_resmi)) = ? OR LOWER(TRIM(raw_name)) = ? LIMIT 1'
+        `SELECT ${selectCols} FROM attendance_employees WHERE LOWER(TRIM(nama_resmi)) = ? OR LOWER(TRIM(raw_name)) = ? LIMIT 1`
       ).get(cleanName, cleanName);
       if (exact) return exact;
 
       const tokens = cleanName.split(/\s+/).filter((t) => t.length >= 3);
       if (tokens.length > 0) {
         const allEmps = db.sqlite.prepare(
-          'SELECT id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id FROM attendance_employees'
+          `SELECT ${selectCols} FROM attendance_employees`
         ).all();
         let best = null;
         let bestScore = 0;
@@ -199,10 +203,180 @@ function getMobileUserProfile(user = {}) {
     role: user.role,
     divisi: String(user.reviewer_divisions || '').trim() || emp?.divisi || (String(user.role || '').toLowerCase() === 'superadmin' ? 'Management / Super Admin' : 'Operasional / Karyawan'),
     jabatan: emp?.jabatan || '',
+    employee_id: emp?.id || user.employee_id || null,
     employee_no: user.employee_no || emp?.employee_no || '',
     nama_outlet: user.nama_outlet || emp?.nama_outlet || '',
+    email: emp?.email || '',
+    no_hp: emp?.no_hp || '',
+    tanggal_lahir: emp?.tanggal_lahir || '',
+    nik: emp?.nik || '',
+    bank: emp?.bank || '',
+    no_rekening: emp?.no_rekening || '',
+    nama_rekening: emp?.nama_rekening || '',
+    address: emp?.address || '',
+    profile_updated_at: emp?.profile_updated_at || null,
     can_edit_selfie: canEditSelfie
   };
+}
+
+function normalizeEmployeePhone(raw) {
+  let clean = String(raw || '').trim().replace(/[\s\-().]/g, '');
+  if (!clean) return '';
+  if (clean.startsWith('+62')) clean = '0' + clean.slice(3);
+  else if (clean.startsWith('62') && clean.length >= 10) clean = '0' + clean.slice(2);
+  return clean;
+}
+
+function updateMobileEmployeeProfile(user = {}, payload = {}) {
+  if (!user || !user.id) {
+    throw new Error('Akun pengguna tidak valid.');
+  }
+
+  let emp = findMatchingEmployee({
+    employee_id: user.employee_id,
+    employee_no: user.employee_no,
+    nama: user.nama
+  });
+
+  if (!emp) {
+    const fallbackOutlet = String(user.nama_outlet || 'KOV Group').trim();
+    const fallbackEmpNo = String(user.employee_no || `USR-${user.id}`).trim();
+    const fallbackNama = String(user.nama || user.username || 'Karyawan').trim();
+    const fallbackDiv = String(user.reviewer_divisions || 'Operasional').trim();
+    let compId = user.company_id || null;
+    if (!compId && fallbackOutlet) {
+      const comp = db.sqlite.prepare('SELECT id FROM companies WHERE LOWER(nama_outlet) = LOWER(?) LIMIT 1').get(fallbackOutlet);
+      if (comp) compId = comp.id;
+    }
+    const existingPair = db.sqlite.prepare(
+      'SELECT id FROM attendance_employees WHERE nama_outlet = ? AND employee_no = ?'
+    ).get(fallbackOutlet, fallbackEmpNo);
+    let newEmpId = existingPair?.id;
+    if (!newEmpId) {
+      const info = db.sqlite.prepare(
+        `INSERT INTO attendance_employees (nama_outlet, employee_no, raw_name, nama_resmi, divisi, company_id, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
+      ).run(fallbackOutlet, fallbackEmpNo, fallbackNama, fallbackNama, fallbackDiv, compId);
+      newEmpId = Number(info.lastInsertRowid);
+    }
+    db.sqlite.prepare('UPDATE users SET employee_id = ?, employee_no = COALESCE(NULLIF(employee_no, \'\'), ?) WHERE id = ?')
+      .run(newEmpId, fallbackEmpNo, user.id);
+    emp = findMatchingEmployee({ employee_id: newEmpId });
+  }
+
+  const nextEmail = payload.email !== undefined ? String(payload.email || '').trim().toLowerCase() : (emp?.email || '');
+  if (nextEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(nextEmail)) {
+    throw new Error('Format email tidak valid.');
+  }
+
+  const rawPhoneInput = payload.no_hp !== undefined
+    ? payload.no_hp
+    : (payload.no_telepon !== undefined ? payload.no_telepon : (payload.no_tlpn !== undefined ? payload.no_tlpn : payload.phone));
+  const nextPhone = rawPhoneInput !== undefined ? normalizeEmployeePhone(rawPhoneInput) : (emp?.no_hp || '');
+  if (nextPhone && !/^0\d{8,14}$/.test(nextPhone)) {
+    throw new Error('Nomor HP / Telepon harus diawali 0 atau +62 (9-15 digit).');
+  }
+
+  let nextBirth = emp?.tanggal_lahir || '';
+  if (payload.tanggal_lahir !== undefined) {
+    const rawBirth = String(payload.tanggal_lahir || '').trim();
+    if (!rawBirth) {
+      nextBirth = '';
+    } else {
+      const isoBirth = normalizeDateToIso(rawBirth);
+      if (!isoBirth || !/^\d{4}-\d{2}-\d{2}$/.test(isoBirth)) {
+        throw new Error('Format tanggal lahir harus DD/MM/YYYY atau YYYY-MM-DD yang valid.');
+      }
+      nextBirth = isoBirth;
+    }
+  }
+
+  const nextBank = payload.bank !== undefined ? String(payload.bank || '').trim().slice(0, 60) : (emp?.bank || '');
+  const nextNoRek = payload.no_rekening !== undefined
+    ? String(payload.no_rekening || '').trim().replace(/[\s\-]/g, '')
+    : (emp?.no_rekening || '');
+  if (nextNoRek && !/^\d{5,30}$/.test(nextNoRek)) {
+    throw new Error('Nomor rekening harus berupa angka 5-30 digit.');
+  }
+  const nextNamaRek = payload.nama_rekening !== undefined
+    ? String(payload.nama_rekening || '').trim().slice(0, 120)
+    : (emp?.nama_rekening || '');
+
+  const rawAddr = payload.address !== undefined ? payload.address : payload.alamat;
+  const nextAddr = rawAddr !== undefined ? String(rawAddr || '').trim().slice(0, 300) : (emp?.address || '');
+
+  const nextNik = payload.nik !== undefined
+    ? String(payload.nik || '').trim().replace(/\s+/g, '')
+    : (emp?.nik || '');
+  if (nextNik && !/^\d{16}$/.test(nextNik)) {
+    throw new Error('Nomor KTP (NIK) harus 16 digit angka.');
+  }
+
+  db.sqlite.prepare(
+    `UPDATE attendance_employees
+     SET email = ?, no_hp = ?, tanggal_lahir = ?, bank = ?, no_rekening = ?, nama_rekening = ?, address = ?, nik = ?,
+         profile_updated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`
+  ).run(nextEmail, nextPhone, nextBirth, nextBank, nextNoRek, nextNamaRek, nextAddr, nextNik, emp.id);
+
+  if (!user.employee_id || Number(user.employee_id) !== Number(emp.id)) {
+    try {
+      db.sqlite.prepare('UPDATE users SET employee_id = ? WHERE id = ?').run(emp.id, user.id);
+    } catch {}
+  }
+
+  // Keep cached karyawan snapshot synchronized immediately for /admin/karyawan and /karyawan views
+  try {
+    const snap = db.sqlite.prepare("SELECT rows_json FROM attendapp_snapshots WHERE module_key = 'karyawan'").get();
+    if (snap && snap.rows_json) {
+      const rows = JSON.parse(snap.rows_json);
+      if (Array.isArray(rows)) {
+        let touched = false;
+        for (const r of rows) {
+          const metaId = r?._meta?.id;
+          const rowEmpNo = String(r['ID'] || r?._meta?.id_on_company || '').trim();
+          const sameId = emp.attendapp_id && metaId && Number(metaId) === Number(emp.attendapp_id);
+          const sameNo = rowEmpNo && emp.employee_no && rowEmpNo === String(emp.employee_no);
+          if (sameId || sameNo) {
+            r['Email'] = nextEmail;
+            r['NIK'] = nextNik;
+            r['Bank'] = nextBank;
+            r['No Rekening'] = nextNoRek;
+            r['Nama Rekening'] = nextNamaRek;
+            r['No HP'] = nextPhone;
+            if (r._meta) {
+              r._meta.email = nextEmail;
+              r._meta.nik = nextNik;
+              r._meta.bank = nextBank;
+              r._meta.no_rekening = nextNoRek;
+              r._meta.nama_rekening = nextNamaRek;
+              r._meta.address = nextAddr;
+              r._meta.birth = nextBirth;
+              r._meta.phone = nextPhone;
+            }
+            touched = true;
+            break;
+          }
+        }
+        if (touched) {
+          db.sqlite.prepare("UPDATE attendapp_snapshots SET rows_json = ? WHERE module_key = 'karyawan'").run(JSON.stringify(rows));
+        }
+      }
+    }
+  } catch {}
+
+  const updatedEmp = findMatchingEmployee({ employee_id: emp.id });
+  // Push best-effort update to upstream AttendApp if configured (never fails local update)
+  if (updatedEmp && updatedEmp.attendapp_id) {
+    pushEmployeeProfileToAttendApp(updatedEmp).catch(() => {});
+  }
+
+  return getMobileUserProfile({
+    ...user,
+    employee_id: emp.id,
+    employee_no: updatedEmp?.employee_no || user.employee_no,
+    nama_outlet: updatedEmp?.nama_outlet || user.nama_outlet
+  });
 }
 
 function ensureSelfieStorage() {
@@ -750,6 +924,7 @@ module.exports = {
   listEmployeesForLinking,
   linkUserToEmployee,
   getMobileUserProfile,
+  updateMobileEmployeeProfile,
   getSelfieSettings,
   saveSelfieSettings,
   getMobileAppVersion,

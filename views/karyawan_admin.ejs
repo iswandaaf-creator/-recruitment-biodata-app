@@ -656,6 +656,11 @@
                           <div class="small text-muted font-mono-num">
                             <%= emp.bank ? emp.bank + ' · ' + (emp.no_rekening || '—') : (emp.nik ? 'NIK ' + emp.nik : 'Rekening belum tercatat') %>
                           </div>
+                          <% if (emp.no_hp || emp.email) { %>
+                            <div class="small text-muted font-mono-num text-truncate" style="max-width: 240px;">
+                              <%= [emp.no_hp, emp.email].filter(Boolean).join(' · ') %>
+                            </div>
+                          <% } %>
                         </td>
                         <td>
                           <% if (acc && accState === 'active') { %>
