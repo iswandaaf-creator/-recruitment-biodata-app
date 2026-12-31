@@ -56,7 +56,7 @@ function detectKovWhimsLocation(lat, lng) {
 }
 
 function findMatchingEmployee({ employee_id = null, employee_no = '', nama = '' } = {}) {
-  const selectCols = `id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id,
+  const selectCols = `id, candidate_id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id,
     email, nik, no_hp, tanggal_lahir, bank, no_rekening, nama_rekening, address, hired_date, attendapp_id, profile_updated_at`;
   try {
     if (employee_id) {
@@ -195,6 +195,23 @@ function getMobileUserProfile(user = {}) {
     employee_no: user.employee_no,
     nama: user.nama
   });
+  let cand = null;
+  if (emp && (!emp.tanggal_lahir || !emp.no_hp || !emp.nik || !emp.address || !emp.email)) {
+    try {
+      if (emp.candidate_id) {
+        cand = db.sqlite.prepare(
+          'SELECT email, no_hp, tanggal_lahir, nomor_ktp, alamat_domisili FROM candidates WHERE id = ?'
+        ).get(emp.candidate_id);
+      } else if (emp.email) {
+        cand = db.sqlite.prepare(
+          'SELECT email, no_hp, tanggal_lahir, nomor_ktp, alamat_domisili FROM candidates WHERE LOWER(email) = LOWER(?) ORDER BY id DESC LIMIT 1'
+        ).get(emp.email);
+      }
+    } catch {}
+  }
+  const rawBirth = String(emp?.tanggal_lahir || cand?.tanggal_lahir || '').trim();
+  const normalizedBirth = normalizeDateToIso(rawBirth) || rawBirth;
+  const fallbackPhone = normalizeEmployeePhone(cand?.no_hp || '');
   const canEditSelfie = String(user.role || '').toLowerCase() === 'superadmin' || Number(user.can_edit_selfie) === 1;
   return {
     id: user.id,
@@ -206,14 +223,14 @@ function getMobileUserProfile(user = {}) {
     employee_id: emp?.id || user.employee_id || null,
     employee_no: user.employee_no || emp?.employee_no || '',
     nama_outlet: user.nama_outlet || emp?.nama_outlet || '',
-    email: emp?.email || '',
-    no_hp: emp?.no_hp || '',
-    tanggal_lahir: emp?.tanggal_lahir || '',
-    nik: emp?.nik || '',
+    email: emp?.email || cand?.email || '',
+    no_hp: emp?.no_hp || fallbackPhone || '',
+    tanggal_lahir: normalizedBirth,
+    nik: emp?.nik || cand?.nomor_ktp || '',
     bank: emp?.bank || '',
     no_rekening: emp?.no_rekening || '',
     nama_rekening: emp?.nama_rekening || '',
-    address: emp?.address || '',
+    address: emp?.address || cand?.alamat_domisili || '',
     profile_updated_at: emp?.profile_updated_at || null,
     can_edit_selfie: canEditSelfie
   };
