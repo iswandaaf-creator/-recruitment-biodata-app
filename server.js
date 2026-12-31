@@ -577,6 +577,7 @@ app.use((req, res, next) => {
     req.path === '/iclock/getrequest' ||
     req.path === '/karyawan/daftar' ||
     req.path === '/manifest-absen.json' ||
+    req.path === '/manifest-absen-app.json' ||
     req.path === '/sw-absen.js' ||
     req.path === '/absen-app' ||
     req.path.startsWith('/absen-app/') ||
@@ -1801,10 +1802,8 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
   });
 });
 
-// API: Tambah Belanja IT Baru (Multi-Item per Nota)
-app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
-  const body = req.body || {};
-  let {
+function parseITExpensePayload(body = {}) {
+  const {
     tanggal, no_transaksi, unit_outlet,
     vendor_toko, metode_bayar, status_bayar, bukti_transaksi, keterangan, items_json
   } = body;
@@ -1814,10 +1813,10 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
     try {
       items = typeof items_json === 'string' ? JSON.parse(items_json) : items_json;
       if (!Array.isArray(items)) {
-        return res.status(400).json({ success: false, error: 'items_json harus berupa array.' });
+        return { error: 'items_json harus berupa array.' };
       }
     } catch (e) {
-      return res.status(400).json({ success: false, error: 'Format items_json tidak valid (bukan JSON).' });
+      return { error: 'Format items_json tidak valid (bukan JSON).' };
     }
   }
 
@@ -1825,7 +1824,7 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
   if (!items || items.length === 0) {
     const namaBrg = String(body.nama_barang || '').trim();
     if (!namaBrg) {
-      return res.status(400).json({ success: false, error: 'Nama barang atau daftar item (items_json) wajib diisi.' });
+      return { error: 'Nama barang atau daftar item (items_json) wajib diisi.' };
     }
     const q = parseInt(body.qty, 10) || 1;
     const h = parseFloat(body.harga_satuan) || 0;
@@ -1840,7 +1839,7 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
   }
 
   if (!String(unit_outlet || '').trim() && !String(vendor_toko || '').trim()) {
-    return res.status(400).json({ success: false, error: 'Unit/Outlet atau Vendor/Toko wajib diisi.' });
+    return { error: 'Unit/Outlet atau Vendor/Toko wajib diisi.' };
   }
 
   let totalBiaya = 0;
@@ -1857,6 +1856,34 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
     ? `${items[0].nama} (dan ${items.length - 1} item lainnya)`
     : (items[0] ? items[0].nama : 'Kebutuhan IT');
   const mainKat = items[0] ? items[0].kategori : 'Jaringan & Network';
+
+  return {
+    tanggal,
+    no_transaksi,
+    unit_outlet,
+    vendor_toko,
+    metode_bayar,
+    status_bayar,
+    bukti_transaksi,
+    keterangan,
+    items,
+    totalBiaya,
+    totalQty,
+    mainNama,
+    mainKat
+  };
+}
+
+// API: Tambah Belanja IT Baru (Multi-Item per Nota)
+app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
+  const parsed = parseITExpensePayload(req.body || {});
+  if (parsed.error) {
+    return res.status(400).json({ success: false, error: parsed.error });
+  }
+  const {
+    tanggal, no_transaksi, unit_outlet, vendor_toko, metode_bayar,
+    status_bayar, bukti_transaksi, keterangan, items, totalBiaya, totalQty, mainNama, mainKat
+  } = parsed;
 
   function saveItem(finalNo) {
     db.run(`
@@ -1900,48 +1927,17 @@ app.post('/api/it/expenses', requireAuth, requireITAuth, (req, res) => {
 // API: Update Belanja IT (Multi-Item per Nota)
 app.post('/api/it/expenses/update/:id', requireAuth, requireITAuth, (req, res) => {
   const targetId = parseInt(req.params.id, 10);
-  const body = req.body;
-  let {
-    tanggal, no_transaksi, unit_outlet,
-    vendor_toko, metode_bayar, status_bayar, bukti_transaksi, keterangan, items_json
-  } = body;
-
-  let items = [];
-  if (items_json) {
-    try {
-      items = typeof items_json === 'string' ? JSON.parse(items_json) : items_json;
-    } catch (e) {
-      items = [];
-    }
+  if (!Number.isFinite(targetId)) {
+    return res.status(400).json({ success: false, error: 'ID transaksi tidak valid.' });
   }
-
-  if (!items || items.length === 0) {
-    const q = parseInt(body.qty, 10) || 1;
-    const h = parseFloat(body.harga_satuan) || 0;
-    items = [{
-      nama: body.nama_barang || 'Kebutuhan IT',
-      kategori: body.kategori || 'Jaringan & Network',
-      qty: q,
-      satuan: body.satuan || 'Unit',
-      harga: h,
-      subtotal: q * h
-    }];
+  const parsed = parseITExpensePayload(req.body || {});
+  if (parsed.error) {
+    return res.status(400).json({ success: false, error: parsed.error });
   }
-
-  let totalBiaya = 0;
-  let totalQty = 0;
-  items.forEach(it => {
-    it.qty = parseInt(it.qty, 10) || 1;
-    it.harga = parseFloat(it.harga) || 0;
-    it.subtotal = it.qty * it.harga;
-    totalBiaya += it.subtotal;
-    totalQty += it.qty;
-  });
-
-  const mainNama = items.length > 1
-    ? `${items[0].nama} (dan ${items.length - 1} item lainnya)`
-    : (items[0] ? items[0].nama : 'Kebutuhan IT');
-  const mainKat = items[0] ? items[0].kategori : 'Jaringan & Network';
+  const {
+    tanggal, no_transaksi, unit_outlet, vendor_toko, metode_bayar,
+    status_bayar, bukti_transaksi, keterangan, items, totalBiaya, totalQty, mainNama, mainKat
+  } = parsed;
 
   const user = req.session && req.session.user;
   const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';

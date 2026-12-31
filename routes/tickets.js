@@ -17,10 +17,16 @@ const {
   startTicket,
   closeTicket,
   listTicketsForUser,
-  listAssignableTechnicians
+  listAssignableTechnicians,
+  listTicketManagerIds
 } = require('../services/ticketService');
 const {
   registerPushToken,
+  registerWebPushSubscription,
+  unregisterPushForUser,
+  getVapidPublicKey,
+  getPushConfigStatus,
+  getRecentPushDeliveryLogs,
   sendPushToUsers,
   getNtfyConfig,
   getNtfyTopicsForUser,
@@ -31,30 +37,44 @@ const { sendTicketNotificationEmail } = require('../services/mailService');
 function notifyOnTicketCreated(ticket) {
   if (!ticket) return;
   sendTicketNotificationEmail({ ticket, eventLabel: 'Ticket Baru Dibuka' }).catch(() => {});
+
   const cfg = getNtfyConfig();
   const isIt = String(ticket.target_divisi || '').toLowerCase() === 'it';
-  const targetTopic = isIt ? cfg.topics.it : cfg.topics.engineer;
-  const prio = ticket.prioritas === 'Urgent' ? 5 : 4;
-  const ntfyTitle = `${ticket.assigned_to_id ? 'Job Order' : 'Ticket Baru'} ${ticket.target_divisi}: ${ticket.no_ticket}`;
-  const ntfyMsg = `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet}\n${ticket.judul}`;
-  sendNtfyPush({ topic: targetTopic, title: ntfyTitle, message: ntfyMsg, priority: prio, clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report` }).catch(() => {});
-  sendNtfyPush({ topic: cfg.topics.manager, title: ntfyTitle, message: ntfyMsg, priority: prio, clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report` }).catch(() => {});
+  const priorityLevel = ticket.prioritas === 'Urgent' ? 'high' : 'normal';
+  if (cfg.enabled) {
+    const targetTopic = isIt ? cfg.topics.it : cfg.topics.engineer;
+    const prio = ticket.prioritas === 'Urgent' ? 5 : 4;
+    const ntfyTitle = `${ticket.assigned_to_id ? 'Job Order' : 'Ticket Baru'} ${ticket.target_divisi}: ${ticket.no_ticket}`;
+    const ntfyMsg = `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet}\n${ticket.judul}`;
+    sendNtfyPush({ topic: targetTopic, title: ntfyTitle, message: ntfyMsg, priority: prio, clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report` }).catch(() => {});
+    sendNtfyPush({ topic: cfg.topics.manager, title: ntfyTitle, message: ntfyMsg, priority: prio, clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report` }).catch(() => {});
+  }
 
+  const managerIds = listTicketManagerIds();
   if (ticket.assigned_to_id) {
-    sendPushToUsers([ticket.assigned_to_id], {
+    const recipients = Array.from(new Set([ticket.assigned_to_id, ...managerIds]));
+    sendPushToUsers(recipients, {
       title: `Job Order ${ticket.target_divisi}: ${ticket.no_ticket}`,
-      body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
-      data: { type: 'ticket_jo', ticketId: ticket.id }
+      body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
+      priority: priorityLevel,
+      tag: `ticket-${ticket.id}`,
+      url: '/absen-app/',
+      data: { type: 'ticket_jo', ticketId: ticket.id, priority: priorityLevel }
     }).catch(() => {});
     return;
   }
-  const targetRole = String(ticket.target_divisi || '').toLowerCase() === 'it' ? 'it' : 'engineer';
+
+  const targetRole = isIt ? 'it' : 'engineer';
   const techs = listAssignableTechnicians().filter((t) => t.role === targetRole);
-  if (techs.length) {
-    sendPushToUsers(techs.map((t) => t.id), {
+  const recipients = Array.from(new Set([...techs.map((t) => t.id), ...managerIds]));
+  if (recipients.length) {
+    sendPushToUsers(recipients, {
       title: `Ticket Baru ${ticket.target_divisi}: ${ticket.no_ticket}`,
-      body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
-      data: { type: 'ticket_new', ticketId: ticket.id }
+      body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
+      priority: priorityLevel,
+      tag: `ticket-${ticket.id}`,
+      url: '/absen-app/',
+      data: { type: 'ticket_new', ticketId: ticket.id, priority: priorityLevel }
     }).catch(() => {});
   }
 }
@@ -64,17 +84,23 @@ function notifyOnTicketAssigned(ticket) {
   sendTicketNotificationEmail({ ticket, eventLabel: 'Penugasan Job Order (JO)' }).catch(() => {});
   const cfg = getNtfyConfig();
   const isIt = String(ticket.target_divisi || '').toLowerCase() === 'it';
-  sendNtfyPush({
-    topic: isIt ? cfg.topics.it : cfg.topics.engineer,
-    title: `Job Order Baru: ${ticket.no_ticket}`,
-    message: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul} (Teknisi: ${ticket.assigned_to_nama || ticket.assigned_to_username})`,
-    priority: ticket.prioritas === 'Urgent' ? 5 : 4,
-    clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report`
-  }).catch(() => {});
+  const priorityLevel = ticket.prioritas === 'Urgent' ? 'high' : 'normal';
+  if (cfg.enabled) {
+    sendNtfyPush({
+      topic: isIt ? cfg.topics.it : cfg.topics.engineer,
+      title: `Job Order Baru: ${ticket.no_ticket}`,
+      message: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul} (Teknisi: ${ticket.assigned_to_nama || ticket.assigned_to_username})`,
+      priority: ticket.prioritas === 'Urgent' ? 5 : 4,
+      clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report`
+    }).catch(() => {});
+  }
   sendPushToUsers([ticket.assigned_to_id], {
     title: `Job Order Baru: ${ticket.no_ticket}`,
-    body: `${ticket.kategori} · ${ticket.outlet} — ${ticket.judul}`,
-    data: { type: 'ticket_jo', ticketId: ticket.id }
+    body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
+    priority: priorityLevel,
+    tag: `ticket-${ticket.id}`,
+    url: '/absen-app/',
+    data: { type: 'ticket_jo', ticketId: ticket.id, priority: priorityLevel }
   }).catch(() => {});
 }
 
@@ -85,6 +111,9 @@ function notifyOnTicketClosed(ticket) {
   sendPushToUsers([ticket.created_by_id], {
     title: `Ticket Selesai: ${ticket.no_ticket}`,
     body: `${ticket.outlet} — ${ticket.judul} telah diselesaikan.`,
+    priority: 'normal',
+    tag: `ticket-${ticket.id}`,
+    url: '/absen-app/',
     data: { type: 'ticket_closed', ticketId: ticket.id }
   }).catch(() => {});
 }
@@ -236,10 +265,106 @@ module.exports = function createTicketRoutes() {
     }
   });
 
+  router.get('/api/mobile/notifications/vapid-public-key', (req, res) => {
+    try {
+      res.json({ success: true, publicKey: getVapidPublicKey() });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
   router.post('/api/mobile/notifications/register-token', requireMobileBearer, (req, res) => {
     try {
       const saved = registerPushToken(req.mobileUser, req.body || {});
       res.json({ success: true, ...saved });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/mobile/notifications/register-web-push', requireMobileBearer, (req, res) => {
+    try {
+      const sub = req.body?.subscription || req.body || {};
+      const saved = registerWebPushSubscription(req.mobileUser, sub, req.headers['user-agent'] || '');
+      res.json({ success: true, ...saved });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/mobile/notifications/unregister', requireMobileBearer, (req, res) => {
+    try {
+      const removed = unregisterPushForUser(req.mobileUser, req.body || {});
+      res.json({ success: true, ...removed });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/mobile/notifications/test', requireMobileBearer, async (req, res) => {
+    try {
+      const result = await sendPushToUsers([req.mobileUser.id], {
+        title: 'Tes Notifikasi KOV Absen',
+        body: `Notifikasi push aktif untuk @${req.mobileUser.username}.`,
+        priority: 'high',
+        channelId: 'tickets',
+        tag: `test-${req.mobileUser.id}`,
+        url: '/absen-app/',
+        data: { type: 'test_push' }
+      });
+      res.json({ success: true, result });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  // Web session endpoints for Safari PWA Web Push & Admin diagnostics
+  router.get('/api/notifications/vapid-public-key', requireAuth, (req, res) => {
+    try {
+      res.json({ success: true, publicKey: getVapidPublicKey() });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/notifications/register-web-push', requireAuth, (req, res) => {
+    try {
+      const sub = req.body?.subscription || req.body || {};
+      const saved = registerWebPushSubscription(req.session.user, sub, req.headers['user-agent'] || '');
+      res.json({ success: true, ...saved });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.post('/api/notifications/test', requireAuth, async (req, res) => {
+    try {
+      const result = await sendPushToUsers([req.session.user.id], {
+        title: 'Tes Notifikasi KOV Absen',
+        body: `Notifikasi push aktif untuk @${req.session.user.username}.`,
+        priority: 'high',
+        channelId: 'tickets',
+        tag: `test-${req.session.user.id}`,
+        url: '/absen-selfie',
+        data: { type: 'test_push' }
+      });
+      res.json({ success: true, result });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  router.get('/api/notifications/status', requireAuth, (req, res) => {
+    const role = String(req.session.user?.role || '').toLowerCase();
+    if (!['superadmin', 'it'].includes(role)) {
+      return res.status(403).json({ success: false, error: 'Akses ditolak.' });
+    }
+    try {
+      res.json({
+        success: true,
+        status: getPushConfigStatus(),
+        logs: getRecentPushDeliveryLogs(30)
+      });
     } catch (err) {
       handleError(res, err);
     }

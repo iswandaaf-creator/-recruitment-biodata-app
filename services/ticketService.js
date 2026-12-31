@@ -435,6 +435,27 @@ function listAssignableTechnicians() {
     });
 }
 
+function listTicketManagerIds() {
+  try {
+    const rows = db.sqlite.prepare(
+      `SELECT u.id, LOWER(u.role) AS raw_role, u.reviewer_divisions,
+              e.divisi AS emp_divisi, e.jabatan AS emp_jabatan
+       FROM users u
+       LEFT JOIN attendance_employees e ON e.id = u.employee_id
+       WHERE u.account_status = 'active'`
+    ).all();
+    return rows
+      .filter((r) => getTicketPermissions({
+        role: r.raw_role,
+        divisi: r.reviewer_divisions || r.emp_divisi || '',
+        jabatan: r.emp_jabatan || ''
+      }).canManageTicket)
+      .map((r) => r.id);
+  } catch {
+    return [];
+  }
+}
+
 function canUserViewTicket(user = {}, ticket = {}) {
   if (!user || !ticket) return false;
   const role = String(user.role || '').toLowerCase().trim();
@@ -474,5 +495,6 @@ module.exports = {
   startTicket,
   closeTicket,
   listTicketsForUser,
-  listAssignableTechnicians
+  listAssignableTechnicians,
+  listTicketManagerIds
 };

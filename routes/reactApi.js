@@ -12,6 +12,18 @@ const {
 } = require('../middleware/auth');
 
 const router = express.Router();
+const BOOTSTRAP_ALLOWED_ROLES = new Set(['superadmin', 'admin', 'hr', 'admin_lv2']);
+
+function requireBootstrapRole(req, res, next) {
+  const role = getSessionRole(req);
+  if (!BOOTSTRAP_ALLOWED_ROLES.has(role)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Akses ditolak: Role Anda tidak memiliki izin melihat ringkasan operasional.'
+    });
+  }
+  return next();
+}
 
 function queryAll(sql, params = []) {
   return new Promise((resolve) => {
@@ -51,11 +63,12 @@ function normalizeOutletAlias(raw) {
   return s;
 }
 
-router.get('/api/react/bootstrap', requireAuth, async (req, res) => {
+router.get('/api/react/bootstrap', requireAuth, requireBootstrapRole, async (req, res) => {
   try {
     const user = req.session.user;
     const role = getSessionRole(req);
     const isSuperAdmin = role === 'superadmin';
+    const canViewHrData = isSuperAdmin || role === 'admin' || role === 'hr' || role === 'admin_lv2';
     const userOutlet = (user.nama_outlet || '').trim();
     const todayPrefix = getWibDateStr(0);
     const start30d = getWibDateStr(-30);
@@ -79,7 +92,9 @@ router.get('/api/react/bootstrap', requireAuth, async (req, res) => {
       usersRaw
     ] = await Promise.all([
       queryAll('SELECT id, nama_outlet, nama_perusahaan, alamat, telepon, email, is_holding, status FROM companies ORDER BY is_holding DESC, id ASC'),
-      queryAll('SELECT id, posisi_dilamar, divisi, nama_lengkap, no_hp, kota_domisili, kesimpulan_status, created_at FROM candidates ORDER BY id DESC LIMIT 200'),
+      canViewHrData
+        ? queryAll('SELECT id, posisi_dilamar, divisi, nama_lengkap, no_hp, kota_domisili, kesimpulan_status, created_at FROM candidates ORDER BY id DESC LIMIT 200')
+        : Promise.resolve([]),
       queryAll('SELECT id, no_po, tanggal_po, vendor_nama, perihal, unit_kerja, status_po, total_netto FROM purchase_orders ORDER BY id DESC LIMIT 100'),
       queryAll('SELECT id, no_ba, tanggal_pengajuan, pic_pengajuan, outlet_divisi, status_approval, total_estimasi FROM pengajuan_barang ORDER BY id DESC LIMIT 100'),
       queryAll('SELECT id, no_surat, tanggal_surat, user_pembuat_nama, lokasi_tujuan, keperluan, status_surat, total_biaya FROM surat_tugas ORDER BY id DESC LIMIT 100'),
@@ -91,8 +106,12 @@ router.get('/api/react/bootstrap', requireAuth, async (req, res) => {
       queryAll('SELECT substr(waktu_absen, 1, 10) AS day, nama_outlet, COUNT(*) AS total FROM attendance_logs WHERE substr(waktu_absen, 1, 10) >= ? GROUP BY day, nama_outlet ORDER BY day ASC', [start30d]),
       queryAll('SELECT tanggal AS day, outlet AS nama_outlet, COUNT(*) AS total FROM selfie_attendance_logs WHERE tanggal >= ? GROUP BY day, outlet ORDER BY day ASC', [start30d]),
       queryAll('SELECT id, nama_outlet, nama_alat, merk, status_koneksi, last_sync_at FROM attendance_devices ORDER BY id ASC'),
-      queryAll('SELECT id, tanggal, waktu, kategori, judul, catatan, pic, selesai, created_at FROM hr_memos ORDER BY id DESC LIMIT 50'),
-      queryAll('SELECT id, recipient, subject, status, created_at FROM mail_logs ORDER BY id DESC LIMIT 30'),
+      canViewHrData
+        ? queryAll('SELECT id, tanggal, waktu, kategori, judul, catatan, pic, selesai, created_at FROM hr_memos ORDER BY id DESC LIMIT 50')
+        : Promise.resolve([]),
+      isSuperAdmin
+        ? queryAll('SELECT id, recipient, subject, status, created_at FROM mail_logs ORDER BY id DESC LIMIT 30')
+        : Promise.resolve([]),
       isSuperAdmin || role === 'admin_lv2'
         ? queryAll('SELECT id, username, nama, role, nama_outlet, account_status FROM users ORDER BY id ASC')
         : Promise.resolve([])
@@ -100,7 +119,9 @@ router.get('/api/react/bootstrap', requireAuth, async (req, res) => {
 
     const userCanonOutlet = normalizeOutletAlias(userOutlet);
     const scopeMatch = (outletVal) => {
-      if (isSuperAdmin || !userOutlet) return true;
+      if (isSuperAdmin) return true;
+      // Non-superadmin accounts without an assigned outlet must not bypass scoping.
+      if (!userOutlet) return false;
       const val = String(outletVal || '').trim();
       if (!val) return false;
       if (val.toLowerCase() === userOutlet.toLowerCase()) return true;

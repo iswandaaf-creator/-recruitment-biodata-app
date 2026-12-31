@@ -95,6 +95,8 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
   
+    const itemsJsonStr = JSON.stringify(parsedItems);
+
     const params = [
       generatedNoPo,
       body.tanggal_po || new Date().toISOString().split('T')[0],
@@ -107,7 +109,7 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
       body.tgl_pengiriman || '',
       body.termin_bayar || '',
       body.mata_uang || 'IDR (Rupiah)',
-      body.items_json || '[]',
+      itemsJsonStr,
       subtotal,
       ppnPersen,
       ppnNominal,
@@ -145,7 +147,7 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
         status_po: body.status_po,
         lokasi_kirim: body.lokasi_kirim,
         termin_bayar: body.termin_bayar,
-        items_json: body.items_json,
+        items_json: itemsJsonStr,
         subtotal: subtotal,
         total_netto: totalNetto,
         catatan_syarat: body.catatan_syarat,

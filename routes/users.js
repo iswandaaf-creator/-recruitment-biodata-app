@@ -8,6 +8,11 @@ const { requireAuth, requireSuperAdmin, requireAccountApprover } = require('../m
 
 const router = express.Router();
 
+function validateUserPassword(password) {
+  const s = String(password || '');
+  return s.length >= 8 && /[A-Za-z]/.test(s) && /\d/.test(s);
+}
+
 // User Management: List Users (Super Admin Only)
 router.get('/admin/users', requireAuth, requireAccountApprover, (req, res) => {
   db.all("SELECT id, username, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, approved_by, approved_at, created_at FROM users ORDER BY CASE WHEN account_status = 'pending' THEN 0 ELSE 1 END, id ASC", [], (err, rows) => {
@@ -35,7 +40,7 @@ router.post('/admin/users/create', requireAuth, requireAccountApprover, (req, re
   if (!username || !password || !nama || !role) {
     return res.redirect('/admin/users?error=Semua+field+wajib+diisi!');
   }
-  if (String(password).length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+  if (!validateUserPassword(password)) {
     return res.redirect('/admin/users?error=' + encodeURIComponent('Password minimal 8 karakter dan wajib mengandung huruf serta angka!'));
   }
 
@@ -107,9 +112,13 @@ router.post('/admin/users/edit/:id', requireAuth, requireAccountApprover, (req, 
   }
 
   async function executeUpdate() {
-    if (password && password.trim().length > 0) {
+    const newPassword = typeof password === 'string' ? password.trim() : '';
+    if (newPassword.length > 0) {
+      if (!validateUserPassword(newPassword)) {
+        return res.redirect('/admin/users?error=' + encodeURIComponent('Password baru minimal 8 karakter dan wajib mengandung huruf serta angka!'));
+      }
       try {
-        const hash = await bcrypt.hash(password.trim(), 10);
+        const hash = await bcrypt.hash(newPassword, 10);
         db.run(
           'UPDATE users SET nama = ?, role = ?, reviewer_divisions = ?, password = ? WHERE id = ?',
           [nama, role, reviewer_divisions, hash, targetId],

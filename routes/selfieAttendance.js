@@ -289,6 +289,9 @@ module.exports = function () {
       sendPushToAll({
         title: `Update Internal KOV Absen v${saved.latest_version}`,
         body: saved.release_notes || 'Pembaruan OTA tersedia. Buka aplikasi untuk memperbarui.',
+        priority: saved.force_update ? 'high' : 'normal',
+        tag: `ota-${saved.latest_version}`,
+        url: '/absen-app/',
         data: { type: 'ota_update', version: saved.latest_version },
         channelId: 'updates'
       }).catch(() => {});

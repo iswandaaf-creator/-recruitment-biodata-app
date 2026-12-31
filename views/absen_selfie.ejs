@@ -66,6 +66,9 @@
           <a href="/absen-app/" class="btn-kov-primary btn-kov-sm text-decoration-none">
             <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span>Aplikasi Web</span>
           </a>
+          <button type="button" id="btnEnableWebPush" class="btn-kov-outline btn-kov-sm d-none" onclick="enableWebPushFromPortal()">
+            <i class="fas fa-bell" aria-hidden="true"></i><span id="btnEnableWebPushLabel">Aktifkan Notif</span>
+          </button>
           <a href="/downloads/Internal-KOV-Absen.apk" class="btn-kov-outline btn-kov-sm text-decoration-none" download>
             <i class="fab fa-android" aria-hidden="true"></i><span>APK Android</span>
           </a>
@@ -1398,14 +1401,83 @@
       }
     }
 
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i += 1) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+
+    async function subscribeWebPushIfPermitted(reg, requestUserGesture) {
+      if (!reg || !('pushManager' in reg) || !('Notification' in window)) return false;
+      let perm = Notification.permission;
+      if (perm === 'default' && requestUserGesture) {
+        perm = await Notification.requestPermission();
+      }
+      if (perm !== 'granted') return false;
+      const keyRes = await fetch('/api/notifications/vapid-public-key');
+      const keyJson = await keyRes.json();
+      if (!keyJson.success || !keyJson.publicKey) return false;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyJson.publicKey)
+        });
+      }
+      await fetch('/api/notifications/register-web-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+        body: JSON.stringify({ subscription: sub.toJSON() })
+      });
+      return true;
+    }
+
+    async function enableWebPushFromPortal() {
+      const btn = document.getElementById('btnEnableWebPush');
+      const lbl = document.getElementById('btnEnableWebPushLabel');
+      try {
+        const reg = await navigator.serviceWorker.register('/sw-absen.js');
+        await navigator.serviceWorker.ready;
+        const ok = await subscribeWebPushIfPermitted(reg, true);
+        if (ok && lbl) {
+          lbl.textContent = 'Notif Aktif';
+          btn?.classList.remove('btn-kov-outline');
+          btn?.classList.add('btn-kov-primary');
+        } else {
+          alert('Izin notifikasi belum diberikan. Pada iPhone, buka lewat ikon Bagikan -> Tambah ke Layar Utama terlebih dahulu.');
+        }
+      } catch (err) {
+        alert('Gagal mengaktifkan notifikasi: ' + (err?.message || err));
+      }
+    }
+
     (function initPwaAndIosBanner() {
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw-absen.js').catch(() => {});
+        navigator.serviceWorker.register('/sw-absen.js').then((reg) => {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            subscribeWebPushIfPermitted(reg, false).catch(() => {});
+          }
+        }).catch(() => {});
       }
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
       const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
       if (isIos && !isStandalone) {
         document.getElementById('iosInstallBanner')?.classList.remove('d-none');
+      }
+      const webPushBtn = document.getElementById('btnEnableWebPush');
+      const webPushLbl = document.getElementById('btnEnableWebPushLabel');
+      if (webPushBtn && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
+        if (!isIos || isStandalone) {
+          webPushBtn.classList.remove('d-none');
+          if (Notification.permission === 'granted' && webPushLbl) {
+            webPushLbl.textContent = 'Notif Aktif';
+          }
+        }
       }
     })();
   </script>

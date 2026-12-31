@@ -306,7 +306,6 @@ db.serialize(() => {
     ];
     columns.forEach(sql => db.run(sql, () => {}));
     try { sqlite.exec("ALTER TABLE pengajuan_barang ADD COLUMN created_by_id INTEGER DEFAULT NULL;"); } catch (e) {}
-    try { sqlite.exec("ALTER TABLE purchase_orders ADD COLUMN created_by_id INTEGER DEFAULT NULL;"); } catch (e) {}
   });
 
   // Operasional: Purchase Orders Table
@@ -355,9 +354,12 @@ db.serialize(() => {
       vendor_konfirmasi_nama TEXT DEFAULT 'PT AGRES INFO TEKNOLOGI',
       vendor_konfirmasi_jabatan TEXT DEFAULT 'Perwakilan Resmi',
 
-      share_token TEXT
+      share_token TEXT,
+      created_by_id INTEGER DEFAULT NULL
     )
-  `);
+  `, () => {
+    try { sqlite.exec("ALTER TABLE purchase_orders ADD COLUMN created_by_id INTEGER DEFAULT NULL;"); } catch (e) {}
+  });
 
   // Operasional: Surat Tugas & Form Pertanggungjawaban Table
   db.run(`

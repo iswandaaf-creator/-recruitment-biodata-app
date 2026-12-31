@@ -408,15 +408,16 @@ async function createSelfieLog(payload = {}, user = {}) {
       function (err) {
         if (err) return reject(err);
         // Sync selfie tap into main attendance_logs so /admin/absensi & karyawan recap stays connected
-        try {
-          const tapTime = `${tanggal} ${waktu}`;
-          const statusCode = statusAbsen === 'Check-Out' ? 1 : 0;
-          db.sqlite.prepare(
-            `INSERT INTO attendance_logs (device_sn, nama_outlet, employee_no, raw_name, tap_time, status_code, status_label, source, employee_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'selfie', ?)`
-          ).run('SELFIE-MOBILE', finalOutlet, empNo, namaKaryawan, tapTime, statusCode, statusAbsen, empId);
-        } catch {
-          // Non-fatal if attendance_logs schema differs
+        if (empNo) {
+          try {
+            const tapTime = `${tanggal} ${waktu}`;
+            db.sqlite.prepare(
+              `INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode, employee_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ).run(0, finalOutlet, 'Selfie GPS', empNo, namaKaryawan, tapTime, statusAbsen, 'Selfie GPS', empId);
+          } catch {
+            // Non-fatal if attendance_logs schema differs
+          }
         }
         db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [this.lastID], (gErr, row) => {
           if (gErr) return reject(gErr);
@@ -504,11 +505,18 @@ function deleteSelfieLog(id) {
   const numId = parseInt(id, 10);
   if (!Number.isFinite(numId)) return Promise.reject(new Error('ID log tidak valid.'));
   return new Promise((resolve, reject) => {
-    db.get('SELECT foto_selfie FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
+    db.get('SELECT foto_selfie, employee_no, tanggal, waktu FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
       if (gErr) return reject(gErr);
       if (!row) return reject(new Error('Data tidak ditemukan.'));
       db.run('DELETE FROM selfie_attendance_logs WHERE id = ?', [numId], (dErr) => {
         if (dErr) return reject(dErr);
+        if (row.employee_no) {
+          try {
+            db.sqlite.prepare(
+              "DELETE FROM attendance_logs WHERE device_id = 0 AND merk = 'Selfie GPS' AND employee_no = ? AND waktu_absen = ?"
+            ).run(row.employee_no, `${row.tanggal} ${row.waktu}`);
+          } catch {}
+        }
         if (row.foto_selfie) {
           const p = path.join(SELFIE_DIR, path.basename(row.foto_selfie));
           if (fs.existsSync(p)) {

@@ -870,15 +870,21 @@
             </p>
             <div class="mb-3">
               <label for="inputGeminiApiKey" class="form-label small fw-bold text-dark">Google Gemini API Key</label>
-              <input type="password" name="api_key" id="inputGeminiApiKey" class="form-control" placeholder="AIzaSy..." value="<%= typeof geminiKeyPreview !== 'undefined' ? geminiKeyPreview : '' %>" required>
-              <small class="text-muted d-block mt-1">Status saat ini: <strong><%= typeof hasGeminiKey !== 'undefined' && hasGeminiKey ? 'Aktif (' + geminiKeyPreview + ')' : 'Belum Dikonfigurasi (Fallback OCR Otomatis Aktif)' %></strong></small>
+              <input type="password" name="api_key" id="inputGeminiApiKey" class="form-control" placeholder="AIzaSy..." value="" autocomplete="off" required>
+              <small class="text-muted d-block mt-1">Status saat ini: <strong id="geminiKeyStatusText"><%= typeof hasGeminiKey !== 'undefined' && hasGeminiKey ? 'Aktif (' + geminiKeyPreview + ')' : 'Belum Dikonfigurasi (Fallback OCR Otomatis Aktif)' %></strong></small>
             </div>
+            <div id="geminiKeyFeedback" class="alert py-2 small d-none mb-0"></div>
           </div>
-          <div class="modal-footer border-top py-3 px-4 bg-light">
-            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
-            <button type="submit" class="btn btn-success rounded-pill fw-bold px-4">
-              <i class="fas fa-save me-1"></i>Simpan API Key
+          <div class="modal-footer border-top py-3 px-4 bg-light justify-content-between">
+            <button type="button" id="btnResetGeminiKey" class="btn btn-outline-danger rounded-pill px-3 <%= typeof hasGeminiKey !== 'undefined' && hasGeminiKey ? '' : 'd-none' %>" onclick="resetGeminiApiKey()">
+              <i class="fas fa-trash-alt me-1"></i>Reset Key
             </button>
+            <div class="d-flex gap-2 ms-auto">
+              <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
+              <button type="submit" id="btnSaveGeminiKey" class="btn btn-success rounded-pill fw-bold px-4">
+                <i class="fas fa-save me-1"></i>Simpan API Key
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -1509,9 +1515,86 @@
     };
 
     // ==========================================
-    // GOOGLE GEMINI AI - INVOICE SCANNER
+    // GOOGLE GEMINI AI - KEY CONFIG & INVOICE SCANNER
     // ==========================================
-    
+
+    function setGeminiKeyFeedback(msg, isError) {
+      const fb = document.getElementById('geminiKeyFeedback');
+      if (!fb) return;
+      fb.className = 'alert py-2 small mb-0 ' + (isError ? 'alert-danger' : 'alert-success');
+      fb.textContent = msg;
+      fb.classList.remove('d-none');
+    }
+
+    const formGeminiKey = document.getElementById('formGeminiKey');
+    if (formGeminiKey) {
+      formGeminiKey.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const input = document.getElementById('inputGeminiApiKey');
+        const btnSave = document.getElementById('btnSaveGeminiKey');
+        const apiKey = (input ? input.value : '').trim();
+        if (!apiKey) {
+          setGeminiKeyFeedback('Google Gemini API Key tidak boleh kosong.', true);
+          return;
+        }
+        if (btnSave) btnSave.disabled = true;
+        try {
+          const resp = await fetch('/api/it/ai/save-key', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': '<%= csrfToken %>'
+            },
+            body: JSON.stringify({ api_key: apiKey })
+          });
+          const result = await resp.json();
+          if (!resp.ok || !result.success) {
+            throw new Error(result.error || 'Gagal menyimpan API Key.');
+          }
+          const preview = apiKey.slice(0, 6) + '...' + apiKey.slice(-4);
+          const statusEl = document.getElementById('geminiKeyStatusText');
+          if (statusEl) statusEl.textContent = `Aktif (${preview})`;
+          document.getElementById('btnResetGeminiKey')?.classList.remove('d-none');
+          if (input) input.value = '';
+          setGeminiKeyFeedback(result.message || 'API Key tersimpan.', false);
+          if (window.KovToast) KovToast.success(result.message || 'API Key tersimpan.', 'Berhasil');
+        } catch (err) {
+          setGeminiKeyFeedback(err.message || 'Gagal menyimpan API Key.', true);
+        } finally {
+          if (btnSave) btnSave.disabled = false;
+        }
+      });
+    }
+
+    async function resetGeminiApiKey() {
+      const btnReset = document.getElementById('btnResetGeminiKey');
+      if (btnReset) btnReset.disabled = true;
+      try {
+        const resp = await fetch('/api/it/ai/key', {
+          method: 'DELETE',
+          headers: {
+            'X-CSRF-Token': '<%= csrfToken %>'
+          }
+        });
+        const result = await resp.json();
+        if (!resp.ok || !result.success) {
+          throw new Error(result.error || 'Gagal mereset API Key.');
+        }
+        const statusEl = document.getElementById('geminiKeyStatusText');
+        if (statusEl) statusEl.textContent = 'Belum Dikonfigurasi (Fallback OCR Otomatis Aktif)';
+        btnReset?.classList.add('d-none');
+        const input = document.getElementById('inputGeminiApiKey');
+        if (input) input.value = '';
+        setGeminiKeyFeedback(result.message || 'Google Gemini API Key berhasil direset.', false);
+        if (window.KovToast) KovToast.success(result.message || 'API Key direset.', 'Direset');
+      } catch (err) {
+        setGeminiKeyFeedback(err.message || 'Gagal mereset API Key.', true);
+      } finally {
+        if (btnReset) btnReset.disabled = false;
+      }
+    }
+    window.resetGeminiApiKey = resetGeminiApiKey;
+
     function openGeminiScanner() {
       const modalTambahEl = document.getElementById('modalTambah');
       const modal = bootstrap.Modal.getInstance(modalTambahEl) || new bootstrap.Modal(modalTambahEl);

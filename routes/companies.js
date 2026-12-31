@@ -15,10 +15,17 @@ module.exports = function ({ handleLogoUpload, verifyCsrfMiddleware }) {
   // ==========================================
 
   router.get('/api/companies', requireAuth, requireSuperAdmin, (req, res) => {
-    db.all('SELECT * FROM companies ORDER BY is_holding DESC, id ASC', [], (err, rows) => {
-      if (err) return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
-      res.json({ success: true, companies: rows || [] });
-    });
+    const p = parsePagination(req.query);
+    db.all(
+      'SELECT * FROM companies ORDER BY is_holding DESC, id ASC' + limitClause(p),
+      limitParams(p),
+      (err, rows) => {
+        if (err) return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
+        const payload = { success: true, companies: rows || [], data: rows || [] };
+        if (p.paginated) { payload.page = p.page; payload.limit = p.limit; }
+        res.json(payload);
+      }
+    );
   });
 
   router.post('/api/companies', requireAuth, requireSuperAdmin, (req, res) => {
@@ -163,21 +170,5 @@ module.exports = function ({ handleLogoUpload, verifyCsrfMiddleware }) {
     });
   });
   
-  // 5. API: Master Companies List (for dynamic dropdowns in PO, Surat Tugas, BA, etc.)
-  // Optional ?page=&limit= pagination (default: all rows, backward compatible).
-  router.get('/api/companies', requireAuth, (req, res) => {
-    const p = parsePagination(req.query);
-    db.all(
-      'SELECT id, nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status FROM companies WHERE status = "Aktif" ORDER BY is_holding DESC, nama_outlet ASC' + limitClause(p),
-      limitParams(p),
-      (err, rows) => {
-        if (err) return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
-        const payload = { success: true, data: rows || [] };
-        if (p.paginated) { payload.page = p.page; payload.limit = p.limit; }
-        res.json(payload);
-      }
-    );
-  });
-
   return router;
 };

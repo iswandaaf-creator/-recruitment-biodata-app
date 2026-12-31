@@ -159,13 +159,23 @@ test('Server audit regressions (isolated temp DATA_DIR)', async (t) => {
     });
 
     await t.test('public Surat Tugas PDF download with valid share_token does not crash', async () => {
+      const invalidRes = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/api/operasional/surat-tugas/submit',
+        body: {}
+      });
+      assert.equal(invalidRes.statusCode, 400);
+
       const submitRes = await httpReq({
         port,
         method: 'POST',
         reqPath: '/api/operasional/surat-tugas/submit',
         body: {
           kota_surat: 'Semarang',
+          pemberi_tugas_nama: 'Arief Budiman',
           user_pembuat_nama: 'Arief Budiman',
+          petugas: [{ nama: 'Arief Budiman', jabatan: 'Teknisi', divisi: 'ME' }],
           lokasi_tujuan: 'WHIMS Solo',
           kota_tujuan: 'Solo',
           keperluan: 'Uji regresi PDF'
@@ -379,6 +389,131 @@ test('Server audit regressions (isolated temp DATA_DIR)', async (t) => {
       const empPortal = await httpReq({ port, reqPath: '/karyawan', headers: { Cookie: cookieHeader(empJar) } });
       assert.equal(empPortal.statusCode, 200);
       assert.ok(empPortal.text.includes('Budi Barista'));
+
+      // 5. Karyawan cannot access /api/react/bootstrap
+      const empBootstrap = await httpReq({ port, reqPath: '/api/react/bootstrap', headers: { Cookie: cookieHeader(empJar) } });
+      assert.equal(empBootstrap.statusCode, 403);
+    });
+
+    await t.test('BA submit, PO array items_json, user edit password policy, Gemini reset, and reactApi outlet scoping', async () => {
+      // K-02: BA empty rejected 400, valid BA succeeds 200
+      const baBad = await httpReq({ port, method: 'POST', reqPath: '/api/operasional/submit', body: {} });
+      assert.equal(baBad.statusCode, 400);
+      const baGood = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/api/operasional/submit',
+        body: { outlet_divisi: 'WHIMS Solo', pic_pengajuan: 'Budi', nama_barang: 'Router Mikrotik' }
+      });
+      assert.equal(baGood.statusCode, 200);
+
+      // Login as admin
+      const admJar = {};
+      const lp = await httpReq({ port, reqPath: '/admin/login' });
+      mergeCookies(admJar, lp.headers['set-cookie']);
+      const csrf0 = decodeURIComponent(admJar['XSRF-TOKEN'] || '');
+      const loginRes = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/login',
+        headers: { Cookie: cookieHeader(admJar) },
+        body: new URLSearchParams({ username: 'admin', password: 'TestAdminPassword!99', _csrf: csrf0 }).toString()
+      });
+      mergeCookies(admJar, loginRes.headers['set-cookie']);
+      assert.equal(loginRes.statusCode, 302);
+
+      const poPage = await httpReq({ port, reqPath: '/admin/operasional/po', headers: { Cookie: cookieHeader(admJar) } });
+      mergeCookies(admJar, poPage.headers['set-cookie']);
+      const csrf = decodeURIComponent(admJar['XSRF-TOKEN'] || '');
+
+      // PO submit with array items_json (not stringified) must succeed cleanly
+      const poRes = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/api/operasional/po/submit',
+        headers: { Cookie: cookieHeader(admJar), 'x-csrf-token': csrf },
+        body: {
+          vendor_nama: 'PT Agres',
+          unit_kerja: 'WHIMS Solo',
+          items_json: [{ nama: 'Switch 8-Port', qty: 1, harga: 250000 }],
+          subtotal: 250000,
+          total_netto: 250000
+        }
+      });
+      assert.equal(poRes.statusCode, 200);
+      const poJson = JSON.parse(poRes.text);
+      assert.equal(poJson.success, true);
+
+      // Edit user weak password must be rejected
+      const bcrypt = require('bcryptjs');
+      const hrPass = await bcrypt.hash('HrPass!123', 10);
+      sqlite.prepare('INSERT INTO users (username, password, nama, role, nama_outlet) VALUES (?, ?, ?, ?, ?)')
+        .run('hr_unscoped', hrPass, 'HR Unscoped', 'hr', '');
+      const hrUser = sqlite.prepare("SELECT id FROM users WHERE username = 'hr_unscoped'").get();
+      const weakEdit = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: `/admin/users/edit/${hrUser.id}`,
+        headers: { Cookie: cookieHeader(admJar) },
+        body: new URLSearchParams({ nama: 'HR Unscoped', role: 'hr', password: '123', _csrf: csrf }).toString()
+      });
+      assert.equal(weakEdit.statusCode, 302);
+      assert.ok((weakEdit.headers.location || '').includes('error='));
+
+      // Non-superadmin HR without nama_outlet must not receive unscoped PO/BA/IT/mail data
+      const hrJar = {};
+      const hrLp = await httpReq({ port, reqPath: '/admin/login' });
+      mergeCookies(hrJar, hrLp.headers['set-cookie']);
+      const hrCsrf = decodeURIComponent(hrJar['XSRF-TOKEN'] || '');
+      const hrLogin = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/login',
+        headers: { Cookie: cookieHeader(hrJar) },
+        body: new URLSearchParams({ username: 'hr_unscoped', password: 'HrPass!123', _csrf: hrCsrf }).toString()
+      });
+      mergeCookies(hrJar, hrLogin.headers['set-cookie']);
+      assert.equal(hrLogin.statusCode, 302);
+
+      const hrBoot = await httpReq({ port, reqPath: '/api/react/bootstrap', headers: { Cookie: cookieHeader(hrJar) } });
+      assert.equal(hrBoot.statusCode, 200);
+      const hrData = JSON.parse(hrBoot.text);
+      assert.equal(hrData.approvals.length, 0);
+      assert.equal(hrData.itExpenses.length, 0);
+      assert.equal(hrData.mailLogs.length, 0);
+
+      // Gemini API key save + DELETE reset
+      const saveBadKey = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/api/it/ai/save-key',
+        headers: { Cookie: cookieHeader(admJar), 'x-csrf-token': csrf },
+        body: { api_key: 'invalid-key-123' }
+      });
+      assert.equal(saveBadKey.statusCode, 400);
+
+      const saveGoodKey = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/api/it/ai/save-key',
+        headers: { Cookie: cookieHeader(admJar), 'x-csrf-token': csrf },
+        body: { api_key: 'AIzaSyTestKeyForRegressionSuite12345' }
+      });
+      assert.equal(saveGoodKey.statusCode, 200);
+
+      const resetKey = await httpReq({
+        port,
+        method: 'DELETE',
+        reqPath: '/api/it/ai/key',
+        headers: { Cookie: cookieHeader(admJar), 'x-csrf-token': csrf }
+      });
+      assert.equal(resetKey.statusCode, 200);
+      const aiStatus = await httpReq({
+        port,
+        reqPath: '/api/it/ai/status',
+        headers: { Cookie: cookieHeader(admJar) }
+      });
+      assert.equal(JSON.parse(aiStatus.text).hasKey, false);
     });
 
     sqlite.close();
