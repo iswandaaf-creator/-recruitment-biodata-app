@@ -301,6 +301,8 @@ module.exports = {
   LATE_TOLERANCE_SECONDS,
   DEDUP_WINDOW_SECONDS,
   parseTimeToSeconds,
+  getDayColumnForDate,
+  resolveShiftForEmployee,
   deduplicateTaps,
   evaluateClockIn,
   buildAutoAttendanceRecap

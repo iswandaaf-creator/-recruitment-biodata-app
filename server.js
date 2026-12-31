@@ -1215,6 +1215,8 @@ app.use('/', require('./routes/karyawan')({ loginLimiter }));
 
 // Selfie & Location Attendance (routes/selfieAttendance.js)
 app.use('/', require('./routes/selfieAttendance')());
+// Mobile HR Hub & Team Attendance Monitoring (routes/mobileHr.js)
+app.use('/', require('./routes/mobileHr')());
 // Open Ticket & Job Order (routes/tickets.js)
 app.use('/', require('./routes/tickets')());
 // Mail Server Integration (routes/mail.js)

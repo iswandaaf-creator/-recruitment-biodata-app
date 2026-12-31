@@ -37,7 +37,35 @@ const {
   getUserByMobileToken
 } = require('../services/selfieAttendanceService');
 const { getTicketPermissions } = require('../services/ticketService');
-const { sendPushToAll } = require('../services/pushNotificationService');
+const { getHrPermissions, getHrPushRecipientIds } = require('../services/mobileHrService');
+const { sendPushToAll, sendPushToUsers } = require('../services/pushNotificationService');
+
+function buildMobileUserPayload(userRow, alreadyProfiled = false) {
+  const baseProfile = alreadyProfiled ? userRow : getMobileUserProfile(userRow);
+  return {
+    ...baseProfile,
+    ticket_permissions: getTicketPermissions(baseProfile),
+    hr_permissions: getHrPermissions(baseProfile)
+  };
+}
+
+function notifyHrNonBlocking({ title, body, data = {}, tag = '' }) {
+  try {
+    const hrIds = getHrPushRecipientIds();
+    if (!hrIds.length) return;
+    sendPushToUsers(hrIds, {
+      title,
+      body,
+      priority: 'normal',
+      channelId: 'tickets',
+      tag,
+      url: '/absen-app/',
+      data
+    }).catch(() => {});
+  } catch {
+    // Non-fatal push guard
+  }
+}
 
 const requireCanEditSelfie = (req, res, next) => {
   const user = req.session && req.session.user;
@@ -322,7 +350,8 @@ module.exports = function () {
     if (!/^selfie-\d+-[a-f0-9]+\.(jpg|png|webp)$/i.test(clean)) {
       return res.status(404).send('Not found');
     }
-    if (String(currentUser.role || '').toLowerCase().trim() !== 'superadmin') {
+    const role = String(currentUser.role || '').toLowerCase().trim();
+    if (!['superadmin', 'admin', 'hr', 'admin_lv2'].includes(role)) {
       const ownerRow = db.sqlite.prepare('SELECT user_id, username FROM selfie_attendance_logs WHERE foto_selfie = ? LIMIT 1').get(clean);
       if (ownerRow && ownerRow.user_id !== currentUser.id && ownerRow.username !== currentUser.username) {
         return res.status(403).send('Forbidden');
@@ -358,11 +387,7 @@ module.exports = function () {
         return res.status(403).json({ success: false, error: 'Pengajuan akun Anda ditolak oleh Super Admin.' });
       }
       const { token, expiresAt } = createMobileToken(user.id);
-      const baseProfile = getMobileUserProfile(user);
-      const profile = {
-        ...baseProfile,
-        ticket_permissions: getTicketPermissions(baseProfile)
-      };
+      const profile = buildMobileUserPayload(user);
       res.json({
         success: true,
         token,
@@ -408,6 +433,12 @@ module.exports = function () {
         success: true,
         message: 'Pendaftaran berhasil! Akun menunggu ACC dari Super Admin / HRD sebelum bisa login.'
       });
+      notifyHrNonBlocking({
+        title: 'Pengajuan Akun Karyawan Baru',
+        body: `${nama} (@${username})${outlet || matchedEmp?.nama_outlet ? ` · ${outlet || matchedEmp?.nama_outlet}` : ''}`,
+        tag: `acc-${username}`,
+        data: { type: 'hr_account_request', username }
+      });
     } catch (err) {
       res.status(500).json({ success: false, error: 'Gagal mendaftarkan akun.' });
     }
@@ -450,25 +481,27 @@ module.exports = function () {
   });
 
   router.get('/api/mobile/profile', requireMobileBearer, (req, res) => {
-    const profile = {
-      ...getMobileUserProfile(req.mobileUser),
-      ticket_permissions: getTicketPermissions(getMobileUserProfile(req.mobileUser))
-    };
+    const profile = buildMobileUserPayload(req.mobileUser);
     res.json({ success: true, user: profile });
   });
 
   const handleMobileProfileUpdate = (req, res) => {
     try {
       const updated = updateMobileEmployeeProfile(req.mobileUser, req.body || {});
-      const profile = {
-        ...updated,
-        ticket_permissions: getTicketPermissions(updated)
-      };
+      const profile = buildMobileUserPayload(updated, true);
       res.json({
         success: true,
         message: 'Profil karyawan berhasil diperbarui & disinkronkan ke data inti KOV.',
         user: profile
       });
+      if (req.body?.no_rekening || req.body?.bank || req.body?.no_hp) {
+        notifyHrNonBlocking({
+          title: 'Pembaruan Data Karyawan Core',
+          body: `${profile.nama || profile.username} memperbarui data kontak/rekening`,
+          tag: `core-${profile.id}`,
+          data: { type: 'hr_profile_updated', employeeId: profile.employee_id || null }
+        });
+      }
     } catch (err) {
       res.status(400).json({ success: false, error: err?.message || 'Gagal memperbarui profil karyawan.' });
     }
@@ -491,11 +524,7 @@ module.exports = function () {
 
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
     const u = req.mobileUser;
-    const baseProfile = getMobileUserProfile(u);
-    const profile = {
-      ...baseProfile,
-      ticket_permissions: getTicketPermissions(baseProfile)
-    };
+    const profile = buildMobileUserPayload(u);
     const role = String(u.role || '').toLowerCase();
     const canViewAll = role === 'superadmin';
     const settings = await getSelfieSettings();
