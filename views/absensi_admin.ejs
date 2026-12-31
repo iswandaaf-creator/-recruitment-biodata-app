@@ -243,27 +243,30 @@
                     <th>Divisi</th>
                     <th>Jam Masuk</th>
                     <th>Jam Pulang</th>
+                    <th>Status</th>
                     <th>Tap</th>
                     <th class="text-end">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   <% if (recapList.length === 0) { %>
-                    <tr><td colspan="9" class="text-center py-4 text-muted">Belum ada rekap harian karyawan.</td></tr>
+                    <tr><td colspan="10" class="text-center py-4 text-muted">Belum ada rekap harian karyawan.</td></tr>
                   <% } %>
                   <% recapList.forEach(r => { %>
                     <% const displayRaw = r.raw_name || r.nama_karyawan || ''; %>
-                    <% const displayName = r.nama_resmi || displayRaw || ('PIN #' + r.employee_no); %>
+                    <% const hasLinkedEmp = (r.has_employee_link !== undefined) ? Boolean(r.has_employee_link) : Boolean(r.nama_resmi); %>
+                    <% const statusMasuk = r.status_masuk || 'Tanpa Jadwal'; %>
+                    <% const stBadgeCls = statusMasuk === 'Tepat Waktu' ? 'bg-success-subtle text-success border border-success-subtle' : (statusMasuk === 'Toleransi' ? 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' : (statusMasuk === 'Terlambat' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-light text-muted border')); %>
                     <tr class="daily-recap-row"
                         data-outlet="<%= (r.nama_outlet || '').toLowerCase() %>"
                         data-divisi="<%= (r.divisi || '__unlinked__').toLowerCase() %>"
                         data-date="<%= r.tanggal %>"
-                        data-search="<%= `${r.nama_outlet} ${r.employee_no} ${displayRaw} ${r.nama_resmi || ''} ${r.divisi || ''} ${r.tanggal}`.toLowerCase() %>">
+                        data-search="<%= `${r.nama_outlet} ${r.employee_no} ${displayRaw} ${r.nama_resmi || ''} ${r.divisi || ''} ${statusMasuk} ${r.tanggal}`.toLowerCase() %>">
                       <td class="font-monospace small"><%= r.tanggal %></td>
                       <td class="fw-semibold"><%= r.nama_outlet %></td>
                       <td class="font-monospace"><%= r.employee_no %></td>
                       <td>
-                        <% if (r.nama_resmi) { %>
+                        <% if (hasLinkedEmp && r.nama_resmi) { %>
                           <span class="fw-semibold" style="color: #166534;"><%= r.nama_resmi %></span>
                         <% } else { %>
                           <span class="fw-medium" style="color: #64748b;"><%= displayRaw || ('PIN #' + r.employee_no) %></span>
@@ -277,12 +280,15 @@
                         <% } %>
                       </td>
                       <% const showMasuk = r.jam_masuk || (!r.jam_pulang ? r.tap_awal : null) || '-'; %>
-                      <% const showPulang = r.jam_pulang || (r.jumlah_tap > 1 && r.tap_akhir !== showMasuk ? r.tap_akhir : '-'); %>
+                      <% const showPulang = r.jam_pulang || (r.jumlah_tap > 1 && r.tap_akhir && r.tap_akhir !== showMasuk ? r.tap_akhir : '-'); %>
                       <td class="font-monospace" style="color: #166534; font-weight: 600;"><%= showMasuk %></td>
-                      <td class="font-monospace" style="color: #b45309; font-weight: 600;"><%= showPulang %></td>
+                      <td class="font-monospace" style="color: #b45309; font-weight: 600;"><%= showPulang %><% if (r.pulang_lintas_hari) { %> <span class="badge bg-light text-dark border" title="Pulang shift lewat tengah malam (hari berikutnya)">+1</span><% } %></td>
+                      <td>
+                        <span class="badge <%= stBadgeCls %>" style="font-size: 11px;"><%= statusMasuk %><%= r.terlambat_menit ? ` (${r.terlambat_menit}m)` : '' %></span>
+                      </td>
                       <td class="font-monospace small"><%= r.jumlah_tap %></td>
                       <td class="text-end">
-                        <% if (!r.nama_resmi) { %>
+                        <% if (!hasLinkedEmp) { %>
                           <button type="button" class="btn-kov-outline btn-sm py-1 px-2"
                                   data-outlet="<%= r.nama_outlet %>"
                                   data-pin="<%= r.employee_no %>"

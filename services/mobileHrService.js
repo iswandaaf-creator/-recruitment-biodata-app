@@ -214,11 +214,13 @@ function getHrOverview({ outlet = '', date = '' } = {}) {
     return outletMatches(t.nama_outlet, filterOutlet);
   });
 
+  const devicePins = db.sqlite.prepare('SELECT device_id, device_pin, employee_id FROM attendance_device_pins').all();
   const recap = buildAutoAttendanceRecap({
     rawLogs: filteredTaps,
     employees: filteredEmployees,
     schedules: schedMaps.schedules,
     workingHours: schedMaps.workingHours,
+    devicePins,
     toleranceMinutes: 3
   });
 

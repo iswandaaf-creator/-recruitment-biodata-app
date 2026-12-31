@@ -887,8 +887,7 @@ db.serialize(() => {
       tgl_gajian INTEGER DEFAULT 25,
       candidate_id INTEGER DEFAULT NULL,
       profile_updated_at DATETIME DEFAULT NULL,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(nama_outlet, employee_no)
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `, () => {
     const empMigrations = [
@@ -916,12 +915,114 @@ db.serialize(() => {
     for (const sql of empMigrations) {
       try { sqlite.exec(sql); } catch (e) {}
     }
+    // Remove legacy UNIQUE(nama_outlet, employee_no) constraint because AttendApp resets employee IDs per division
+    try {
+      const schemaRow = sqlite.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'attendance_employees'").get();
+      if (schemaRow && /UNIQUE\s*\(\s*nama_outlet\s*,\s*employee_no\s*\)/i.test(schemaRow.sql || '')) {
+        sqlite.exec('PRAGMA foreign_keys = OFF;');
+        sqlite.exec('BEGIN IMMEDIATE;');
+        try {
+          sqlite.exec(`
+            CREATE TABLE attendance_employees_v2 (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              nama_outlet TEXT NOT NULL DEFAULT '',
+              employee_no TEXT NOT NULL,
+              raw_name TEXT DEFAULT '',
+              nama_resmi TEXT NOT NULL,
+              divisi TEXT NOT NULL DEFAULT 'Operasional',
+              jabatan TEXT DEFAULT '',
+              email TEXT DEFAULT '',
+              nik TEXT DEFAULT '',
+              jenis_kelamin TEXT DEFAULT '',
+              lama_bekerja TEXT DEFAULT '',
+              bank TEXT DEFAULT '',
+              no_rekening TEXT DEFAULT '',
+              nama_rekening TEXT DEFAULT '',
+              bpjs_kesehatan TEXT DEFAULT '',
+              bpjs_tk TEXT DEFAULT '',
+              attendapp_id INTEGER DEFAULT NULL,
+              company_id INTEGER DEFAULT NULL,
+              hired_date TEXT DEFAULT '',
+              address TEXT DEFAULT '',
+              no_hp TEXT DEFAULT '',
+              tanggal_lahir TEXT DEFAULT '',
+              tgl_gajian INTEGER DEFAULT 25,
+              candidate_id INTEGER DEFAULT NULL,
+              profile_updated_at DATETIME DEFAULT NULL,
+              updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO attendance_employees_v2 (
+              id, nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan,
+              email, nik, jenis_kelamin, lama_bekerja, bank, no_rekening, nama_rekening,
+              bpjs_kesehatan, bpjs_tk, attendapp_id, company_id, hired_date, address,
+              no_hp, tanggal_lahir, tgl_gajian, candidate_id, profile_updated_at, updated_at
+            )
+            SELECT id, nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan,
+              email, nik, jenis_kelamin, lama_bekerja, bank, no_rekening, nama_rekening,
+              bpjs_kesehatan, bpjs_tk, attendapp_id, company_id, hired_date, address,
+              no_hp, tanggal_lahir, tgl_gajian, candidate_id, profile_updated_at, updated_at
+            FROM attendance_employees;
+            DROP TABLE attendance_employees;
+            ALTER TABLE attendance_employees_v2 RENAME TO attendance_employees;
+          `);
+          sqlite.exec('COMMIT;');
+        } catch (migErr) {
+          try { sqlite.exec('ROLLBACK;'); } catch {}
+          throw migErr;
+        } finally {
+          sqlite.exec('PRAGMA foreign_keys = ON;');
+        }
+      }
+    } catch (e) {
+      console.warn('[DATABASE] attendance_employees migration note:', e.message);
+    }
+    // Deduplicate any stale rows sharing the same attendapp_id (e.g. 'KOV Group' fallback rows)
+    try {
+      const dupIds = sqlite.prepare(
+        'SELECT attendapp_id FROM attendance_employees WHERE attendapp_id IS NOT NULL GROUP BY attendapp_id HAVING COUNT(*) > 1'
+      ).all();
+      for (const { attendapp_id: aid } of dupIds) {
+        const rows = sqlite.prepare(
+          `SELECT id, nama_outlet, profile_updated_at FROM attendance_employees
+           WHERE attendapp_id = ?
+           ORDER BY (CASE WHEN LOWER(nama_outlet) = 'kov group' THEN 1 ELSE 0 END) ASC,
+                    (CASE WHEN profile_updated_at IS NOT NULL THEN 0 ELSE 1 END) ASC,
+                    id ASC`
+        ).all(aid);
+        const keep = rows[0];
+        if (!keep) continue;
+        for (const dup of rows.slice(1)) {
+          try { sqlite.prepare('UPDATE users SET employee_id = ? WHERE employee_id = ?').run(keep.id, dup.id); } catch {}
+          try { sqlite.prepare('UPDATE attendance_logs SET employee_id = ? WHERE employee_id = ?').run(keep.id, dup.id); } catch {}
+          try { sqlite.prepare('UPDATE selfie_attendance_logs SET employee_id = ? WHERE employee_id = ?').run(keep.id, dup.id); } catch {}
+          try { sqlite.prepare('UPDATE employee_schedules SET employee_id = ? WHERE employee_id = ?').run(keep.id, dup.id); } catch {}
+          sqlite.prepare('DELETE FROM attendance_employees WHERE id = ?').run(dup.id);
+        }
+      }
+    } catch (e) {}
     try {
       sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_emp_company ON attendance_employees(company_id);');
       sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_emp_no ON attendance_employees(employee_no);');
+      sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_emp_outlet_no ON attendance_employees(nama_outlet, employee_no);');
+      sqlite.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_att_emp_attendapp_id ON attendance_employees(attendapp_id) WHERE attendapp_id IS NOT NULL;');
       sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_logs_emp_id ON attendance_logs(employee_id);');
       sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_logs_comp_id ON attendance_logs(company_id);');
     } catch (e) {}
+  });
+
+  // Peta PIN Perangkat (Hardware Device PIN -> attendance_employees.id) agar PIN mesin tidak tertukar dengan ID karyawan
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendance_device_pins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      device_id INTEGER NOT NULL,
+      device_pin TEXT NOT NULL,
+      employee_id INTEGER NOT NULL,
+      source TEXT DEFAULT 'auto',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(device_id, device_pin)
+    )
+  `, () => {
+    try { sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_dev_pins_emp ON attendance_device_pins(employee_id);'); } catch (e) {}
   });
 
   // Snapshot seluruh modul sinkronisasi realtime dari AttendApp (attd.kovcc.web.id)

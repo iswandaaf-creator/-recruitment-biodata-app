@@ -149,10 +149,88 @@ function resolveCompanyIdForOutlet(outletName, companiesList) {
   return direct ? direct.id : null;
 }
 
-function upsertEmployeesFromRows(rows) {
+function parseEmployeeMetaFromLabel(rawLabel) {
+  const s = String(rawLabel || '').trim();
+  const afterBarParts = s.split('|').map(x => x.trim()).filter(Boolean);
+  const lastToken = afterBarParts.length >= 3 ? afterBarParts[afterBarParts.length - 1] : '';
+  const body = afterBarParts[0] || s;
+  const nickMatch = body.match(/\(([^)]+)\)/);
+  const afterParen = nickMatch ? body.slice(body.indexOf(')') + 1).trim() : '';
+  const divisi = (afterBarParts[1] && !/^(KOV|WHIMS|Office|Perusahaan)/i.test(afterBarParts[1]))
+    ? afterBarParts[1]
+    : '';
+  return {
+    initialCode: /^[A-Z0-9]{2,5}$/.test(lastToken) ? lastToken : '',
+    posisi: afterParen,
+    divisi
+  };
+}
+
+const DEFAULT_COMPANY_INITIALS = {
+  KMS: 'KOV MONTRE SALATIGA',
+  KSA: 'KOV SULTAN AGUNG',
+  OWD: 'Office Dr. Wahidin',
+  KFR: 'KOV FACTORY RINJANI',
+  KLN: 'KOV LAB NGALIYAN',
+  KMH: 'KOV Motion Soekarno Hatta',
+  WSA: 'WHIMS Sultan Agung',
+  WSO: 'WHIMS SOLO',
+  KYD: 'KOV YARD',
+  P1: 'Perusahaan 1'
+};
+
+function resolveOutletFromEmployeeRow(k, companiesList, companyRows = []) {
+  const explicit = String(k['Badan Usaha'] || '').trim();
+  if (explicit) return explicit;
+
+  const initialToName = { ...DEFAULT_COMPANY_INITIALS };
+  for (const cr of (companyRows || [])) {
+    const ini = String(cr['Inisial'] || '').trim().toUpperCase();
+    const nm = String(cr['Nama Perusahaan'] || cr['Nama'] || '').trim();
+    if (ini && nm) initialToName[ini] = nm;
+  }
+
+  const label = String(k['Nama'] || '').trim();
+  const parsed = parseEmployeeMetaFromLabel(label);
+  if (parsed.initialCode && initialToName[parsed.initialCode]) {
+    return initialToName[parsed.initialCode];
+  }
+  const low = label.toLowerCase();
+  for (const cr of (companyRows || [])) {
+    const nm = String(cr['Nama Perusahaan'] || cr['Nama'] || '').trim();
+    if (nm && low.includes(nm.toLowerCase())) return nm;
+  }
+  for (const nm of Object.values(initialToName)) {
+    if (nm && low.includes(nm.toLowerCase())) return nm;
+  }
+  const metaCompId = k._meta && k._meta.company_id ? Number(k._meta.company_id) : null;
+  if (metaCompId && Array.isArray(companiesList)) {
+    const cHit = companiesList.find((c) => Number(c.id) === metaCompId);
+    if (cHit && cHit.nama_outlet) return cHit.nama_outlet;
+  }
+  return 'KOV Group';
+}
+
+function formatCleanEmployeeName(k) {
+  const meta = k._meta || {};
+  if (meta.name) {
+    const full = String(meta.name).trim();
+    const ini = meta.initial_name ? String(meta.initial_name).trim() : '';
+    return ini ? `${full} (${ini})` : full;
+  }
+  return String(k['Nama'] || '').trim();
+}
+
+function upsertEmployeesFromRows(rows, companyRows = []) {
   if (!Array.isArray(rows) || !rows.length) return { inserted: 0, updated: 0 };
   const companiesList = db.sqlite.prepare('SELECT id, nama_outlet FROM companies').all();
-  const checkEmp = db.sqlite.prepare('SELECT id FROM attendance_employees WHERE employee_no = ? AND nama_outlet = ?');
+  const checkByAttendAppId = db.sqlite.prepare('SELECT id FROM attendance_employees WHERE attendapp_id = ? LIMIT 1');
+  const checkUnlinkedPair = db.sqlite.prepare(
+    'SELECT id FROM attendance_employees WHERE nama_outlet = ? AND employee_no = ? AND attendapp_id IS NULL LIMIT 1'
+  );
+  const checkEmpLegacy = db.sqlite.prepare(
+    'SELECT id FROM attendance_employees WHERE employee_no = ? AND nama_outlet = ? LIMIT 1'
+  );
   const insEmp = db.sqlite.prepare(`
     INSERT INTO attendance_employees (
       nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan,
@@ -162,6 +240,8 @@ function upsertEmployeesFromRows(rows) {
   `);
   const updEmp = db.sqlite.prepare(`
     UPDATE attendance_employees SET
+      nama_outlet = CASE WHEN ? != '' AND ? != 'KOV Group' THEN ? ELSE nama_outlet END,
+      employee_no = CASE WHEN ? != '' THEN ? ELSE employee_no END,
       raw_name = ?, nama_resmi = ?, divisi = ?, jabatan = ?,
       email = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(email) != '' THEN email WHEN ? != '' THEN ? ELSE email END,
       nik = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(nik) != '' THEN nik WHEN ? != '' THEN ? ELSE nik END,
@@ -187,10 +267,11 @@ function upsertEmployeesFromRows(rows) {
   for (const k of rows) {
     const meta = k._meta || {};
     const empNo = String(k['ID'] || meta.id_on_company || '').trim();
-    const nama = String(k['Nama'] || meta.name || '').trim();
-    const posisi = String(k['Posisi'] || '').trim();
-    const divisi = String(k['Divisi'] || '').trim() || 'Operasional';
-    const outlet = String(k['Badan Usaha'] || '').trim() || 'KOV Group';
+    const nama = formatCleanEmployeeName(k);
+    const parsedLabel = parseEmployeeMetaFromLabel(k['Nama']);
+    const posisi = String(k['Posisi'] || parsedLabel.posisi || '').trim();
+    const divisi = String(k['Divisi'] || parsedLabel.divisi || '').trim() || 'Operasional';
+    const outlet = resolveOutletFromEmployeeRow(k, companiesList, companyRows);
     if (!empNo && !nama) continue;
 
     const email = String(k['Email'] || meta.email || '').trim();
@@ -210,9 +291,17 @@ function upsertEmployeesFromRows(rows) {
     const birthDate = String(meta.birth || '').trim();
     const tglGajian = meta.tgl_gajian ? Number(meta.tgl_gajian) : 25;
 
-    const ex = checkEmp.get(empNo, outlet);
+    let ex = null;
+    if (attendappId) {
+      ex = checkByAttendAppId.get(attendappId) || checkUnlinkedPair.get(outlet, empNo);
+    } else {
+      ex = checkEmpLegacy.get(empNo, outlet);
+    }
+
     if (ex) {
       updEmp.run(
+        outlet, outlet, outlet,
+        empNo, empNo,
         nama, nama, divisi, posisi,
         email, email,
         nik, nik,
@@ -364,22 +453,29 @@ function reconcileRelations() {
     WHERE company_id IS NULL;
   `);
 
-  // Link attendance_logs.employee_id & hydrate nama_karyawan where missing
+  // Resolve attendance_logs.employee_id ONLY via verified device PIN mapping (never collide machine PIN with id_on_company)
   db.sqlite.exec(`
     UPDATE attendance_logs
     SET employee_id = (
-      SELECT e.id FROM attendance_employees e
-      WHERE e.employee_no = attendance_logs.employee_no
-        AND (LOWER(e.nama_outlet) = LOWER(attendance_logs.nama_outlet) OR (e.company_id IS NOT NULL AND e.company_id = attendance_logs.company_id))
+      SELECT adp.employee_id FROM attendance_device_pins adp
+      WHERE adp.device_id = attendance_logs.device_id
+        AND adp.device_pin = attendance_logs.employee_no
       LIMIT 1
     )
-    WHERE employee_id IS NULL;
+    WHERE employee_id IS NULL
+      AND device_id > 0
+      AND EXISTS (
+        SELECT 1 FROM attendance_device_pins adp
+        WHERE adp.device_id = attendance_logs.device_id
+          AND adp.device_pin = attendance_logs.employee_no
+      );
   `);
 
   db.sqlite.exec(`
     UPDATE attendance_logs
     SET nama_karyawan = (SELECT e.nama_resmi FROM attendance_employees e WHERE e.id = attendance_logs.employee_id)
     WHERE employee_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM attendance_employees e WHERE e.id = attendance_logs.employee_id)
       AND (nama_karyawan IS NULL OR nama_karyawan = '' OR nama_karyawan LIKE '%Tanpa Relasi%');
   `);
 
@@ -408,6 +504,88 @@ function normalizeAttendAppStatus(rawStatus) {
     return 'Check-Out';
   }
   return 'Check-In';
+}
+
+function parseEventKaryawanTokens(karyawanRaw) {
+  const s = String(karyawanRaw || '').trim();
+  if (!s || /Tanpa Relasi/i.test(s)) return null;
+  const pinMatch = s.match(/^(-?\d+)-\s*/);
+  const kPin = pinMatch ? pinMatch[1].trim() : '';
+  const body = pinMatch ? s.slice(pinMatch[0].length) : s;
+  const pipeIdx = body.indexOf('|');
+  const mainPart = pipeIdx >= 0 ? body.slice(0, pipeIdx).trim() : body;
+  const divPart = pipeIdx >= 0 ? body.slice(pipeIdx + 1).trim().toLowerCase() : '';
+  const nickMatch = mainPart.match(/\(([^)]+)\)/);
+  const nick = nickMatch ? nickMatch[1].trim().toLowerCase() : '';
+  const nameRaw = (nickMatch ? mainPart.slice(0, mainPart.indexOf('(')) : mainPart).trim().toLowerCase();
+  const words = nameRaw.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length && !nick) return null;
+  return { kPin, nick, words, divPart };
+}
+
+function buildEmployeeSearchIndex(allEmps) {
+  return (allEmps || []).map((e) => {
+    const label = String(e.nama_resmi || e.raw_name || '').trim();
+    const nickMatch = label.match(/\(([^)]+)\)/);
+    const nick = nickMatch ? nickMatch[1].trim().toLowerCase() : '';
+    const baseName = (nickMatch ? label.slice(0, label.indexOf('(')) : label).trim().toLowerCase();
+    const words = baseName.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+    return {
+      ...e,
+      _outletLow: String(e.nama_outlet || '').toLowerCase().trim(),
+      _divLow: String(e.divisi || '').toLowerCase().trim(),
+      _nick: nick,
+      _words: words
+    };
+  });
+}
+
+function resolveEmployeeForEvent(karyawanRaw, outletName, indexedEmps) {
+  const parsed = parseEventKaryawanTokens(karyawanRaw);
+  if (!parsed || !indexedEmps.length) return null;
+  const targetOutletLow = String(outletName || '').toLowerCase().trim();
+  const firstWord = parsed.words[0] || '';
+
+  let best = null;
+  let bestScore = 0;
+
+  for (const e of indexedEmps) {
+    let nameScore = 0;
+    const eFirst = e._words[0] || '';
+    if (firstWord && eFirst) {
+      if (firstWord === eFirst) {
+        nameScore += 75;
+      } else if (firstWord.length >= 4 && eFirst.length >= 4 && (eFirst.startsWith(firstWord) || firstWord.startsWith(eFirst))) {
+        nameScore += 45;
+      }
+    }
+    if (parsed.nick && e._nick && parsed.nick === e._nick) {
+      nameScore += 70;
+    } else if (parsed.nick && e._words.includes(parsed.nick)) {
+      nameScore += 45;
+    }
+    for (let i = 1; i < parsed.words.length; i++) {
+      const w = parsed.words[i];
+      if (!w) continue;
+      if (w.length >= 2 && e._words.some((ew, idx) => idx > 0 && (ew === w || (ew.length >= 3 && ew.startsWith(w))))) {
+        nameScore += 25;
+      } else if (w.length === 1 && nameScore > 0 && e._words.some((ew, idx) => idx > 0 && ew.startsWith(w))) {
+        nameScore += 15;
+      }
+    }
+    if (nameScore < 45) continue;
+
+    let score = nameScore;
+    if (parsed.kPin && String(e.employee_no || '').trim() === parsed.kPin) score += 50;
+    if (targetOutletLow && e._outletLow === targetOutletLow) score += 45;
+    if (parsed.divPart && e._divLow && (e._divLow.includes(parsed.divPart) || parsed.divPart.includes(e._divLow))) score += 20;
+
+    if (score >= 95 && score > bestScore) {
+      bestScore = score;
+      best = e;
+    }
+  }
+  return best;
 }
 
 function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
@@ -472,9 +650,26 @@ function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
     syncedDevices++;
   }
 
-  // Index existing logs to prevent AUTOINCREMENT churn and repair misclassified ZKTeco statuses/merks cleanly
+  const allEmps = db.sqlite.prepare('SELECT id, nama_outlet, employee_no, raw_name, nama_resmi, divisi FROM attendance_employees').all();
+  const indexedEmps = buildEmployeeSearchIndex(allEmps);
+
+  const pinMap = new Map();
+  const existingPins = db.sqlite.prepare('SELECT device_id, device_pin, employee_id FROM attendance_device_pins').all();
+  for (const p of existingPins) {
+    pinMap.set(`${p.device_id}::${p.device_pin}`, Number(p.employee_id));
+  }
+  const upsertDevicePin = db.sqlite.prepare(`
+    INSERT INTO attendance_device_pins (device_id, device_pin, employee_id, source, updated_at)
+    VALUES (?, ?, ?, 'attendapp', CURRENT_TIMESTAMP)
+    ON CONFLICT(device_id, device_pin) DO UPDATE SET
+      employee_id = excluded.employee_id,
+      source = CASE WHEN attendance_device_pins.source = 'manual' THEN attendance_device_pins.source ELSE 'attendapp' END,
+      updated_at = CURRENT_TIMESTAMP
+  `);
+
+  // Index existing logs to prevent AUTOINCREMENT churn and repair misclassified ZKTeco statuses/merks/employees cleanly
   const existingByKey = new Map();
-  const existingRows = db.sqlite.prepare('SELECT id, device_id, employee_no, waktu_absen, status_absen, merk, nama_karyawan FROM attendance_logs').all();
+  const existingRows = db.sqlite.prepare('SELECT id, device_id, employee_no, employee_id, waktu_absen, status_absen, merk, nama_karyawan FROM attendance_logs').all();
   for (const r of existingRows) {
     existingByKey.set(`${r.device_id}::${r.employee_no}::${r.waktu_absen}`, r);
   }
@@ -482,16 +677,17 @@ function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
   let logsInserted = 0;
   let logsUpdated = 0;
   const insLog = db.sqlite.prepare(`
-    INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'Connector')
+    INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, employee_id, nama_karyawan, waktu_absen, status_absen, verify_mode)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Connector')
   `);
   const updLog = db.sqlite.prepare(`
     UPDATE attendance_logs
     SET device_id = ?,
         nama_outlet = CASE WHEN ? != '' THEN ? ELSE nama_outlet END,
         status_absen = ?,
+        employee_id = ?,
         merk = CASE WHEN ? != '' THEN ? ELSE merk END,
-        nama_karyawan = CASE WHEN ? != '' AND ? NOT LIKE '%Tanpa Relasi%' THEN ? ELSE nama_karyawan END
+        nama_karyawan = CASE WHEN ? != '' THEN ? ELSE nama_karyawan END
     WHERE id = ?
   `);
   const delLogById = db.sqlite.prepare('DELETE FROM attendance_logs WHERE id = ?');
@@ -513,7 +709,20 @@ function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
       const empNo = (person.split('-')[0] || karyawan.split('-')[0] || person).trim();
       if (!empNo) continue;
 
-      const targetName = karyawan || person;
+      const resolvedEmp = resolveEmployeeForEvent(karyawan, dev.outlet, indexedEmps);
+      let resolvedEmpId = resolvedEmp ? Number(resolvedEmp.id) : null;
+      if (resolvedEmpId && dev.id > 0) {
+        const pinKey = `${dev.id}::${empNo}`;
+        if (pinMap.get(pinKey) !== resolvedEmpId) {
+          upsertDevicePin.run(dev.id, empNo, resolvedEmpId);
+          pinMap.set(pinKey, resolvedEmpId);
+        }
+      } else if (!resolvedEmpId && dev.id > 0) {
+        resolvedEmpId = pinMap.get(`${dev.id}::${empNo}`) || null;
+      }
+
+      const rawLabel = karyawan && !/Tanpa Relasi/i.test(karyawan) ? karyawan : (person || karyawan);
+      const targetName = resolvedEmp ? resolvedEmp.nama_resmi : rawLabel;
       const targetKey = `${dev.id}::${empNo}::${waktuIso}`;
       const zeroKey = `0::${empNo}::${waktuIso}`;
 
@@ -524,12 +733,13 @@ function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
           delLogById.run(staleZero.id);
           existingByKey.delete(zeroKey);
         } else {
-          updLog.run(dev.id, dev.outlet, dev.outlet, attdStatus, dev.merk, dev.merk, targetName, targetName, targetName, staleZero.id);
+          updLog.run(dev.id, dev.outlet, dev.outlet, attdStatus, resolvedEmpId, dev.merk, dev.merk, targetName, targetName, staleZero.id);
           existingByKey.delete(zeroKey);
           staleZero.device_id = dev.id;
+          staleZero.employee_id = resolvedEmpId;
           staleZero.status_absen = attdStatus;
           if (dev.merk) staleZero.merk = dev.merk;
-          if (targetName && !/Tanpa Relasi/i.test(targetName)) staleZero.nama_karyawan = targetName;
+          staleZero.nama_karyawan = targetName;
           existingByKey.set(targetKey, staleZero);
           logsUpdated++;
           continue;
@@ -538,25 +748,29 @@ function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
 
       const existing = existingByKey.get(targetKey);
       if (existing) {
+        const existingEmpId = existing.employee_id ? Number(existing.employee_id) : null;
         const needsStatusFix = existing.status_absen !== attdStatus;
+        const needsEmpFix = existingEmpId !== resolvedEmpId;
         const needsMerkFix = (!existing.merk || !String(existing.merk).trim()) && Boolean(dev.merk);
-        const needsNameFix = (!existing.nama_karyawan || /Tanpa Relasi/i.test(existing.nama_karyawan)) && targetName && !/Tanpa Relasi/i.test(targetName);
-        if (needsStatusFix || needsMerkFix || needsNameFix) {
-          updLog.run(existing.device_id, '', '', attdStatus, dev.merk, dev.merk, targetName, targetName, targetName, existing.id);
+        const needsNameFix = targetName && existing.nama_karyawan !== targetName;
+        if (needsStatusFix || needsEmpFix || needsMerkFix || needsNameFix) {
+          updLog.run(existing.device_id, '', '', attdStatus, resolvedEmpId, dev.merk, dev.merk, targetName, targetName, existing.id);
           existing.status_absen = attdStatus;
+          existing.employee_id = resolvedEmpId;
           if (dev.merk) existing.merk = dev.merk;
-          if (targetName && !/Tanpa Relasi/i.test(targetName)) existing.nama_karyawan = targetName;
+          if (targetName) existing.nama_karyawan = targetName;
           logsUpdated++;
         }
         continue;
       }
 
-      const info = insLog.run(dev.id, dev.outlet, dev.merk, empNo, targetName, waktuIso, attdStatus);
+      const info = insLog.run(dev.id, dev.outlet, dev.merk, empNo, resolvedEmpId, targetName, waktuIso, attdStatus);
       if (info.changes > 0) {
         existingByKey.set(targetKey, {
           id: Number(info.lastInsertRowid),
           device_id: dev.id,
           employee_no: empNo,
+          employee_id: resolvedEmpId,
           waktu_absen: waktuIso,
           status_absen: attdStatus,
           merk: dev.merk,
@@ -621,6 +835,7 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
     const counts = {};
     let alatHtml = '';
     let alatRows = [];
+    let companyRows = [];
     let eventRows = [];
     let empRows = [];
     let whRows = [];
@@ -632,6 +847,7 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
       if (ep.key === 'alat_absen') alatHtml = res.body;
       const { headers, rows } = extractFirstTable(res.body);
       if (ep.key === 'alat_absen') alatRows = rows;
+      if (ep.key === 'company') companyRows = rows;
       if (ep.key === 'karyawan') empRows = rows;
       if (ep.key === 'event_absensi') eventRows = rows;
       if (ep.key === 'working_hour') whRows = rows;
@@ -640,7 +856,7 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
       upsertSnap.run(ep.key, ep.path, rows.length, JSON.stringify(headers), JSON.stringify(rows));
     }
 
-    const empResult = upsertEmployeesFromRows(empRows);
+    const empResult = upsertEmployeesFromRows(empRows, companyRows);
     const devResult = syncDevicesAndEvents(alatHtml, eventRows, alatRows);
     reconcileRelations();
     syncWorkingHoursAndSchedules(whRows, schHeaders, schRows);
@@ -764,6 +980,7 @@ async function pushEmployeeProfileToAttendApp(emp) {
 module.exports = {
   ATTENDAPP_ENDPOINTS,
   normalizeAttendAppStatus,
+  resolveEmployeeForEvent,
   syncDevicesAndEvents,
   upsertEmployeesFromRows,
   pushEmployeeProfileToAttendApp,

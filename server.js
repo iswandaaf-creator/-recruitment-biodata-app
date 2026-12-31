@@ -43,6 +43,7 @@ const fs = require('fs');
 const multer = require('multer');
 const { scanInvoiceDocument } = require('./services/invoiceScannerService');
 const { startAutoSyncLoop, syncAllFromAttendApp } = require('./services/attendAppSyncService');
+const { buildAutoAttendanceRecap } = require('./services/attendanceRecapService');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { getGeminiApiKey, saveGeminiApiKey, parseInvoiceWithGemini } = require('./services/geminiInvoiceService');
@@ -2274,7 +2275,7 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
           `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
                   COALESCE(NULLIF(TRIM(MAX(l.merk)), ''), MAX(d.merk), '') AS merk,
                   COUNT(*) AS total_tap,
-                  COUNT(DISTINCT l.employee_no) AS total_karyawan,
+                  COUNT(DISTINCT COALESCE('emp:' || l.employee_id, l.nama_outlet || '::' || l.employee_no)) AS total_karyawan,
                   SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) NOT LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkin,
                   SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkout,
                   MAX(l.waktu_absen) AS tap_terakhir
@@ -2284,67 +2285,81 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
            ORDER BY tap_terakhir DESC, total_tap DESC, nama_outlet ASC`,
           [],
           (sumErr, outletSummary) => {
+            let dailyRecap = [];
+            try {
+              const allEmps = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, nama_outlet, divisi, jabatan, company_id FROM attendance_employees').all();
+              const allScheds = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
+              const allWh = db.sqlite.prepare('SELECT * FROM working_hours ORDER BY id ASC').all();
+              const allPins = db.sqlite.prepare('SELECT device_id, device_pin, employee_id FROM attendance_device_pins').all();
+              const recentRawLogs = db.sqlite.prepare(
+                `SELECT l.id, l.device_id,
+                        COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                        COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
+                        l.employee_no, l.employee_id, l.nama_karyawan, l.waktu_absen, l.status_absen, l.verify_mode
+                 FROM attendance_logs l
+                 LEFT JOIN attendance_devices d ON d.id = l.device_id
+                 WHERE l.waktu_absen >= datetime('now', '+7 hours', '-14 days')
+                 ORDER BY l.waktu_absen ASC, l.id ASC`
+              ).all();
+              const recapRes = buildAutoAttendanceRecap({
+                rawLogs: recentRawLogs,
+                employees: allEmps,
+                schedules: allScheds,
+                workingHours: allWh,
+                devicePins: allPins,
+                toleranceMinutes: 3
+              });
+              dailyRecap = recapRes.rows.slice(0, 250).map((r) => ({
+                ...r,
+                raw_name: r.nama_resmi,
+                nama_resmi: r.has_employee_link ? r.nama_resmi : '',
+                jam_masuk: r.jam_masuk_aktual !== '—' ? r.jam_masuk_aktual : '',
+                jam_pulang: r.jam_pulang_aktual !== '—' ? r.jam_pulang_aktual : '',
+                jumlah_tap: r.unique_tap_count
+              }));
+            } catch (recErr) {
+              console.error('[ABSENSI DAILY RECAP ERROR]', recErr.message);
+            }
             db.all(
-              `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
-                      l.employee_no,
-                      MAX(l.nama_karyawan) AS raw_name,
-                      MAX(ae.nama_resmi) AS nama_resmi,
-                      MAX(ae.divisi) AS divisi,
-                      MAX(ae.jabatan) AS jabatan,
-                      SUBSTR(l.waktu_absen, 1, 10) AS tanggal,
-                      MIN(CASE WHEN LOWER(COALESCE(l.status_absen, '')) NOT LIKE '%out%' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_masuk,
-                      MAX(CASE WHEN LOWER(COALESCE(l.status_absen, '')) LIKE '%out%' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_pulang,
-                      MIN(SUBSTR(l.waktu_absen, 12, 8)) AS tap_awal,
-                      MAX(SUBSTR(l.waktu_absen, 12, 8)) AS tap_akhir,
-                      COUNT(*) AS jumlah_tap
+              `SELECT l.*,
+                      COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                      COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
+                      ae.nama_resmi, ae.divisi, ae.jabatan
                FROM attendance_logs l
                LEFT JOIN attendance_devices d ON d.id = l.device_id
-               LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no
-                 AND LOWER(ae.nama_outlet) = LOWER(COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''))
-               GROUP BY COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''), l.employee_no, SUBSTR(l.waktu_absen, 1, 10)
-               ORDER BY MAX(l.waktu_absen) DESC, MAX(l.id) DESC
-               LIMIT 250`,
+               LEFT JOIN attendance_device_pins adp ON adp.device_id = l.device_id AND adp.device_pin = l.employee_no
+               LEFT JOIN attendance_employees ae ON ae.id = COALESCE(l.employee_id, adp.employee_id)
+               ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 300`,
               [],
-              (recErr, dailyRecap) => {
+              (logErr, logs) => {
                 db.all(
-                  `SELECT l.*,
-                          COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
-                          COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
-                          ae.nama_resmi, ae.divisi, ae.jabatan
+                  `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                          l.employee_no, MAX(l.nama_karyawan) AS raw_name, COUNT(*) AS total_tap,
+                          ae.id AS mapping_id, ae.nama_resmi, ae.divisi, ae.jabatan, ae.candidate_id
                    FROM attendance_logs l
                    LEFT JOIN attendance_devices d ON d.id = l.device_id
-                   LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no
-                     AND LOWER(ae.nama_outlet) = LOWER(COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''))
-                   ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 300`,
+                   LEFT JOIN attendance_device_pins adp ON adp.device_id = l.device_id AND adp.device_pin = l.employee_no
+                   LEFT JOIN attendance_employees ae ON ae.id = COALESCE(l.employee_id, adp.employee_id)
+                   GROUP BY COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''), l.employee_no
+                   ORDER BY (ae.id IS NULL) DESC, MAX(l.waktu_absen) DESC, MAX(l.id) DESC`,
                   [],
-                  (logErr, logs) => {
-                    db.all(
-                      `SELECT l.nama_outlet, l.employee_no, MAX(l.nama_karyawan) AS raw_name, COUNT(*) AS total_tap,
-                              ae.id AS mapping_id, ae.nama_resmi, ae.divisi, ae.jabatan, ae.candidate_id
-                       FROM attendance_logs l
-                       LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
-                       GROUP BY l.nama_outlet, l.employee_no
-                       ORDER BY (ae.id IS NULL) DESC, MAX(l.waktu_absen) DESC, MAX(l.id) DESC`,
-                      [],
-                      (mapErr, employeeMappings) => {
-                        db.all('SELECT id, nama_lengkap, divisi, posisi_dilamar FROM candidates ORDER BY id DESC LIMIT 200', [], (candErr, candidatesList) => {
-                          res.render('absensi_admin', {
-                            user: req.session.user,
-                            devices: devices || [],
-                            logs: logs || [],
-                            outletSummary: outletSummary || [],
-                            dailyRecap: dailyRecap || [],
-                            employeeMappings: employeeMappings || [],
-                            candidatesList: candidatesList || [],
-                            outlets: (companies || []).map(c => c.nama_outlet),
-                            activeTab: req.query.tab || 'tabOutlet',
-                            autoSyncMinutes: 1,
-                            success: req.query.success || null,
-                            error: req.query.error || null
-                          });
-                        });
-                      }
-                    );
+                  (mapErr, employeeMappings) => {
+                    db.all('SELECT id, nama_lengkap, divisi, posisi_dilamar FROM candidates ORDER BY id DESC LIMIT 200', [], (candErr, candidatesList) => {
+                      res.render('absensi_admin', {
+                        user: req.session.user,
+                        devices: devices || [],
+                        logs: logs || [],
+                        outletSummary: outletSummary || [],
+                        dailyRecap: dailyRecap || [],
+                        employeeMappings: employeeMappings || [],
+                        candidatesList: candidatesList || [],
+                        outlets: (companies || []).map(c => c.nama_outlet),
+                        activeTab: req.query.tab || 'tabOutlet',
+                        autoSyncMinutes: 1,
+                        success: req.query.success || null,
+                        error: req.query.error || null
+                      });
+                    });
                   }
                 );
               }
@@ -2368,25 +2383,56 @@ app.post('/admin/absensi/employee/link', requireAttendanceAuth, (req, res) => {
   const cleanDivisi = String(divisi || 'Operasional').trim();
   const cleanJabatan = String(jabatan || '').trim();
   const cleanCandId = candidate_id ? parseInt(candidate_id, 10) : null;
+  const safeCandId = isNaN(cleanCandId) ? null : cleanCandId;
 
-  db.run(
-    `INSERT INTO attendance_employees (nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan, candidate_id, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-     ON CONFLICT(nama_outlet, employee_no) DO UPDATE SET
-       raw_name = excluded.raw_name,
-       nama_resmi = excluded.nama_resmi,
-       divisi = excluded.divisi,
-       jabatan = excluded.jabatan,
-       candidate_id = excluded.candidate_id,
-       updated_at = CURRENT_TIMESTAMP`,
-    [cleanOutlet, cleanEmpNo, cleanRaw, cleanNama, cleanDivisi, cleanJabatan, isNaN(cleanCandId) ? null : cleanCandId],
-    (err) => {
-      if (err) {
-        return res.redirect('/admin/absensi?tab=tabDaily&error=' + encodeURIComponent('Gagal menyimpan relasi: ' + 'Terjadi kesalahan pada server.'));
-      }
-      res.redirect('/admin/absensi?tab=tabDaily&success=' + encodeURIComponent(`Relasi karyawan "${cleanNama}" (${cleanDivisi}) berhasil disimpan!`));
+  try {
+    let empRow = (safeCandId ? db.sqlite.prepare('SELECT id FROM attendance_employees WHERE candidate_id = ? LIMIT 1').get(safeCandId) : null)
+      || db.sqlite.prepare('SELECT id FROM attendance_employees WHERE LOWER(nama_resmi) = LOWER(?) AND LOWER(nama_outlet) = LOWER(?) LIMIT 1').get(cleanNama, cleanOutlet)
+      || db.sqlite.prepare('SELECT id FROM attendance_employees WHERE LOWER(nama_resmi) = LOWER(?) LIMIT 1').get(cleanNama);
+
+    let empId;
+    if (empRow) {
+      empId = Number(empRow.id);
+      db.sqlite.prepare(
+        `UPDATE attendance_employees
+         SET raw_name = COALESCE(NULLIF(?, ''), raw_name),
+             divisi = COALESCE(NULLIF(?, ''), divisi),
+             jabatan = COALESCE(NULLIF(?, ''), jabatan),
+             candidate_id = COALESCE(?, candidate_id),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`
+      ).run(cleanRaw, cleanDivisi, cleanJabatan, safeCandId, empId);
+    } else {
+      const ins = db.sqlite.prepare(
+        `INSERT INTO attendance_employees (nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan, candidate_id, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
+      ).run(cleanOutlet, cleanEmpNo, cleanRaw, cleanNama, cleanDivisi, cleanJabatan, safeCandId);
+      empId = Number(ins.lastInsertRowid);
     }
-  );
+
+    const devIds = db.sqlite.prepare('SELECT id FROM attendance_devices WHERE LOWER(nama_outlet) = LOWER(?)').all(cleanOutlet);
+    const upPin = db.sqlite.prepare(
+      `INSERT INTO attendance_device_pins (device_id, device_pin, employee_id, source, updated_at)
+       VALUES (?, ?, ?, 'manual', CURRENT_TIMESTAMP)
+       ON CONFLICT(device_id, device_pin) DO UPDATE SET
+         employee_id = excluded.employee_id,
+         source = 'manual',
+         updated_at = CURRENT_TIMESTAMP`
+    );
+    for (const d of devIds) {
+      upPin.run(d.id, cleanEmpNo, empId);
+      db.sqlite.prepare('UPDATE attendance_logs SET employee_id = ?, nama_karyawan = ? WHERE device_id = ? AND employee_no = ?')
+        .run(empId, cleanNama, d.id, cleanEmpNo);
+    }
+    if (!devIds.length) {
+      db.sqlite.prepare('UPDATE attendance_logs SET employee_id = ?, nama_karyawan = ? WHERE LOWER(nama_outlet) = LOWER(?) AND employee_no = ?')
+        .run(empId, cleanNama, cleanOutlet, cleanEmpNo);
+    }
+
+    res.redirect('/admin/absensi?tab=tabDaily&success=' + encodeURIComponent(`Relasi karyawan "${cleanNama}" (${cleanDivisi}) untuk PIN ${cleanEmpNo} berhasil disimpan!`));
+  } catch (err) {
+    return res.redirect('/admin/absensi?tab=tabDaily&error=' + encodeURIComponent('Gagal menyimpan relasi: Terjadi kesalahan pada server.'));
+  }
 });
 
 app.post('/admin/absensi/device/create', requireAttendanceAuth, (req, res) => {
@@ -2777,8 +2823,8 @@ app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
                 ae.nama_resmi, ae.divisi
          FROM attendance_logs l
          LEFT JOIN attendance_devices d ON d.id = l.device_id
-         LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no
-           AND LOWER(ae.nama_outlet) = LOWER(COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''))
+         LEFT JOIN attendance_device_pins adp ON adp.device_id = l.device_id AND adp.device_pin = l.employee_no
+         LEFT JOIN attendance_employees ae ON ae.id = COALESCE(l.employee_id, adp.employee_id)
          ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 5000`,
         [],
         async (err, rows) => {

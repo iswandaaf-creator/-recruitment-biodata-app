@@ -70,3 +70,32 @@ test('buildAutoAttendanceRecap eliminates redundancy & applies schedule toleranc
   assert.equal(rows[0].redundant_removed, 1);
   assert.equal(summary.toleransi, 1);
 });
+
+test('buildAutoAttendanceRecap pairs cross-midnight Check-Outs to previous shift date and avoids leaking Check-Out into Jam Masuk', () => {
+  const employees = [
+    { id: 2, employee_no: '10', nama_resmi: 'Arvan Kitchen', nama_outlet: 'KOV Heritage Kota Lama', divisi: 'Kitchen', company_id: 2 }
+  ];
+  const rawLogs = [
+    // Unlinked Check-Out on Jan 01 with no prior shift (must not fill jam_masuk_aktual!)
+    { device_id: 5, nama_outlet: 'KOV Motion Soeta', employee_no: '777', employee_id: null, nama_karyawan: '- Tanpa Relasi Karyawan', waktu_absen: '2027-01-01 01:40:00', status_absen: 'Check-Out', verify_mode: 'Connector' },
+    // Cross-midnight shift for Arvan: Check-In Dec 31 14:46, Check-Out Jan 01 00:12
+    { device_id: 4, nama_outlet: 'KOV Heritage Kota Lama', employee_no: '228', employee_id: 2, nama_karyawan: 'Arvan Kitchen', waktu_absen: '2026-12-31 14:46:07', status_absen: 'Check-In', verify_mode: 'Connector' },
+    { device_id: 4, nama_outlet: 'KOV Heritage Kota Lama', employee_no: '228', employee_id: 2, nama_karyawan: 'Arvan Kitchen', waktu_absen: '2027-01-01 00:12:37', status_absen: 'Check-Out', verify_mode: 'Connector' }
+  ];
+
+  const { rows } = buildAutoAttendanceRecap({ rawLogs, employees, toleranceMinutes: 3 });
+  assert.equal(rows.length, 2);
+
+  const orphanOut = rows.find((r) => r.employee_no === '777');
+  assert.ok(orphanOut);
+  assert.equal(orphanOut.has_employee_link, false);
+  assert.equal(orphanOut.jam_masuk_aktual, '—');
+  assert.equal(orphanOut.jam_pulang_aktual, '01:40:00');
+
+  const arvanShift = rows.find((r) => r.employee_id === 2);
+  assert.ok(arvanShift);
+  assert.equal(arvanShift.tanggal, '2026-12-31');
+  assert.equal(arvanShift.jam_masuk_aktual, '14:46:07');
+  assert.equal(arvanShift.jam_pulang_aktual, '00:12:37');
+  assert.equal(arvanShift.pulang_lintas_hari, true);
+});

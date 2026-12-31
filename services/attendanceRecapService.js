@@ -137,16 +137,26 @@ function evaluateClockIn(jamMasukAktual, jamMasukShift, toleranceSeconds = LATE_
   };
 }
 
+function prevIsoDate(dateStr) {
+  const m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const d = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)));
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /**
  * Build deduplicated auto-recap rows from raw attendance_logs + employees + schedules + workingHours.
+ * Handles cross-midnight night-shift Check-Outs and avoids colliding machine PINs against id_on_company.
  */
-function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = [], workingHours = [], toleranceMinutes = 3 } = {}) {
+function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = [], workingHours = [], devicePins = [], toleranceMinutes = 3 } = {}) {
   const toleranceSeconds = Math.max(0, Number(toleranceMinutes) || 3) * 60;
 
   // Build quick lookup maps
   const empById = new Map();
   const empByOutletNo = new Map();
   const empByNo = new Map();
+  const empByName = new Map();
   for (const e of employees) {
     if (e.id != null) empById.set(Number(e.id), e);
     const outKey = String(e.nama_outlet || '').toLowerCase().trim();
@@ -154,6 +164,15 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
     if (noKey) {
       empByOutletNo.set(`${outKey}::${noKey}`, e);
       if (!empByNo.has(noKey)) empByNo.set(noKey, e);
+    }
+    const nk = normName(e.nama_resmi || e.raw_name);
+    if (nk && !empByName.has(nk)) empByName.set(nk, e);
+  }
+
+  const pinToEmpId = new Map();
+  for (const p of (devicePins || [])) {
+    if (p.device_id != null && p.device_pin != null && p.employee_id != null) {
+      pinToEmpId.set(`${p.device_id}::${String(p.device_pin).trim()}`, Number(p.employee_id));
     }
   }
 
@@ -178,9 +197,11 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
 
     const outlet = String(log.nama_outlet || '').trim();
     const empNo = String(log.employee_no || '').trim();
+    const mappedPinEmpId = (log.device_id > 0 && empNo) ? pinToEmpId.get(`${log.device_id}::${empNo}`) : null;
     const emp = (log.employee_id != null && empById.get(Number(log.employee_id)))
-      || empByOutletNo.get(`${outlet.toLowerCase()}::${empNo}`)
-      || empByNo.get(empNo)
+      || (mappedPinEmpId != null && empById.get(mappedPinEmpId))
+      || (!log.device_id ? (empByOutletNo.get(`${outlet.toLowerCase()}::${empNo}`) || empByNo.get(empNo)) : null)
+      || (log.nama_karyawan && !/Tanpa Relasi/i.test(log.nama_karyawan) ? empByName.get(normName(log.nama_karyawan)) : null)
       || null;
 
     const identityKey = emp ? `emp:${emp.id}` : `raw:${outlet.toLowerCase()}::${empNo}`;
@@ -191,15 +212,18 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
 
     const groupKey = `${identityKey}::${tanggal}`;
     if (!groups.has(groupKey)) {
+      const cleanRawName = (log.nama_karyawan && !/Tanpa Relasi/i.test(log.nama_karyawan)) ? log.nama_karyawan : `PIN #${empNo}`;
       groups.set(groupKey, {
+        identityKey,
         tanggal,
         emp,
         nama_outlet: (emp && emp.nama_outlet) || outlet || '-',
-        employee_no: (emp && emp.employee_no) || empNo,
-        nama_resmi: (emp && emp.nama_resmi) || log.nama_karyawan || `PIN #${empNo}`,
+        employee_no: empNo || (emp && emp.employee_no) || '-',
+        nama_resmi: (emp && emp.nama_resmi) || cleanRawName,
         divisi: (emp && emp.divisi) || 'Operasional',
         jabatan: (emp && emp.jabatan) || '-',
         merk: log.merk || '-',
+        hasExplicitLink: Boolean(emp),
         taps: []
       });
     }
@@ -212,23 +236,63 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
     });
   }
 
+  // Pair cross-midnight early-morning Check-Outs (00:00-09:30) back to previous day's unclosed shift
+  const sortedGroupKeys = [...groups.keys()].sort((a, b) => groups.get(a).tanggal.localeCompare(groups.get(b).tanggal));
+  for (const gKey of sortedGroupKeys) {
+    const g = groups.get(gKey);
+    g.taps.sort((a, b) => (parseTimeToSeconds(a.jam) || 0) - (parseTimeToSeconds(b.jam) || 0));
+    const prevDate = prevIsoDate(g.tanggal);
+    if (!prevDate) continue;
+    const prevGroup = groups.get(`${g.identityKey}::${prevDate}`);
+    if (!prevGroup || !prevGroup.taps.length) continue;
+
+    // Identify leading early-morning Check-Outs before any same-day Check-In
+    const carryTaps = [];
+    for (const tap of g.taps) {
+      const sec = parseTimeToSeconds(tap.jam);
+      if (/out/i.test(tap.status_absen) && sec !== null && sec <= 9.5 * 3600) {
+        carryTaps.push(tap);
+      } else {
+        break;
+      }
+    }
+    if (!carryTaps.length) continue;
+
+    // Only carry over if previous day ended with an unclosed Check-In within <= 16 hours
+    const prevLast = prevGroup.taps[prevGroup.taps.length - 1];
+    const prevFirstIn = prevGroup.taps.find((t) => !/out/i.test(t.status_absen)) || prevGroup.taps[0];
+    const prevInSec = parseTimeToSeconds(prevFirstIn.jam) || 0;
+    const lastCarrySec = parseTimeToSeconds(carryTaps[carryTaps.length - 1].jam) || 0;
+    const elapsedSec = (24 * 3600 - prevInSec) + lastCarrySec;
+    if (!/out/i.test(prevLast.status_absen) && elapsedSec <= 16 * 3600) {
+      prevGroup.crossMidnightOuts = (prevGroup.crossMidnightOuts || []).concat(carryTaps);
+      g.taps = g.taps.slice(carryTaps.length);
+    }
+  }
+
   const recapRows = [];
   for (const g of groups.values()) {
+    if (!g.taps.length && !(g.crossMidnightOuts && g.crossMidnightOuts.length)) continue;
     g.taps.sort((a, b) => (parseTimeToSeconds(a.jam) || 0) - (parseTimeToSeconds(b.jam) || 0));
-    const rawTapCount = g.taps.length;
+    const rawTapCount = g.taps.length + (g.crossMidnightOuts ? g.crossMidnightOuts.length : 0);
     const clusters = deduplicateTaps(g.taps);
-    const uniqueTapCount = clusters.length;
+    const crossClusters = g.crossMidnightOuts && g.crossMidnightOuts.length ? deduplicateTaps(g.crossMidnightOuts) : [];
+    const uniqueTapCount = clusters.length + crossClusters.length;
     const redundantRemoved = rawTapCount - uniqueTapCount;
 
-    const checkIns = clusters.filter(c => /in/i.test(c.first.status_absen));
+    const checkIns = clusters.filter(c => /in/i.test(c.first.status_absen) || !/out/i.test(c.first.status_absen));
     const checkOuts = clusters.filter(c => /out/i.test(c.first.status_absen));
 
     const firstTap = clusters[0] ? clusters[0].first : null;
     const lastTap = clusters[clusters.length - 1] ? clusters[clusters.length - 1].last : null;
 
-    const jamMasukAktual = checkIns.length ? checkIns[0].first.jam : (firstTap ? firstTap.jam : null);
+    const jamMasukAktual = checkIns.length ? checkIns[0].first.jam : (!checkOuts.length && firstTap ? firstTap.jam : null);
     let jamPulangAktual = null;
-    if (checkOuts.length) {
+    let pulangLintasHari = false;
+    if (crossClusters.length) {
+      jamPulangAktual = crossClusters[crossClusters.length - 1].last.jam;
+      pulangLintasHari = true;
+    } else if (checkOuts.length) {
       jamPulangAktual = checkOuts[checkOuts.length - 1].last.jam;
     } else if (clusters.length >= 2 && lastTap && jamMasukAktual) {
       const diffInOut = (parseTimeToSeconds(lastTap.jam) || 0) - (parseTimeToSeconds(jamMasukAktual) || 0);
@@ -262,8 +326,11 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
       employee_no: g.employee_no,
       nama_resmi: g.nama_resmi,
       nama_outlet: g.nama_outlet,
-      divisi: g.divisi,
-      jabatan: g.jabatan,
+      divisi: g.emp ? g.divisi : '',
+      jabatan: g.emp ? g.jabatan : '',
+      merk: g.merk,
+      has_employee_link: g.hasExplicitLink,
+      pulang_lintas_hari: pulangLintasHari,
       shift_nama: shiftInfo ? shiftInfo.nama_jadwal : '—',
       shift_jam_masuk: shiftInfo ? (shiftInfo.jam_masuk || '—') : '—',
       shift_jam_pulang: shiftInfo ? (shiftInfo.jam_pulang || '—') : '—',
@@ -275,7 +342,7 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
       status_masuk: evalResult.status_masuk,
       terlambat_menit: evalResult.terlambat_menit,
       dalam_toleransi: evalResult.dalam_toleransi,
-      verify_mode: firstTap ? firstTap.verify_mode : '—'
+      verify_mode: firstTap ? firstTap.verify_mode : (crossClusters[0]?.first.verify_mode || '—')
     });
   }
 

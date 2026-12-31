@@ -152,6 +152,7 @@ module.exports = function ({ loginLimiter } = {}) {
 
     const { all: whAll, summary: workingHoursSummary } = getWorkingHoursSummary();
     const dbSchedules = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
+    const devicePins = db.sqlite.prepare('SELECT device_id, device_pin, employee_id FROM attendance_device_pins').all();
     const rawLogs = db.sqlite.prepare(`
       SELECT id, device_id, nama_outlet, merk, employee_no, employee_id, nama_karyawan, waktu_absen, status_absen, verify_mode
       FROM attendance_logs
@@ -168,6 +169,7 @@ module.exports = function ({ loginLimiter } = {}) {
       employees,
       schedules: dbSchedules,
       workingHours: whAll,
+      devicePins,
       toleranceMinutes: 3
     });
 

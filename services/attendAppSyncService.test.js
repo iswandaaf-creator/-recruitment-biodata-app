@@ -1,16 +1,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../db');
-const { normalizeAttendAppStatus, syncDevicesAndEvents } = require('./attendAppSyncService');
+const { normalizeAttendAppStatus, syncDevicesAndEvents, upsertEmployeesFromRows } = require('./attendAppSyncService');
 
 test('attendAppSyncService ZKTeco status & device reconciliation', async (t) => {
   const testAlat = `Absen Test ZKTeco ${Date.now()}`;
   const testOutlet = `KOV TEST OUTLET ${Date.now()}`;
   const testPin = `99${String(Date.now()).slice(-4)}`;
+  const synthAidBase = 900000 + Math.floor(Math.random() * 90000);
 
   t.after(() => {
+    const dev = db.sqlite.prepare('SELECT id FROM attendance_devices WHERE nama_alat = ?').get(testAlat);
+    if (dev) {
+      db.sqlite.prepare('DELETE FROM attendance_device_pins WHERE device_id = ?').run(dev.id);
+    }
     db.sqlite.prepare('DELETE FROM attendance_logs WHERE nama_outlet = ? OR employee_no = ?').run(testOutlet, testPin);
     db.sqlite.prepare('DELETE FROM attendance_devices WHERE nama_alat = ?').run(testAlat);
+    db.sqlite.prepare('DELETE FROM attendance_employees WHERE nama_outlet = ?').run(testOutlet);
   });
 
   await t.test('normalizes both Hikvision and ZKTeco Check-In / Check-Out variants cleanly', () => {
@@ -41,22 +47,22 @@ test('attendAppSyncService ZKTeco status & device reconciliation', async (t) => 
 
     const events = [
       {
-        Karyawan: `${testPin}-Budi Bar`,
-        Person: `${testPin}-Budi`,
+        Karyawan: `${testPin}-Zyxwvut TestOnly`,
+        Person: `${testPin}-Zyx`,
         'Alat Absen': testAlat,
         Waktu: '31/12/2026 07:05:00',
         AttdStatus: 'Check In'
       },
       {
-        Karyawan: `${testPin}-Budi Bar`,
-        Person: `${testPin}-Budi`,
+        Karyawan: `${testPin}-Zyxwvut TestOnly`,
+        Person: `${testPin}-Zyx`,
         'Alat Absen': testAlat,
         Waktu: '31/12/2026 16:08:00',
         AttdStatus: 'Check Out'
       },
       {
-        Karyawan: `${testPin}-Budi Bar`,
-        Person: `${testPin}-Budi`,
+        Karyawan: `${testPin}-Zyxwvut TestOnly`,
+        Person: `${testPin}-Zyx`,
         'Alat Absen': testAlat,
         Waktu: '31/12/2026 23:10:00',
         AttdStatus: 'Overtime Out'
@@ -79,11 +85,73 @@ test('attendAppSyncService ZKTeco status & device reconciliation', async (t) => 
     assert.equal(saved[1].status_absen, 'Check-Out');
     assert.equal(saved[2].status_absen, 'Check-Out');
     assert.equal(saved[2].merk, 'ZKTeco');
-    assert.equal(saved[2].nama_karyawan, `${testPin}-Budi Bar`);
+    assert.equal(saved[2].nama_karyawan, `${testPin}-Zyxwvut TestOnly`);
 
     // Second run on identical data must produce zero inserts and zero updates (no AUTOINCREMENT churn)
     const secondRes = syncDevicesAndEvents('', events, alatRows);
     assert.equal(secondRes.logsInserted, 0);
     assert.equal(secondRes.logsUpdated, 0);
+  });
+
+  await t.test('keeps duplicate division IDs distinct and resolves ZKTeco machine PINs without cross-employee collisions', () => {
+    const empRows = [
+      {
+        ID: '1',
+        Nama: `MOCHAMAD YP (YOGHA) LEADER KITCHEN | Kitchen | ${testOutlet} YOGHA LEADER KITCHEN | Kitchen | KTO`,
+        _meta: { id: synthAidBase + 1, id_on_company: 1, name: 'MOCHAMAD YOGHA PRATAMA', initial_name: 'YOGHA' }
+      },
+      {
+        ID: '1',
+        Nama: `DIMAS RIZAL A (DIMAS) lead bar | Bar | ${testOutlet} DIMAS lead bar | Bar | KTO`,
+        _meta: { id: synthAidBase + 2, id_on_company: 1, name: 'DIMAS RIZAL ARDIANSYAH', initial_name: 'DIMAS' }
+      },
+      {
+        ID: '8',
+        Nama: `RAMA APRILIA P (RAMA) Bar | ${testOutlet} RAMA Bar | KTO`,
+        _meta: { id: synthAidBase + 3, id_on_company: 8, name: 'RAMA APRILIA PRATAMA', initial_name: 'RAMA' }
+      },
+      {
+        ID: '65',
+        Nama: `ZEELDA CHRISTINE A (ZEELDA) Bar | ${testOutlet} ZEELDA Bar | KTO`,
+        _meta: { id: synthAidBase + 4, id_on_company: 65, name: 'ZEELDA CHRISTINE ADELINE', initial_name: 'ZEELDA' }
+      }
+    ];
+    const companyRows = [{ '#': '99', 'Nama Perusahaan': testOutlet, Inisial: 'KTO' }];
+    const upRes = upsertEmployeesFromRows(empRows, companyRows);
+    assert.equal(upRes.inserted, 4);
+
+    const empYogha = db.sqlite.prepare('SELECT id, nama_resmi FROM attendance_employees WHERE attendapp_id = ?').get(synthAidBase + 1);
+    const empDimas = db.sqlite.prepare('SELECT id, nama_resmi FROM attendance_employees WHERE attendapp_id = ?').get(synthAidBase + 2);
+    const empRama = db.sqlite.prepare('SELECT id, nama_resmi FROM attendance_employees WHERE attendapp_id = ?').get(synthAidBase + 3);
+    const empZeelda = db.sqlite.prepare('SELECT id, nama_resmi FROM attendance_employees WHERE attendapp_id = ?').get(synthAidBase + 4);
+    assert.ok(empYogha && empDimas && empRama && empZeelda);
+
+    const alatRows = [{ '#': '1', Nama: testAlat, Status: 'Online', 'Badan Usaha': testOutlet, Merk: 'ZKTeco', Tipe: 'SenseFace 3A' }];
+    // Simulate a legacy broken log where PIN 65 (Rama's machine PIN) was wrongly attached to Zeelda
+    const dev = db.sqlite.prepare('SELECT id FROM attendance_devices WHERE nama_alat = ?').get(testAlat);
+    db.sqlite.prepare(
+      `INSERT INTO attendance_logs (device_id, nama_outlet, merk, employee_no, employee_id, nama_karyawan, waktu_absen, status_absen, verify_mode)
+       VALUES (?, ?, 'ZKTeco', '65', ?, 'ZEELDA CHRISTINE ADELINE (ZEELDA)', '2026-12-31 07:10:00', 'Check-In', 'Connector')`
+    ).run(dev.id, testOutlet, empZeelda.id);
+
+    const events = [
+      { Karyawan: '8-RAMA APRILIA P (RAMA) Bar', Person: '65-RAMA AP', 'Alat Absen': testAlat, Waktu: '31/12/2026 07:10:00', AttdStatus: 'Check In' },
+      { Karyawan: '1-MOCHAMAD YP (YOGHA) LEADER KITCHEN | Kitchen', Person: '11-YOGHA', 'Alat Absen': testAlat, Waktu: '31/12/2026 08:00:00', AttdStatus: 'Check In' },
+      { Karyawan: '1-DIMAS RIZAL A (DIMAS) lead bar | Bar', Person: '45-DIMAS', 'Alat Absen': testAlat, Waktu: '31/12/2026 09:00:00', AttdStatus: 'Check In' },
+      { Karyawan: '- Tanpa Relasi Karyawan', Person: '999-TAMU', 'Alat Absen': testAlat, Waktu: '31/12/2026 10:00:00', AttdStatus: 'Check In' }
+    ];
+
+    syncDevicesAndEvents('', events, alatRows);
+
+    const log65 = db.sqlite.prepare('SELECT employee_id, nama_karyawan FROM attendance_logs WHERE device_id = ? AND employee_no = ?').get(dev.id, '65');
+    const log11 = db.sqlite.prepare('SELECT employee_id, nama_karyawan FROM attendance_logs WHERE device_id = ? AND employee_no = ?').get(dev.id, '11');
+    const log45 = db.sqlite.prepare('SELECT employee_id, nama_karyawan FROM attendance_logs WHERE device_id = ? AND employee_no = ?').get(dev.id, '45');
+    const log999 = db.sqlite.prepare('SELECT employee_id, nama_karyawan FROM attendance_logs WHERE device_id = ? AND employee_no = ?').get(dev.id, '999');
+
+    assert.equal(log65.employee_id, empRama.id);
+    assert.equal(log65.nama_karyawan, empRama.nama_resmi);
+    assert.equal(log11.employee_id, empYogha.id);
+    assert.equal(log45.employee_id, empDimas.id);
+    assert.equal(log999.employee_id, null);
   });
 });
