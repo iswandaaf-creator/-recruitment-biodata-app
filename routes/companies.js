@@ -7,6 +7,26 @@ const db = require('../db');
 const { requireAuth, requireSuperAdmin } = require('../middleware/auth');
 const { parsePagination, limitClause, limitParams } = require('../utils/pagination');
 
+function parseOutletGeoFields(body = {}, existing = {}) {
+  const rawLat = body.lat !== undefined ? body.lat : existing.lat;
+  const rawLng = body.lng !== undefined ? body.lng : existing.lng;
+  const nLat = rawLat !== undefined && rawLat !== null && String(rawLat).trim() !== '' ? Number(String(rawLat).trim().replace(',', '.')) : null;
+  const nLng = rawLng !== undefined && rawLng !== null && String(rawLng).trim() !== '' ? Number(String(rawLng).trim().replace(',', '.')) : null;
+  const validGeo = Number.isFinite(nLat) && Number.isFinite(nLng) && Math.abs(nLat) <= 90 && Math.abs(nLng) <= 180;
+
+  const rawRadius = body.radius_m !== undefined ? body.radius_m : existing.radius_m;
+  const radiusM = Math.min(Math.max(parseInt(rawRadius, 10) || 350, 50), 5000);
+  const rawBrand = String(body.brand !== undefined ? body.brand : (existing.brand || '')).trim().toUpperCase();
+  const brand = rawBrand === 'WHIMS' ? 'WHIMS' : (rawBrand === 'KOV' ? 'KOV' : (/\bwhims\b/i.test(String(body.nama_outlet || existing.nama_outlet || '')) ? 'WHIMS' : 'KOV'));
+
+  return {
+    brand,
+    lat: validGeo ? nLat : null,
+    lng: validGeo ? nLng : null,
+    radius_m: radiusM
+  };
+}
+
 module.exports = function ({ handleLogoUpload, verifyCsrfMiddleware }) {
   const router = express.Router();
 
@@ -45,10 +65,11 @@ module.exports = function ({ handleLogoUpload, verifyCsrfMiddleware }) {
       });
     }
 
+    const geo = parseOutletGeoFields(body);
     db.run(
-      `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [nama_outlet, nama_perusahaan, alamat, telepon, email, '', is_holding, status],
+      `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status, brand, lat, lng, radius_m)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [nama_outlet, nama_perusahaan, alamat, telepon, email, '', is_holding, status, geo.brand, geo.lat, geo.lng, geo.radius_m],
       function (err) {
         if (err) {
           return res.status(500).json({ success: false, error: 'Gagal menyimpan perusahaan.' });
@@ -95,10 +116,11 @@ module.exports = function ({ handleLogoUpload, verifyCsrfMiddleware }) {
       logo_url = '/uploads/logos/' + req.file.filename;
     }
   
+    const geo = parseOutletGeoFields(req.body, { nama_outlet });
     db.run(
-      `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [nama_outlet.trim(), nama_perusahaan.trim(), alamat.trim(), (telepon || '').trim(), (email || '').trim(), logo_url, is_holding, status],
+      `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status, brand, lat, lng, radius_m)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [nama_outlet.trim(), nama_perusahaan.trim(), alamat.trim(), (telepon || '').trim(), (email || '').trim(), logo_url, is_holding, status, geo.brand, geo.lat, geo.lng, geo.radius_m],
       function (err) {
         if (err) {
           return res.redirect('/admin/companies?error=' + encodeURIComponent('Gagal menyimpan perusahaan: ' + 'Terjadi kesalahan pada server.'));
@@ -137,11 +159,12 @@ module.exports = function ({ handleLogoUpload, verifyCsrfMiddleware }) {
         logo_url = '';
       }
   
+      const geo = parseOutletGeoFields(req.body, existing);
       db.run(
         `UPDATE companies 
-         SET nama_outlet = ?, nama_perusahaan = ?, alamat = ?, telepon = ?, email = ?, logo_url = ?, is_holding = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+         SET nama_outlet = ?, nama_perusahaan = ?, alamat = ?, telepon = ?, email = ?, logo_url = ?, is_holding = ?, status = ?, brand = ?, lat = ?, lng = ?, radius_m = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
-        [nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status, companyId],
+        [nama_outlet, nama_perusahaan, alamat, telepon, email, logo_url, is_holding, status, geo.brand, geo.lat, geo.lng, geo.radius_m, companyId],
         function (updateErr) {
           if (updateErr) {
             return res.redirect('/admin/companies?error=' + encodeURIComponent('Gagal memperbarui data: ' + 'Terjadi kesalahan pada server.'));

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { requireAuth, requireTicketAuth } = require('../middleware/auth');
 const {
-  KOV_WHIMS_OUTLETS,
+  getKovWhimsOutletsGeo,
   getUserByMobileToken,
   getMobileUserProfile
 } = require('../services/selfieAttendanceService');
@@ -157,7 +157,7 @@ module.exports = function createTicketRoutes() {
         perms,
         tickets,
         technicians,
-        outlets: KOV_WHIMS_OUTLETS,
+        outlets: getKovWhimsOutletsGeo(),
         counts,
         statusFilter: status,
         divisiFilter: target_divisi
@@ -257,7 +257,7 @@ module.exports = function createTicketRoutes() {
         permissions: perms,
         tickets,
         technicians,
-        outlets: KOV_WHIMS_OUTLETS,
+        outlets: getKovWhimsOutletsGeo(),
         ntfy
       });
     } catch (err) {

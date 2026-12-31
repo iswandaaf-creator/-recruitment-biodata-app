@@ -296,6 +296,17 @@
                       <div class="small text-secondary" style="max-width: 320px; line-height: 1.4;">
                         <i class="fas fa-location-dot text-danger me-1"></i> <%= comp.alamat %>
                       </div>
+                      <div class="mt-1">
+                        <% if (comp.lat && comp.lng) { %>
+                          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill" style="font-size: 10.5px;">
+                            <i class="fas fa-crosshairs me-1"></i><%= Number(comp.lat).toFixed(5) %>, <%= Number(comp.lng).toFixed(5) %> (±<%= comp.radius_m || 350 %> m)
+                          </span>
+                        <% } else { %>
+                          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill" style="font-size: 10.5px;">
+                            <i class="fas fa-map-pin me-1"></i>GPS belum dikalibrasi
+                          </span>
+                        <% } %>
+                      </div>
                     </td>
 
                     <!-- Kontak -->
@@ -395,6 +406,43 @@
               </div>
 
               <div class="col-12">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <span class="small fw-bold text-dark"><i class="fas fa-crosshairs text-success me-1"></i> Titik GPS Absensi Outlet</span>
+                    <div class="d-flex gap-2">
+                      <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1" style="font-size:11px;" onclick="fillCurrentGps('create_lat','create_lng')">
+                        <i class="fas fa-location-crosshairs me-1"></i>Ambil GPS Saya
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" style="font-size:11px;" onclick="pasteMapsCoords('create_lat','create_lng')">
+                        <i class="fas fa-link me-1"></i>Dari Google Maps
+                      </button>
+                    </div>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="create_brand">Brand</label>
+                      <select class="form-select form-select-sm rounded-3" name="brand" id="create_brand">
+                        <option value="KOV">KOV</option>
+                        <option value="WHIMS">WHIMS</option>
+                      </select>
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="create_lat">Latitude</label>
+                      <input type="text" class="form-control form-control-sm rounded-3" name="lat" id="create_lat" placeholder="-7.023690">
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="create_lng">Longitude</label>
+                      <input type="text" class="form-control form-control-sm rounded-3" name="lng" id="create_lng" placeholder="110.421010">
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="create_radius_m">Radius (m)</label>
+                      <input type="number" class="form-control form-control-sm rounded-3" name="radius_m" id="create_radius_m" value="350" min="50" max="5000">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-12">
                 <div class="form-check form-switch p-2 bg-light rounded-3 border">
                   <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="is_holding_create" name="is_holding" value="1">
                   <label class="form-check-label fw-bold small text-dark" for="is_holding_create">
@@ -465,6 +513,43 @@
               <div class="col-md-6">
                 <label class="form-label small fw-bold" for="edit_email">Email Resmi</label>
                 <input type="email" class="form-control rounded-3" name="email" id="edit_email">
+              </div>
+
+              <div class="col-12">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <span class="small fw-bold text-dark"><i class="fas fa-crosshairs text-success me-1"></i> Kalibrasi GPS Absensi Outlet</span>
+                    <div class="d-flex gap-2">
+                      <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1" style="font-size:11px;" onclick="fillCurrentGps('edit_lat','edit_lng')">
+                        <i class="fas fa-location-crosshairs me-1"></i>Ambil GPS Saya
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" style="font-size:11px;" onclick="pasteMapsCoords('edit_lat','edit_lng')">
+                        <i class="fas fa-link me-1"></i>Tempel Google Maps
+                      </button>
+                    </div>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="edit_brand">Brand</label>
+                      <select class="form-select form-select-sm rounded-3" name="brand" id="edit_brand">
+                        <option value="KOV">KOV</option>
+                        <option value="WHIMS">WHIMS</option>
+                      </select>
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="edit_lat">Latitude</label>
+                      <input type="text" class="form-control form-control-sm rounded-3" name="lat" id="edit_lat" placeholder="-7.023690">
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="edit_lng">Longitude</label>
+                      <input type="text" class="form-control form-control-sm rounded-3" name="lng" id="edit_lng" placeholder="110.421010">
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small mb-1" for="edit_radius_m">Radius (m)</label>
+                      <input type="number" class="form-control form-control-sm rounded-3" name="radius_m" id="edit_radius_m" value="350" min="50" max="5000">
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div class="col-12">
@@ -613,6 +698,34 @@
       }
     }
 
+    function fillCurrentGps(latId, lngId) {
+      if (!navigator.geolocation) {
+        alert('Browser tidak mendukung GPS.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          document.getElementById(latId).value = pos.coords.latitude.toFixed(6);
+          document.getElementById(lngId).value = pos.coords.longitude.toFixed(6);
+        },
+        (err) => alert('Gagal membaca GPS: ' + (err && err.message ? err.message : 'Pastikan izin lokasi aktif')),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function pasteMapsCoords(latId, lngId) {
+      const input = prompt('Tempel URL Google Maps atau koordinat (contoh: -7.023690, 110.421010):');
+      if (!input) return;
+      const m = input.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) ||
+                input.match(/(-?\d+\.\d+)\s*[,;\s]\s*(-?\d+\.\d+)/);
+      if (!m) {
+        alert('Format koordinat tidak dikenali. Contoh valid: -7.023690, 110.421010');
+        return;
+      }
+      document.getElementById(latId).value = Number(m[1]).toFixed(6);
+      document.getElementById(lngId).value = Number(m[2]).toFixed(6);
+    }
+
     // Open Edit Modal with Pre-filled Data
     function openEditModal(comp) {
       document.getElementById('editCompanyForm').action = '/admin/companies/edit/' + comp.id;
@@ -621,6 +734,10 @@
       document.getElementById('edit_alamat').value = comp.alamat || '';
       document.getElementById('edit_telepon').value = comp.telepon || '';
       document.getElementById('edit_email').value = comp.email || '';
+      document.getElementById('edit_brand').value = (comp.brand || '').toUpperCase() === 'WHIMS' ? 'WHIMS' : 'KOV';
+      document.getElementById('edit_lat').value = comp.lat != null ? comp.lat : '';
+      document.getElementById('edit_lng').value = comp.lng != null ? comp.lng : '';
+      document.getElementById('edit_radius_m').value = comp.radius_m || 350;
       document.getElementById('edit_is_holding').checked = comp.is_holding === 1;
 
       const img = document.getElementById('editCurrentLogoImg');

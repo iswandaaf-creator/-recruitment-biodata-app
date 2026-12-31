@@ -610,11 +610,51 @@ db.serialize(() => {
       email TEXT DEFAULT '',
       is_holding INTEGER DEFAULT 0,
       status TEXT DEFAULT 'Aktif',
+      brand TEXT DEFAULT 'KOV',
+      lat REAL,
+      lng REAL,
+      radius_m INTEGER DEFAULT 350,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `, (err) => {
     if (!err) {
+      [
+        { col: 'brand', sql: "ALTER TABLE companies ADD COLUMN brand TEXT DEFAULT 'KOV'" },
+        { col: 'lat', sql: 'ALTER TABLE companies ADD COLUMN lat REAL' },
+        { col: 'lng', sql: 'ALTER TABLE companies ADD COLUMN lng REAL' },
+        { col: 'radius_m', sql: 'ALTER TABLE companies ADD COLUMN radius_m INTEGER DEFAULT 350' }
+      ].forEach((m) => {
+        try { sqlite.exec(m.sql); } catch {}
+      });
+
+      const defaultOutletCoords = [
+        { match: 'kov koffie sula', brand: 'KOV', lat: -7.023690, lng: 110.421010, radius_m: 350 },
+        { match: 'kov heritage', brand: 'KOV', lat: -6.968746, lng: 110.425976, radius_m: 350 },
+        { match: 'kov motion', brand: 'KOV', lat: -6.981300, lng: 110.452700, radius_m: 350 },
+        { match: 'kov factory', brand: 'KOV', lat: -6.999740, lng: 110.407550, radius_m: 350 },
+        { match: 'kov lab', brand: 'KOV', lat: -7.009070, lng: 110.337895, radius_m: 400 },
+        { match: 'whims sula', brand: 'WHIMS', lat: -7.009800, lng: 110.415800, radius_m: 350 },
+        { match: 'whims solo', brand: 'WHIMS', lat: -7.568600, lng: 110.816300, radius_m: 350 },
+        { match: 'kov montre', brand: 'KOV', lat: -7.322500, lng: 110.501200, radius_m: 350 },
+        { match: 'kov yard', brand: 'KOV', lat: -7.572400, lng: 110.819500, radius_m: 350 }
+      ];
+      try {
+        const existingRows = sqlite.prepare('SELECT id, nama_outlet, lat, lng, radius_m, brand FROM companies').all();
+        const updStmt = sqlite.prepare('UPDATE companies SET brand = ?, lat = ?, lng = ?, radius_m = ? WHERE id = ?');
+        for (const row of existingRows) {
+          const lowName = String(row.nama_outlet || '').toLowerCase();
+          const preset = defaultOutletCoords.find((p) => lowName.includes(p.match));
+          const expectedBrand = preset ? preset.brand : (/\bwhims\b/i.test(lowName) ? 'WHIMS' : (row.brand || 'KOV'));
+          const missingGeo = !(row.lat !== null && row.lat !== undefined && Number(row.lat) !== 0 && row.lng !== null && row.lng !== undefined && Number(row.lng) !== 0);
+          if (missingGeo && preset) {
+            updStmt.run(expectedBrand, preset.lat, preset.lng, Number(row.radius_m) || preset.radius_m, row.id);
+          } else if (row.brand !== expectedBrand && /\bwhims\b/i.test(lowName)) {
+            sqlite.prepare('UPDATE companies SET brand = ? WHERE id = ?').run('WHIMS', row.id);
+          }
+        }
+      } catch {}
+
       db.get('SELECT COUNT(*) as total FROM companies', [], (err, row) => {
         if (!err && row && row.total === 0) {
           console.log('[DATABASE] Seeding master index data perusahaan & outlet KOV Groups...');

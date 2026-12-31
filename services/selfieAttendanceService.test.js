@@ -14,7 +14,9 @@ const {
   deleteSelfieLog,
   createMobileToken,
   updateMobileEmployeeProfile,
-  getMobileUserProfile
+  getMobileUserProfile,
+  detectKovWhimsLocation,
+  getKovWhimsOutletsGeo
 } = require('./selfieAttendanceService');
 
 // Minimal valid 1x1 PNG (67 bytes -> padded to >=100 bytes? Use a valid 120-byte PNG or repeat IEND? Wait: saveBase64Selfie checks >= 100 bytes, so let's build a valid 1x1 PNG with a tEXt chunk)
@@ -198,6 +200,53 @@ describe('selfieAttendanceService', () => {
       db.sqlite.prepare('DELETE FROM mobile_tokens WHERE user_id = ?').run(userId);
       db.sqlite.prepare('DELETE FROM users WHERE id = ?').run(userId);
       db.sqlite.prepare('DELETE FROM attendance_employees WHERE id = ?').run(empId);
+    }
+  });
+
+  it('accurately detects calibrated KOV/WHIMS outlets, resolves ties via preferredOutlet, and reads DB companies geo', () => {
+    // 1. KOV Koffie Sula / Holding exact Sultan Agung No.135 pin
+    const sula = detectKovWhimsLocation(-7.02369, 110.42101);
+    assert.ok(sula);
+    assert.equal(sula.nama_outlet, 'KOV Koffie Sula / Holding');
+    assert.ok(sula.distance_m <= 20);
+
+    // 2. WHIMS Sula exact Sultan Agung No.1 pin (previously duplicate of KOV Sula)
+    const whimsSula = detectKovWhimsLocation(-7.0098, 110.4158);
+    assert.ok(whimsSula);
+    assert.equal(whimsSula.nama_outlet, 'WHIMS Sula');
+    assert.equal(whimsSula.brand, 'WHIMS');
+
+    // 3. KOV Heritage Kota Lama (maps.app.goo.gl verified coordinates)
+    const heritage = detectKovWhimsLocation(-6.968746, 110.425976);
+    assert.ok(heritage);
+    assert.equal(heritage.nama_outlet, 'KOV Heritage Kota Lama');
+
+    // 4. KOV Lab Ngaliyan & KOV Yard Solo
+    const lab = detectKovWhimsLocation(-7.00907, 110.337895);
+    assert.ok(lab);
+    assert.equal(lab.nama_outlet, 'KOV Lab Ngaliyan');
+    const yard = detectKovWhimsLocation(-7.5724, 110.8195);
+    assert.ok(yard);
+    assert.equal(yard.nama_outlet, 'KOV Yard Solo');
+
+    // 5. Dynamic DB companies override + preferredOutlet tie-breaker within <=60m
+    const uniq = Date.now();
+    const ins1 = db.sqlite.prepare(
+      `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, brand, lat, lng, radius_m, status)
+       VALUES (?, 'PT Test A', 'Jl. Test 1', 'KOV', -7.11110, 110.22220, 350, 'Aktif')`
+    ).run(`KOV Test A ${uniq}`);
+    const ins2 = db.sqlite.prepare(
+      `INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, brand, lat, lng, radius_m, status)
+       VALUES (?, 'PT Test B', 'Jl. Test 2', 'WHIMS', -7.11125, 110.22220, 350, 'Aktif')`
+    ).run(`WHIMS Test B ${uniq}`);
+    try {
+      const geoList = getKovWhimsOutletsGeo();
+      assert.ok(geoList.some((g) => g.nama_outlet === `WHIMS Test B ${uniq}`));
+      const picked = detectKovWhimsLocation(-7.11112, 110.22220, { preferredOutlet: `WHIMS Test B ${uniq}` });
+      assert.ok(picked);
+      assert.equal(picked.nama_outlet, `WHIMS Test B ${uniq}`);
+    } finally {
+      db.sqlite.prepare('DELETE FROM companies WHERE id IN (?, ?)').run(Number(ins1.lastInsertRowid), Number(ins2.lastInsertRowid));
     }
   });
 });

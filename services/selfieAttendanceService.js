@@ -16,15 +16,81 @@ const SETTINGS_KEY = 'selfie_attendance_settings';
 const MOBILE_VERSION_KEY = 'mobile_app_version';
 
 const KOV_WHIMS_OUTLETS = [
-  { brand: 'KOV', nama_outlet: 'KOV Koffie Sula / Holding', alamat: 'Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Semarang', lat: -7.008296, lng: 110.416248, radius_m: 300 },
-  { brand: 'KOV', nama_outlet: 'KOV Heritage Kota Lama', alamat: 'Jl. Letjen Suprapto No.3, Tj. Mas, Kec. Semarang Utara, Semarang', lat: -6.968200, lng: 110.427800, radius_m: 300 },
-  { brand: 'KOV', nama_outlet: 'KOV Motion Soeta', alamat: 'Jl. Soekarno Hatta No.37, Sambirejo, Kec. Gayamsari, Semarang', lat: -6.981208, lng: 110.452618, radius_m: 300 },
-  { brand: 'KOV', nama_outlet: 'KOV Factory Rinjani', alamat: 'Jl. Rinjani No.9, Bendungan, Kec. Gajahmungkur, Semarang', lat: -7.001283, lng: 110.408409, radius_m: 300 },
-  { brand: 'KOV', nama_outlet: 'KOV Lab Ngaliyan', alamat: 'Jl. Prof. Dr. Hamka No.3 a, Bringin, Kec. Ngaliyan, Semarang', lat: -6.999800, lng: 110.343500, radius_m: 300 },
-  { brand: 'WHIMS', nama_outlet: 'WHIMS Sula', alamat: 'Jl. Sultan Agung No.1, Gajahmungkur, Semarang', lat: -7.008296, lng: 110.416248, radius_m: 300 },
-  { brand: 'WHIMS', nama_outlet: 'WHIMS Solo', alamat: 'Jl. Slamet Riyadi No.191, Kemlayan, Serengan, Surakarta', lat: -7.572329, lng: 110.829113, radius_m: 300 },
-  { brand: 'KOV', nama_outlet: 'KOV Montre Salatiga', alamat: 'Jl. Diponegoro No.24, Kec. Sidorejo, Salatiga', lat: -7.321809, lng: 110.500461, radius_m: 300 }
+  { brand: 'KOV', nama_outlet: 'KOV Koffie Sula / Holding', alamat: 'Jl. Sultan Agung No.135, Kaliwiru, Kec. Candisari, Semarang', lat: -7.023690, lng: 110.421010, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Heritage Kota Lama', alamat: 'Jl. Letjen Suprapto No.3, Tj. Mas, Kec. Semarang Utara, Semarang', lat: -6.968746, lng: 110.425976, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Motion Soeta', alamat: 'Jl. Soekarno Hatta No.37, Sambirejo, Kec. Gayamsari, Semarang', lat: -6.981300, lng: 110.452700, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Factory Rinjani', alamat: 'Jl. Rinjani No.9, Bendungan, Kec. Gajahmungkur, Semarang', lat: -6.999740, lng: 110.407550, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Lab Ngaliyan', alamat: 'Jl. Prof. Dr. Hamka No.3 a, Bringin, Kec. Ngaliyan, Semarang', lat: -7.009070, lng: 110.337895, radius_m: 400 },
+  { brand: 'WHIMS', nama_outlet: 'WHIMS Sula', alamat: 'Jl. Sultan Agung No.1, Gajahmungkur, Semarang', lat: -7.009800, lng: 110.415800, radius_m: 350 },
+  { brand: 'WHIMS', nama_outlet: 'WHIMS Solo', alamat: 'Jl. Slamet Riyadi No.191, Kemlayan, Serengan, Surakarta', lat: -7.568600, lng: 110.816300, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Montre Salatiga', alamat: 'Jl. Diponegoro No.24, Kec. Sidorejo, Salatiga', lat: -7.322500, lng: 110.501200, radius_m: 350 },
+  { brand: 'KOV', nama_outlet: 'KOV Yard Solo', alamat: 'Jl. Dr. Rajiman No.301, Panularan, Laweyan, Surakarta', lat: -7.572400, lng: 110.819500, radius_m: 350 }
 ];
+
+function inferOutletBrand(namaOutlet = '', explicitBrand = '') {
+  const cleanBrand = String(explicitBrand || '').trim().toUpperCase();
+  if (cleanBrand === 'WHIMS') return 'WHIMS';
+  if (/\bwhims\b/i.test(String(namaOutlet || ''))) return 'WHIMS';
+  return cleanBrand === 'KOV' ? 'KOV' : 'KOV';
+}
+
+function normalizeOutletAliasTokens(name = '') {
+  const raw = String(name || '').toLowerCase()
+    .replace(/\b(kov|koffie|whims|pt|cv|cabang|holding)\b/g, ' ')
+    .replace(/sultan\s+agung/g, 'sula')
+    .replace(/soekarno[\s-]+hatta/g, 'soeta')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  return raw ? raw.split(/\s+/).filter((t) => t.length >= 2) : [];
+}
+
+function getPreferredOutletScore(outletName = '', preferredOutlet = '') {
+  const pref = String(preferredOutlet || '').trim();
+  const cand = String(outletName || '').trim();
+  if (!pref || !cand) return 0;
+  if (cand.toLowerCase() === pref.toLowerCase()) return 100;
+  if (inferOutletBrand(cand) !== inferOutletBrand(pref)) return 0;
+
+  const aTokens = normalizeOutletAliasTokens(cand);
+  const bTokens = normalizeOutletAliasTokens(pref);
+  if (!aTokens.length || !bTokens.length) return 0;
+  const overlap = aTokens.filter((t) => bTokens.includes(t)).length;
+  return overlap;
+}
+
+function getKovWhimsOutletsGeo() {
+  const byKey = new Map();
+  const keyOf = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  for (const fallback of KOV_WHIMS_OUTLETS) {
+    byKey.set(keyOf(fallback.nama_outlet), { ...fallback });
+  }
+  try {
+    const rows = db.sqlite.prepare(
+      `SELECT nama_outlet, alamat, brand, lat, lng, radius_m, status
+       FROM companies
+       WHERE (status IS NULL OR LOWER(status) = 'aktif')`
+    ).all();
+    for (const r of rows) {
+      const nLat = Number(r.lat);
+      const nLng = Number(r.lng);
+      if (!Number.isFinite(nLat) || !Number.isFinite(nLng) || (nLat === 0 && nLng === 0)) continue;
+      if (Math.abs(nLat) > 90 || Math.abs(nLng) > 180) continue;
+      const key = keyOf(r.nama_outlet);
+      const radiusM = Math.min(Math.max(parseInt(r.radius_m, 10) || 350, 50), 5000);
+      byKey.set(key, {
+        brand: inferOutletBrand(r.nama_outlet, r.brand),
+        nama_outlet: String(r.nama_outlet || '').trim(),
+        alamat: String(r.alamat || '').trim(),
+        lat: nLat,
+        lng: nLng,
+        radius_m: radiusM
+      });
+    }
+  } catch {
+    // Fallback cleanly to KOV_WHIMS_OUTLETS if companies columns not ready
+  }
+  return Array.from(byKey.values());
+}
 
 function haversineDistanceMeters(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -37,21 +103,37 @@ function haversineDistanceMeters(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function detectKovWhimsLocation(lat, lng) {
+function detectKovWhimsLocation(lat, lng, options = {}) {
   const nLat = Number(lat);
   const nLng = Number(lng);
   if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return null;
-  let best = null;
-  for (const outlet of KOV_WHIMS_OUTLETS) {
+  const accuracyPad = Math.min(Math.max(Number(options.accuracyM) || 0, 0), 80);
+  const preferredOutlet = String(options.preferredOutlet || '').trim();
+  const outlets = Array.isArray(options.outlets) && options.outlets.length ? options.outlets : getKovWhimsOutletsGeo();
+
+  const matches = [];
+  for (const outlet of outlets) {
     const dist = Math.round(haversineDistanceMeters(nLat, nLng, outlet.lat, outlet.lng));
-    if (dist <= outlet.radius_m && (!best || dist < best.distance_m)) {
-      best = {
+    const effectiveRadius = Number(outlet.radius_m || 350) + accuracyPad;
+    if (dist <= effectiveRadius) {
+      matches.push({
         ...outlet,
         distance_m: dist,
+        prefScore: getPreferredOutletScore(outlet.nama_outlet, preferredOutlet),
         label: `${outlet.nama_outlet} (${dist} m)`
-      };
+      });
     }
   }
+  if (!matches.length) return null;
+  matches.sort((a, b) => {
+    const diff = a.distance_m - b.distance_m;
+    if (Math.abs(diff) <= 60 && a.prefScore !== b.prefScore) {
+      return b.prefScore - a.prefScore;
+    }
+    return diff;
+  });
+  const best = matches[0];
+  delete best.prefScore;
   return best;
 }
 
@@ -541,7 +623,10 @@ async function createSelfieLog(payload = {}, user = {}) {
   const lat = payload.latitude !== undefined && payload.latitude !== null && payload.latitude !== '' ? Number(payload.latitude) : null;
   const lng = payload.longitude !== undefined && payload.longitude !== null && payload.longitude !== '' ? Number(payload.longitude) : null;
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-  const detected = hasCoords ? detectKovWhimsLocation(lat, lng) : null;
+  const accuracyM = Number(payload.accuracy_m ?? payload.accuracy ?? 0);
+  const detected = hasCoords
+    ? detectKovWhimsLocation(lat, lng, { accuracyM, preferredOutlet: user.nama_outlet })
+    : null;
 
   const outlet = canEdit
     ? String(payload.outlet || detected?.nama_outlet || user.nama_outlet || '').trim()
@@ -935,6 +1020,7 @@ module.exports = {
   SELFIE_DIR,
   OTA_BUNDLES_DIR,
   KOV_WHIMS_OUTLETS,
+  getKovWhimsOutletsGeo,
   detectKovWhimsLocation,
   findMatchingEmployee,
   syncAllUsersWithEmployees,

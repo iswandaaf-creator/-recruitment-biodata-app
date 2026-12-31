@@ -13,6 +13,7 @@ const { requireAuth, requireRoles, requireSuperAdmin, requireExactSuperAdmin } =
 const {
   SELFIE_DIR,
   KOV_WHIMS_OUTLETS,
+  getKovWhimsOutletsGeo,
   detectKovWhimsLocation,
   findMatchingEmployee,
   syncAllUsersWithEmployees,
@@ -143,7 +144,10 @@ module.exports = function () {
   });
 
   router.get('/api/absen-selfie/detect-location', requireAuth, (req, res) => {
-    const detected = detectKovWhimsLocation(req.query.lat, req.query.lng);
+    const detected = detectKovWhimsLocation(req.query.lat, req.query.lng, {
+      accuracyM: req.query.accuracy,
+      preferredOutlet: req.query.preferred_outlet || req.session?.user?.nama_outlet
+    });
     res.json({ success: true, detected });
   });
 
@@ -474,8 +478,15 @@ module.exports = function () {
   router.put('/api/mobile/profile', requireMobileBearer, handleMobileProfileUpdate);
 
   router.get('/api/mobile/absen-selfie/detect-location', requireMobileBearer, (req, res) => {
-    const detected = detectKovWhimsLocation(req.query.lat, req.query.lng);
+    const detected = detectKovWhimsLocation(req.query.lat, req.query.lng, {
+      accuracyM: req.query.accuracy,
+      preferredOutlet: req.query.preferred_outlet || req.mobileUser?.nama_outlet
+    });
     res.json({ success: true, detected });
+  });
+
+  router.get('/api/mobile/absen-selfie/outlets-geo', requireMobileBearer, (_req, res) => {
+    res.json({ success: true, outlets_geo: getKovWhimsOutletsGeo() });
   });
 
   router.get('/api/mobile/absen-selfie/bootstrap', requireMobileBearer, async (req, res) => {
@@ -505,7 +516,7 @@ module.exports = function () {
       user: profile,
       settings,
       app_version: appVersion,
-      outlets_geo: KOV_WHIMS_OUTLETS,
+      outlets_geo: getKovWhimsOutletsGeo(),
       recap,
       logs
     });
