@@ -38,7 +38,7 @@ git fetch origin main
 CURRENT_COMMIT=$(git log -n 1 --oneline origin/main)
 echo "Target commit: $CURRENT_COMMIT"
 git reset --hard origin/main
-git clean -fd -e db/ -e .env -e logs/ -e storage/
+git clean -fd -e db/ -e .env -e logs/ -e storage/ -e public/uploads/ -e public/downloads/
 
 echo ">>> [3/5] Verifying production dependencies..."
 npm install --omit=dev
