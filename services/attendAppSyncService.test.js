@@ -1,7 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../db');
-const { normalizeAttendAppStatus, syncDevicesAndEvents, upsertEmployeesFromRows } = require('./attendAppSyncService');
+const {
+  normalizeAttendAppStatus,
+  syncDevicesAndEvents,
+  upsertEmployeesFromRows,
+  syncWorkingHoursAndSchedules
+} = require('./attendAppSyncService');
 
 test('attendAppSyncService ZKTeco status & device reconciliation', async (t) => {
   const testAlat = `Absen Test ZKTeco ${Date.now()}`;
@@ -15,6 +20,8 @@ test('attendAppSyncService ZKTeco status & device reconciliation', async (t) => 
       db.sqlite.prepare('DELETE FROM attendance_device_pins WHERE device_id = ?').run(dev.id);
     }
     db.sqlite.prepare('DELETE FROM attendance_logs WHERE nama_outlet = ? OR employee_no = ?').run(testOutlet, testPin);
+    db.sqlite.prepare('DELETE FROM employee_schedules WHERE nama_outlet = ?').run(testOutlet);
+    db.sqlite.prepare('DELETE FROM working_hours WHERE nama_outlet = ?').run(testOutlet);
     db.sqlite.prepare('DELETE FROM attendance_devices WHERE nama_alat = ?').run(testAlat);
     db.sqlite.prepare('DELETE FROM attendance_employees WHERE nama_outlet = ?').run(testOutlet);
   });
@@ -153,5 +160,51 @@ test('attendAppSyncService ZKTeco status & device reconciliation', async (t) => 
     assert.equal(log11.employee_id, empYogha.id);
     assert.equal(log45.employee_id, empDimas.id);
     assert.equal(log999.employee_id, null);
+  });
+
+  await t.test('infers employee divisi accurately and cleans/links AttendApp schedules cleanly while purging stale duplicates', () => {
+    const empRama = db.sqlite.prepare('SELECT id, divisi FROM attendance_employees WHERE attendapp_id = ?').get(synthAidBase + 3);
+    assert.ok(empRama);
+    assert.equal(empRama.divisi, 'Bar');
+
+    // Insert an old stale unlinked/duplicated schedule label for Rama that must be superseded
+    db.sqlite.prepare(
+      `INSERT INTO employee_schedules (employee_id, employee_name_raw, nama_outlet, senin)
+       VALUES (?, ?, ?, '-')`
+    ).run(empRama.id, `RAMA LEGACY OLD ${testOutlet}`, testOutlet);
+
+    const companyRows = [{ '#': '99', 'Nama Perusahaan': testOutlet, Inisial: 'KTO' }];
+    const whRows = [
+      { Nama: 'Morning', Singkatan: 'M', 'Jam Masuk': '07:00', 'Jam Keluar': '16:00', Untuk: 'Divisi', 'Terkait dengan': `${testOutlet}->Bar` },
+      { Nama: 'Midnight', Singkatan: 'MN', 'Jam Masuk': '15:00', 'Jam Keluar': '00:00', Untuk: 'Divisi', 'Terkait dengan': `${testOutlet}->Bar` }
+    ];
+    const schHeaders = ['#', 'Nama', '28 senin', '29 selasa', '30 rabu', '31 kamis', '1 jumat', '2 sabtu', '3 minggu'];
+    const schRows = [
+      {
+        '#': '1',
+        Nama: `RAMA APRILIA P (RAMA) Bar | ${testOutlet} RAMA Bar | KTO`,
+        '28 senin': 'M M-Morning Saving...',
+        '29 selasa': 'MN MN-Midnight Saving...',
+        '30 rabu': 'OFF OFF Saving...',
+        '31 kamis': 'Pilih Pilih Saving...',
+        '1 jumat': 'M M-Morning Saving...',
+        '2 sabtu': 'M M-Morning Saving...',
+        '3 minggu': 'OFF OFF Saving...'
+      }
+    ];
+
+    syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows);
+
+    const savedRows = db.sqlite.prepare('SELECT * FROM employee_schedules WHERE employee_id = ?').all(empRama.id);
+    assert.equal(savedRows.length, 1);
+    assert.equal(savedRows[0].senin, 'Morning');
+    assert.equal(savedRows[0].selasa, 'Midnight');
+    assert.equal(savedRows[0].rabu, 'OFF');
+    assert.equal(savedRows[0].kamis, '-');
+    assert.equal(savedRows[0].nama_outlet, testOutlet);
+
+    const whSaved = db.sqlite.prepare('SELECT * FROM working_hours WHERE nama_outlet = ? ORDER BY jam_masuk ASC').all(testOutlet);
+    assert.equal(whSaved.length, 2);
+    assert.equal(whSaved[0].jam_masuk, '07:00');
   });
 });

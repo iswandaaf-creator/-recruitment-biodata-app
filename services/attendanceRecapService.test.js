@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const {
   evaluateClockIn,
   deduplicateTaps,
+  cleanScheduleShiftName,
+  resolveShiftForEmployee,
   buildAutoAttendanceRecap
 } = require('./attendanceRecapService');
 
@@ -98,4 +100,63 @@ test('buildAutoAttendanceRecap pairs cross-midnight Check-Outs to previous shift
   assert.equal(arvanShift.jam_masuk_aktual, '14:46:07');
   assert.equal(arvanShift.jam_pulang_aktual, '00:12:37');
   assert.equal(arvanShift.pulang_lintas_hari, true);
+});
+
+test('cleanScheduleShiftName and buildAutoAttendanceRecap resolve AttendApp dropdown/Saving strings against working_hours', () => {
+  assert.equal(cleanScheduleShiftName('M M-Morning Saving...'), 'Morning');
+  assert.equal(cleanScheduleShiftName('MN MN-Midnight Saving...'), 'Midnight');
+  assert.equal(cleanScheduleShiftName('E E-Evening Saving...'), 'Evening');
+  assert.equal(cleanScheduleShiftName('OFF OFF Saving...'), 'OFF');
+  assert.equal(cleanScheduleShiftName('Pilih Pilih Saving...'), '');
+  assert.equal(cleanScheduleShiftName('Morning'), 'Morning');
+
+  const employees = [
+    { id: 11, employee_no: '1', nama_resmi: 'SINTA DWI SETYAWATI (SINTA)', nama_outlet: 'KOV HERITAGE', divisi: 'Bar', jabatan: 'Bar' },
+    { id: 12, employee_no: '2', nama_resmi: 'BIMA KITCHEN', nama_outlet: 'KOV HERITAGE', divisi: 'Kitchen', jabatan: 'Cook' }
+  ];
+  const schedules = [
+    {
+      employee_id: 11,
+      employee_name_raw: 'SINTA DWI S (SINTA) Bar | KOV HERITAGE SINTA Bar | KH',
+      senin: 'M M-Morning Saving...',
+      selasa: 'MN MN-Midnight Saving...',
+      rabu: 'OFF OFF Saving...',
+      kamis: 'Pilih Pilih Saving...'
+    },
+    {
+      employee_id: 12,
+      employee_name_raw: 'BIMA KITCHEN | KOV HERITAGE',
+      senin: 'M M-Morning Saving...'
+    }
+  ];
+  const workingHours = [
+    { nama_jadwal: 'Morning', kode: 'M', jam_masuk: '07:00', jam_pulang: '16:00', nama_outlet: 'KOV HERITAGE', terkait_dengan: 'KOV HERITAGE->Bar' },
+    { nama_jadwal: 'Morning', kode: 'M', jam_masuk: '06:30', jam_pulang: '15:30', nama_outlet: 'KOV HERITAGE', terkait_dengan: 'KOV HERITAGE->Kitchen' },
+    { nama_jadwal: 'Midnight', kode: 'MN', jam_masuk: '15:00', jam_pulang: '00:00', nama_outlet: 'KOV HERITAGE', terkait_dengan: 'KOV HERITAGE->Bar' }
+  ];
+
+  // Division-aware resolution: Bar Morning is 07:00 while Kitchen Morning is 06:30
+  assert.equal(resolveShiftForEmployee('M M-Morning Saving...', employees[0], workingHours).jam_masuk, '07:00');
+  assert.equal(resolveShiftForEmployee('M M-Morning Saving...', employees[1], workingHours).jam_masuk, '06:30');
+
+  const rawLogs = [
+    // Mon 2026-12-28: Morning 07:00 -> 06:55 Tepat Waktu
+    { device_id: 1, nama_outlet: 'KOV HERITAGE', employee_no: '91', employee_id: 11, waktu_absen: '2026-12-28 06:55:00', status_absen: 'Check-In' },
+    // Tue 2026-12-29: Midnight 15:00 -> 15:10 Terlambat
+    { device_id: 1, nama_outlet: 'KOV HERITAGE', employee_no: '91', employee_id: 11, waktu_absen: '2026-12-29 15:10:00', status_absen: 'Check-In' },
+    // Wed 2026-12-30: OFF -> Hadir (Hari Libur)
+    { device_id: 1, nama_outlet: 'KOV HERITAGE', employee_no: '91', employee_id: 11, waktu_absen: '2026-12-30 10:00:00', status_absen: 'Check-In' },
+    // Thu 2026-12-31: Pilih -> Tanpa Jadwal
+    { device_id: 1, nama_outlet: 'KOV HERITAGE', employee_no: '91', employee_id: 11, waktu_absen: '2026-12-31 09:00:00', status_absen: 'Check-In' },
+    // Mon 2026-12-28 Kitchen employee: Morning 06:30 -> 06:40 Terlambat
+    { device_id: 1, nama_outlet: 'KOV HERITAGE', employee_no: '92', employee_id: 12, waktu_absen: '2026-12-28 06:40:00', status_absen: 'Check-In' }
+  ];
+
+  const { rows, summary } = buildAutoAttendanceRecap({ rawLogs, employees, schedules, workingHours });
+  assert.equal(summary.tepat_waktu, 1);
+  assert.equal(summary.terlambat, 2);
+  const wed = rows.find(r => r.employee_id === 11 && r.tanggal === '2026-12-30');
+  const thu = rows.find(r => r.employee_id === 11 && r.tanggal === '2026-12-31');
+  assert.equal(wed.status_masuk, 'Hadir (Hari Libur)');
+  assert.equal(thu.status_masuk, 'Tanpa Jadwal');
 });

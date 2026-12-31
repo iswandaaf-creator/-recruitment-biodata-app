@@ -29,18 +29,47 @@ function getDayColumnForDate(dateStr) {
   return ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'][dayIdx] || null;
 }
 
+function cleanScheduleShiftName(shiftName) {
+  let s = String(shiftName || '')
+    .replace(/\s*Saving\.{0,3}\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s || s === '-' || /^pilih(?:\s+pilih)?$/i.test(s)) return '';
+  if (/^(?:off(?:\s+off)?|libur(?:\s+libur)?)$/i.test(s)) return 'OFF';
+
+  // AttendApp renders dropdown cells as "CODE CODE-ShiftName Saving..." (e.g. "M M-Morning", "MN MN-Midnight")
+  const dupCodeMatch = s.match(/^([A-Za-z0-9_/+]+)\s+\1\s*-\s*(.+)$/i);
+  if (dupCodeMatch && dupCodeMatch[2]) {
+    s = dupCodeMatch[2].trim();
+  }
+  const dupWordMatch = s.match(/^(.+?)\s+\1$/i);
+  if (dupWordMatch && dupWordMatch[1]) {
+    s = dupWordMatch[1].trim();
+  }
+  if (/^(?:off|libur)$/i.test(s)) return 'OFF';
+  return s;
+}
+
 function resolveShiftForEmployee(shiftName, emp, allWh) {
-  const s = String(shiftName || '').trim();
-  if (!s || s === '-' || /^pilih/i.test(s)) return null;
+  const s = cleanScheduleShiftName(shiftName);
+  if (!s) return null;
   if (/^off$/i.test(s) || /^libur$/i.test(s)) return { nama_jadwal: 'Libur', kode: 'OFF', jam_masuk: null, jam_pulang: null, is_off: true };
   const sLow = s.toLowerCase();
+  const codeNameMatch = s.match(/^([A-Za-z0-9_/+]{1,8})\s*-\s*(.+)$/);
+  const altCodeLow = codeNameMatch ? codeNameMatch[1].trim().toLowerCase() : '';
+  const altNameLow = codeNameMatch ? codeNameMatch[2].trim().toLowerCase() : '';
   const divLow = String((emp && emp.divisi) || '').toLowerCase().trim();
+  const posLow = String((emp && emp.jabatan) || '').toLowerCase().trim();
   const outletLow = String((emp && emp.nama_outlet) || '').toLowerCase().trim();
   const compId = emp && emp.company_id ? Number(emp.company_id) : null;
 
-  const candidates = (allWh || []).filter((w) =>
-    String(w.nama_jadwal || '').toLowerCase() === sLow || String(w.kode || '').toLowerCase() === sLow
-  );
+  const candidates = (allWh || []).filter((w) => {
+    const wNamaLow = String(w.nama_jadwal || '').toLowerCase().trim();
+    const wKodeLow = String(w.kode || '').toLowerCase().trim();
+    if (wNamaLow === sLow || (wKodeLow && wKodeLow === sLow)) return true;
+    if (altNameLow && wNamaLow === altNameLow && (!altCodeLow || wKodeLow === altCodeLow)) return true;
+    return false;
+  });
   if (!candidates.length) {
     // Fallback jika nama shift mengandung pola jam seperti "Pagi (07:00-15:00)"
     const inlineMatch = s.match(/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/);
@@ -53,10 +82,15 @@ function resolveShiftForEmployee(shiftName, emp, allWh) {
   const scored = candidates.map((w) => {
     let score = 0;
     const tLow = String(w.terkait_dengan || '').toLowerCase();
+    const wOutletLow = String(w.nama_outlet || '').toLowerCase().trim();
     if (compId && w.company_id === compId) score += 4;
-    if (outletLow && String(w.nama_outlet || '').toLowerCase() === outletLow) score += 4;
+    if (outletLow && wOutletLow) {
+      if (wOutletLow === outletLow) score += 5;
+      else if (outletLow.includes(wOutletLow) || wOutletLow.includes(outletLow)) score += 3;
+    }
     if (divLow && tLow.includes(divLow)) score += 3;
-    if (String(w.nama_jadwal || '').toLowerCase() === sLow) score += 2;
+    if (posLow && posLow !== divLow && tLow.includes(posLow)) score += 2;
+    if (String(w.nama_jadwal || '').toLowerCase().trim() === (altNameLow || sLow)) score += 2;
     return { w, score };
   }).sort((a, b) => b.score - a.score);
 
@@ -369,6 +403,7 @@ module.exports = {
   DEDUP_WINDOW_SECONDS,
   parseTimeToSeconds,
   getDayColumnForDate,
+  cleanScheduleShiftName,
   resolveShiftForEmployee,
   deduplicateTaps,
   evaluateClockIn,
