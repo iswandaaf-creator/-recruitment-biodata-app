@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Data &amp; Jadwal Karyawan — KOV Portal</title>
+  <meta name="theme-color" content="#166534">
+  <title>Direktori &amp; Data Master Karyawan — Internal KOV</title>
   <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,2034 +14,1920 @@
   <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
   <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
   <style>
-    /* Scoped framed-sheet refinements for /admin/karyawan */
-    .kov-main-content,
-    .kov-portal-body {
-      min-width: 0;
-      max-width: 100%;
+    :root {
+      --kw-pine: #166534;
+      --kw-pine-dark: #14532d;
+      --kw-pine-soft: #f0fdf4;
+      --kw-border: #e2e8f0;
+      --kw-surface: #ffffff;
+      --kw-ground: #faf9f6;
+      --kw-muted: #64748b;
+      --kw-ink: #0f172a;
     }
-    .kov-emp-tabs {
-      border-bottom: 1px solid #e4e2da;
-      gap: 4px;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      max-width: 100%;
-      scrollbar-width: none;
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--kw-ground);
+      color: var(--kw-ink);
     }
-    .kov-emp-tabs::-webkit-scrollbar { display: none; }
-    .kov-emp-tabs .nav-link {
-      border: none !important;
-      border-bottom: 2px solid transparent !important;
-      border-radius: 0 !important;
-      background: transparent !important;
-      box-shadow: none !important;
-      color: #58665e !important;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 10px 14px;
-      white-space: nowrap;
+
+    /* Framed-Sheet Flat Surfaces */
+    .kw-sheet {
+      background: var(--kw-surface);
+      border: 1px solid var(--kw-border);
+      border-radius: 10px;
+      box-shadow: none;
+    }
+
+    /* Typographic 4-Column Metric Strip (no icon circles or gradients) */
+    .kw-stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: var(--kw-surface);
+      border: 1px solid var(--kw-border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .kw-stat-cell {
+      padding: 16px 20px;
+      border-right: 1px solid var(--kw-border);
+      transition: background-color 0.14s ease;
+    }
+    .kw-stat-cell:last-child {
+      border-right: 0;
+    }
+    .kw-stat-cell[role="button"] {
+      cursor: pointer;
+    }
+    .kw-stat-cell[role="button"]:hover {
+      background: #f8faf8;
+    }
+    .kw-stat-cell.active-stat {
+      background: var(--kw-pine-soft);
+      box-shadow: inset 0 -2px 0 var(--kw-pine);
+    }
+    .kw-stat-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--kw-muted);
+      margin-bottom: 6px;
+    }
+    .kw-stat-value {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--kw-ink);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .kw-stat-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--kw-muted);
+      line-height: 1.35;
+    }
+    @media (max-width: 991.98px) {
+      .kw-stat-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .kw-stat-cell:nth-child(2n) {
+        border-right: 0;
+      }
+      .kw-stat-cell:nth-child(-n+2) {
+        border-bottom: 1px solid var(--kw-border);
+      }
+    }
+    @media (max-width: 575.98px) {
+      .kw-stat-strip {
+        grid-template-columns: 1fr;
+      }
+      .kw-stat-cell {
+        border-right: 0 !important;
+        border-bottom: 1px solid var(--kw-border);
+      }
+      .kw-stat-cell:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    /* Segmented Tabs & Sub-navigation */
+    .kw-main-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--kw-border);
+      padding-bottom: 10px;
+    }
+    .kw-tab-btn {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      transition: color 0.15s ease, border-color 0.15s ease;
-    }
-    .kov-emp-tabs .nav-link:hover {
-      color: #1f2923 !important;
-    }
-    .kov-emp-tabs .nav-link.active {
-      color: #166534 !important;
-      border-bottom-color: #166534 !important;
-    }
-    .kov-tab-count {
-      font-size: 11px;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #475569;
+      font-size: 13px;
       font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .kw-tab-btn:hover {
+      background: #f1f5f9;
+      color: var(--kw-ink);
+    }
+    .kw-tab-btn.active {
+      background: var(--kw-surface);
+      border-color: var(--kw-border);
+      color: var(--kw-pine);
+      box-shadow: inset 0 -2px 0 var(--kw-pine);
+    }
+    .kw-tab-count {
+      font-size: 11.5px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
       padding: 1px 7px;
       border-radius: 999px;
       background: #f1f5f9;
+      color: #334155;
+    }
+    .kw-tab-btn.active .kw-tab-count {
+      background: var(--kw-pine-soft);
+      color: var(--kw-pine);
+    }
+    .kw-tab-count.warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    /* Filter Toolbar & Quick Outlet Chips */
+    .kw-filter-bar {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-bottom: 1px solid var(--kw-border);
+    }
+    .kw-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .kw-search-wrap {
+      position: relative;
+      flex: 1 1 250px;
+      min-width: 210px;
+    }
+    .kw-search-wrap i {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .kw-search-input {
+      width: 100%;
+      height: 36px;
+      padding: 6px 32px 6px 34px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--kw-ink);
+      background: #fff;
+    }
+    .kw-search-input:focus {
+      outline: none;
+      border-color: var(--kw-pine);
+      box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.1);
+    }
+    .kw-search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      cursor: pointer;
+      display: none;
+      padding: 4px;
+    }
+    .kw-seg-group {
+      display: inline-flex;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f8fafc;
+    }
+    .kw-seg-btn {
+      border: 0;
+      border-right: 1px solid #cbd5e1;
+      background: transparent;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
       color: #475569;
+      cursor: pointer;
+      white-space: nowrap;
+      height: 34px;
     }
-    .kov-emp-tabs .nav-link.active .kov-tab-count {
-      background: #dcfce7;
-      color: #166534;
+    .kw-seg-btn:last-child {
+      border-right: 0;
     }
-    .kov-emp-avatar {
+    .kw-seg-btn.active {
+      background: var(--kw-pine);
+      color: #fff;
+    }
+    .kw-outlet-strip {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 6px;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+    .kw-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .kw-chip:hover {
+      border-color: #cbd5e1;
+      background: #f1f5f9;
+    }
+    .kw-chip.active {
+      background: var(--kw-pine-soft);
+      border-color: #86efac;
+      color: var(--kw-pine);
+    }
+
+    /* Clean Directory Table */
+    .kw-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    .kw-table th {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #475569;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--kw-border);
+      padding: 10px 14px;
+      white-space: nowrap;
+      text-align: left;
+    }
+    .kw-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+      vertical-align: middle;
+    }
+    .kw-table tbody tr {
+      transition: background-color 0.12s ease;
+    }
+    .kw-table tbody tr.kw-clickable-row {
+      cursor: pointer;
+    }
+    .kw-table tbody tr:hover td {
+      background: #f8faf8;
+    }
+    .kw-table th.num,
+    .kw-table td.num {
+      text-align: right;
+    }
+    .kw-avatar {
       width: 34px;
       height: 34px;
       border-radius: 8px;
+      border: 1px solid transparent;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.02em;
       flex-shrink: 0;
-      border: 1px solid #e4e2da;
-      background: #f6f5f1;
-      color: #2c3a32;
     }
-    .kov-scroll-table {
-      max-height: 460px;
-      overflow: auto;
-    }
-    .kov-scroll-table.kov-scroll-sm {
-      max-height: 360px;
-    }
-    .kov-scroll-table thead th {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      background-color: #faf9f6 !important;
-      white-space: nowrap;
-      font-size: 11.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
-    .kov-filter-pill {
-      border: 1px solid #d8d5ca;
-      background: #ffffff;
-      color: #43544b;
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .kov-filter-pill:hover {
-      border-color: #166534;
-      color: #166534;
-    }
-    .kov-filter-pill.active {
-      background: #166534;
-      border-color: #166534;
-      color: #ffffff;
-    }
-    .kov-shift-off {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 5px;
-      background: #f1f5f9;
-      color: #64748b;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .kov-shift-code {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 5px;
-      background: #f2f6f3;
-      color: #166534;
-      border: 1px solid #d1e2d6;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .kov-empty-cell {
-      padding: 36px 16px !important;
-      text-align: center;
-      color: #64748b;
-      font-size: 13px;
-    }
-    /* Grid Kotak-Kotak Absen & Karyawan */
-    .kov-view-switch {
-      display: inline-flex;
-      background: #f6f5f1;
-      border: 1px solid #e4e2da;
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
-    }
-    .kov-view-btn {
-      border: none;
-      background: transparent;
-      color: #58665e;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 6px;
-      cursor: pointer;
+    .kw-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      transition: all 0.15s ease;
-    }
-    .kov-view-btn.active {
-      background: #ffffff;
-      color: #166534;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-    }
-    .kov-mini-stats {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-      padding: 14px 16px;
-      border-bottom: 1px solid #efede7;
-      background: #faf9f6;
-    }
-    @media (max-width: 767.98px) {
-      .kov-mini-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-    .kov-mini-stat-box {
-      background: #ffffff;
-      border: 1px solid #e4e2da;
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .kov-mini-stat-label {
-      font-size: 11px;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
       font-weight: 600;
-      color: #58665e;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
+      line-height: 1.4;
+      white-space: nowrap;
     }
-    .kov-mini-stat-val {
-      font-size: 20px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: #1f2923;
-      line-height: 1.25;
-      margin-top: 2px;
+    .kw-pill-pine { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .kw-pill-amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .kw-pill-rose { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+    .kw-pill-slate { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+    .kw-pill-blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+    /* Completeness Bar */
+    .kw-prog-track {
+      width: 84px;
+      height: 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
     }
-    .kov-sub-pills {
+    .kw-prog-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Highlight today weekday in Schedule table */
+    .kw-today-col {
+      background: #f0fdf4 !important;
+      border-left: 1px solid #bbf7d0 !important;
+      border-right: 1px solid #bbf7d0 !important;
+    }
+
+    /* Pagination Strip */
+    .kw-pagination-bar {
+      padding: 12px 18px;
+      border-top: 1px solid var(--kw-border);
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 14px;
-    }
-    .kov-sub-pills .nav-link {
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      color: #475569;
-      font-size: 12.5px;
-      font-weight: 600;
-      padding: 6px 14px;
-      border-radius: 9999px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.15s ease;
-    }
-    .kov-sub-pills .nav-link:hover {
-      border-color: rgba(22, 101, 52, 0.35);
-      color: #166534;
-    }
-    .kov-sub-pills .nav-link.active {
-      background: #166534;
-      border-color: #166534;
-      color: #ffffff;
-    }
-    .kov-sub-pills .nav-link.active .badge {
-      background: rgba(255, 255, 255, 0.22) !important;
-      color: #ffffff !important;
-      border-color: transparent !important;
-    }
-    .kov-card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
-      gap: 12px;
-      padding: 16px;
-    }
-    .kov-absen-box,
-    .kov-emp-box {
-      background: #ffffff;
-      border: 1px solid #e4e2da;
-      border-radius: 10px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      transition: border-color 0.15s ease;
-    }
-    .kov-absen-box:hover,
-    .kov-emp-box:hover {
-      border-color: #cbd5e1;
-    }
-    .kov-absen-box[data-recap-status="tepat waktu"],
-    .kov-absen-box[data-recap-status="toleransi"] {
-      border-top: 3px solid #166534;
-    }
-    .kov-absen-box[data-recap-status="terlambat"] {
-      border-top: 3px solid #d97706;
-    }
-    .kov-absen-box[data-recap-status="tanpa jadwal"],
-    .kov-absen-box[data-recap-status="hadir (hari libur)"] {
-      border-top: 3px solid #94a3b8;
-    }
-    .kov-time-boxes {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .kov-time-cell {
-      background: #faf9f6;
-      border: 1px solid #efede7;
-      border-radius: 7px;
-      padding: 8px 10px;
-    }
-    .kov-time-label {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #64748b;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .kov-time-val {
-      font-size: 15px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: #1e293b;
-      margin-top: 2px;
-    }
-    .kov-box-footer {
-      display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding-top: 8px;
-      border-top: 1px solid #efede7;
-      font-size: 11.5px;
-      color: #58665e;
+      gap: 10px;
+      background: #fcfcfb;
+      font-size: 12.5px;
+      color: var(--kw-muted);
     }
-    @media (min-width: 992px) {
-      .kov-sticky-side {
-        position: sticky;
-        top: 76px;
-      }
+
+    /* Slide-Over 360° Employee Drawer */
+    .kw-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      z-index: 1050;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .kw-drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .kw-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(600px, 100vw);
+      background: #ffffff;
+      border-left: 1px solid #cbd5e1;
+      z-index: 1055;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .kw-drawer.open {
+      transform: translateX(0);
+    }
+    .kw-drawer-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--kw-border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      background: #fcfcfb;
+    }
+    .kw-drawer-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 22px 0;
+      border-bottom: 1px solid var(--kw-border);
+      background: #fcfcfb;
+      overflow-x: auto;
+    }
+    .kw-drawer-tab {
+      border: 0;
+      background: transparent;
+      padding: 8px 12px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--kw-muted);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .kw-drawer-tab.active {
+      color: var(--kw-pine);
+      border-bottom-color: var(--kw-pine);
+    }
+    .kw-drawer-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 20px 22px 28px;
+    }
+    .kw-schedule-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .kw-day-card {
+      border: 1px solid var(--kw-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    .kw-day-card.today {
+      border-color: var(--kw-pine);
+      background: var(--kw-pine-soft);
+    }
+    .kw-toast-float {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1080;
+      min-width: 260px;
+      max-width: 380px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid #334155;
+      display: none;
+    }
+    .kw-toast-float.show {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
   </style>
 </head>
 <body>
-  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
-  <div class="atelier-shell dd-layout-root kov-app-shell">
-    <%- include('partials/sidebar', { active: 'karyawan_admin', user: typeof user !== 'undefined' ? user : null }) %>
+<%
+  const ws = typeof workspace !== 'undefined' && workspace ? workspace : {
+    todayCol: 'senin',
+    todayLabel: 'Hari Ini',
+    schedPeriodLabel: '',
+    employees: [],
+    cleanSchedules: [],
+    workingHoursCatalog: [],
+    cleanEvaluasi: [],
+    cleanBonus: [],
+    bonusMeta: { prevMonthCol: 'Periode Lalu', currMonthCol: 'Periode Ini' },
+    cleanOvertimes: [],
+    cleanCuti: [],
+    cleanPayroll: [],
+    summary: {
+      total_all: 0, active_count: 0, resigned_count: 0, dummy_excluded: 0,
+      active_core_complete: 0, active_core_incomplete: 0, avg_core_pct: 0,
+      active_scheduled: 0, accounts_active: 0, accounts_pending: 0,
+      bonus_eligible_curr: 0, eval_issues_count: 0
+    },
+    outletStats: []
+  };
+  const sum = ws.summary || {};
+  const accList = Array.isArray(employeeAccounts) ? employeeAccounts : [];
+  const isSuper = user && String(user.role || '').toLowerCase() === 'superadmin';
+  const recapSum = typeof autoRecapSummary !== 'undefined' && autoRecapSummary ? autoRecapSummary : { total_unique: 0, tepat_waktu: 0, toleransi: 0, terlambat: 0 };
+  const safeJson = (val) => JSON.stringify(val).replace(/</g, '\\u003c');
+%>
+<a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
 
-    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
-      <header class="atelier-topbar">
-        <div class="d-flex align-items-center gap-2 min-w-0">
-          <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
-            <i class="fas fa-bars" aria-hidden="true"></i>
-          </button>
-          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 11.5px; font-weight: 600;">Rekrutmen &amp; HR</span>
-          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">&middot;</span>
-          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Data &amp; Jadwal Karyawan</span>
-        </div>
+<div class="atelier-shell dd-layout-root kov-app-shell">
+  <%- include('partials/sidebar', { active: 'karyawan_admin', user: typeof user !== 'undefined' ? user : null }) %>
 
-        <div class="d-flex align-items-center gap-2 flex-shrink-0">
-          <div class="atelier-search-box d-none d-md-flex">
-            <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
-            <input type="text" class="atelier-search-input" id="empSearchInput" placeholder="Cari nama, divisi, outlet..." aria-label="Cari Karyawan" oninput="syncKeywordSearch(this.value)">
-          </div>
-          <form action="/api/attendapp/sync" method="POST" class="d-inline" data-kov-loading>
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button type="submit" class="btn-kov-primary btn-kov-sm" title="Sinkronisasi Realtime dari attd.kovcc.web.id" data-loading-text="Menyinkronkan...">
-              <i class="fas fa-arrows-rotate" aria-hidden="true"></i>
-              <span class="d-none d-sm-inline">Sinkronkan</span>
-              <span class="d-sm-none">Sync</span>
-            </button>
-          </form>
-        </div>
-      </header>
-
-      <div class="kov-portal-body">
-        <% if (success) { %>
-          <div class="alert alert-success alert-dismissible fade show mb-3 rounded-3" role="alert">
-            <i class="fas fa-circle-check me-2" aria-hidden="true"></i> <%= success %>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-          </div>
-        <% } %>
-        <% if (error) { %>
-          <div class="alert alert-danger alert-dismissible fade show mb-3 rounded-3" role="alert">
-            <i class="fas fa-circle-exclamation me-2" aria-hidden="true"></i> <%= error %>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-          </div>
-        <% } %>
-
-        <%
-          const isExactSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
-          const empList = Array.isArray(employees) ? employees : [];
-          const accList = Array.isArray(employeeAccounts) ? employeeAccounts : [];
-          const autoRecapList = (typeof autoRecapRows !== 'undefined' && Array.isArray(autoRecapRows)) ? autoRecapRows : [];
-          const autoRecapSum = (typeof autoRecapSummary !== 'undefined' && autoRecapSummary) ? autoRecapSummary : { total_rekap: 0, total_raw_taps: 0, total_redundant_removed: 0, tepat_waktu: 0, toleransi: 0, terlambat: 0 };
-          const deviceList = (typeof attendanceDevices !== 'undefined' && Array.isArray(attendanceDevices)) ? attendanceDevices : [];
-          const onlineDevicesCount = deviceList.filter(d => String(d.status_koneksi || '').toLowerCase() === 'online').length;
-          const outletSet = [...new Set([...empList.map(e => e.nama_outlet), ...autoRecapList.map(r => r.nama_outlet)].filter(Boolean))].sort();
-          const divisiSet = [...new Set([...empList.map(e => e.divisi), ...autoRecapList.map(r => r.divisi)].filter(Boolean))].sort();
-          const outletsCount = outletSet.length;
-          const latestSync = syncStatus && syncStatus.latest ? syncStatus.latest : null;
-          const schedRows = (schedules && Array.isArray(schedules.rows)) ? schedules.rows : [];
-          const schedHeaders = (schedules && Array.isArray(schedules.headers)) ? schedules.headers : [];
-          const whSumList = Array.isArray(workingHoursSummary) ? workingHoursSummary : [];
-          const whRows = (workingHours && Array.isArray(workingHours.rows)) ? workingHours.rows : [];
-          const whHeaders = (workingHours && Array.isArray(workingHours.headers)) ? workingHours.headers : [];
-          const absenRows = (rekapAbsensi && Array.isArray(rekapAbsensi.rows)) ? rekapAbsensi.rows : [];
-          const absenHeaders = (rekapAbsensi && Array.isArray(rekapAbsensi.headers)) ? rekapAbsensi.headers : [];
-          const otRows = (overtimes && Array.isArray(overtimes.rows)) ? overtimes.rows : [];
-          const otHeaders = (overtimes && Array.isArray(overtimes.headers)) ? overtimes.headers : [];
-          const cutiRows = (cuti && Array.isArray(cuti.rows)) ? cuti.rows : [];
-          const cutiHeaders = (cuti && Array.isArray(cuti.headers)) ? cuti.headers : [];
-          const evalRows = (evaluasi && Array.isArray(evaluasi.rows)) ? evaluasi.rows : [];
-          const evalHeaders = (evaluasi && Array.isArray(evaluasi.headers)) ? evaluasi.headers : [];
-          const bonusRows = (rekapBonus && Array.isArray(rekapBonus.rows)) ? rekapBonus.rows : [];
-          const bonusHeaders = (rekapBonus && Array.isArray(rekapBonus.headers)) ? rekapBonus.headers : [];
-          const payRows = (payrollData && Array.isArray(payrollData.rows)) ? payrollData.rows : [];
-          const payHeaders = (payrollData && Array.isArray(payrollData.headers)) ? payrollData.headers : [];
-          const dailyRows = (dailyAttendance && Array.isArray(dailyAttendance.rows)) ? dailyAttendance.rows : [];
-
-          function getInitials(name) {
-            const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-            if (!parts.length) return '?';
-            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-          }
-          const avatarTints = [
-            { bg: '#f2f6f3', fg: '#166534', bd: '#cfe0d5' },
-            { bg: '#f1f5f9', fg: '#334155', bd: '#dbe2ea' },
-            { bg: '#fefce8', fg: '#854d0e', bd: '#ece3b8' },
-            { bg: '#f5f3ff', fg: '#5b21b6', bd: '#ddd6fe' },
-            { bg: '#ecfeff', fg: '#155e75', bd: '#cce9ef' }
-          ];
-        %>
-
-        <!-- Page Title & Actions -->
-        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
-          <div>
-            <h1 class="kov-page-title">Data &amp; Jadwal Karyawan</h1>
-            <p class="kov-page-sub mb-0">
-              Auto-sync 2 menit dari AttendApp &bull;
-              <% if (latestSync) { %>
-                Terakhir <span id="lastSyncTime" class="fw-semibold"><%= latestSync.synced_at %></span> (<%= latestSync.summary || latestSync.status %>)
-              <% } else { %>
-                Menunggu sinkronisasi pertama
-              <% } %>
-            </p>
-          </div>
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="/karyawan" class="btn-kov-outline btn-kov-sm text-decoration-none">
-              <i class="fas fa-user-check" aria-hidden="true"></i><span>Pratinjau Portal</span>
-            </a>
-            <button type="button" class="btn-kov-primary btn-kov-sm" onclick="openCreateAccountModal()">
-              <i class="fas fa-user-plus" aria-hidden="true"></i><span>Buat Akun</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 4-Cell Flat KPI Strip -->
-        <div class="kov-kpi-strip mb-3">
-          <div class="kov-kpi-cell" onclick="switchTab('tabKaryawan')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Total karyawan</div>
-            <div class="kov-kpi-cell-val"><%= empList.length %></div>
-            <div class="kov-kpi-cell-sub"><%= outletsCount %> outlet aktif</div>
-          </div>
-          <div class="kov-kpi-cell" onclick="switchTab('tabJadwal')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Jadwal &amp; shift</div>
-            <div class="kov-kpi-cell-val"><%= schedRows.length %></div>
-            <div class="kov-kpi-cell-sub"><%= whSumList.length %> pola shift unik</div>
-          </div>
-          <div class="kov-kpi-cell" onclick="switchTab('tabKehadiran')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Auto rekap mesin</div>
-            <div class="kov-kpi-cell-val"><%= autoRecapList.length %></div>
-            <div class="kov-kpi-cell-sub"><%= autoRecapSum.tepat_waktu + autoRecapSum.toleransi %> tepat/tol. 3m &bull; <%= autoRecapSum.terlambat %> telat</div>
-          </div>
-          <div class="kov-kpi-cell" onclick="switchTab('tabAcc')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Menunggu ACC</div>
-            <div class="kov-kpi-cell-val" style="color: <%= pendingCount > 0 ? '#b45309' : '#166534' %> !important;"><%= pendingCount %></div>
-            <div class="kov-kpi-cell-sub"><%= accList.length %> akun portal terdaftar</div>
-          </div>
-        </div>
-
-        <!-- Compact Multi-Filter Bar -->
-        <div class="kov-card mb-3">
-          <div class="p-3 d-flex flex-wrap align-items-end gap-2">
-            <div style="min-width: 210px; flex: 1.4;">
-              <label for="filterKeyword" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #58665e;">Cari Karyawan / Kata Kunci</label>
-              <div class="input-group input-group-sm">
-                <span class="input-group-text bg-white text-muted"><i class="fas fa-magnifying-glass" aria-hidden="true"></i></span>
-                <input type="text" id="filterKeyword" class="form-control form-control-sm" placeholder="Nama, jabatan, NIK, divisi..." oninput="syncKeywordSearch(this.value)">
-              </div>
-            </div>
-            <div style="min-width: 165px; flex: 1;">
-              <label for="filterOutlet" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #58665e;">Outlet / Unit</label>
-              <select id="filterOutlet" class="form-select form-select-sm" onchange="applyAllFilters()">
-                <option value="">Semua Outlet (<%= outletsCount %>)</option>
-                <% outletSet.forEach(o => { %>
-                  <option value="<%= o.toLowerCase() %>"><%= o %></option>
-                <% }); %>
-              </select>
-            </div>
-            <div style="min-width: 155px; flex: 0.9;">
-              <label for="filterDivisi" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #58665e;">Divisi</label>
-              <select id="filterDivisi" class="form-select form-select-sm" onchange="applyAllFilters()">
-                <option value="">Semua Divisi (<%= divisiSet.length %>)</option>
-                <% divisiSet.forEach(d => { %>
-                  <option value="<%= d.toLowerCase() %>"><%= d %></option>
-                <% }); %>
-              </select>
-            </div>
-            <div style="min-width: 170px; flex: 0.9;">
-              <label for="filterAccStatus" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #58665e;">Status Akun Portal</label>
-              <select id="filterAccStatus" class="form-select form-select-sm" onchange="applyAllFilters()">
-                <option value="">Semua Status</option>
-                <option value="active">Aktif</option>
-                <option value="pending">Menunggu ACC</option>
-                <option value="none">Belum Ada Akun</option>
-                <option value="rejected">Ditolak</option>
-              </select>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <button type="button" class="btn-kov-outline btn-kov-sm" onclick="resetAllFilters()" title="Reset semua filter">
-                <i class="fas fa-rotate-left" aria-hidden="true"></i><span>Reset</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Clean Underline Tabs -->
-        <ul class="nav kov-emp-tabs mb-3" id="karyawanTabs" role="tablist">
-          <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="tabKaryawan-tab" data-bs-toggle="tab" data-bs-target="#tabKaryawan" type="button" role="tab">
-              <span>Data Karyawan</span>
-              <span class="kov-tab-count"><%= empList.length %></span>
-            </button>
-          </li>
-          <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tabJadwal-tab" data-bs-toggle="tab" data-bs-target="#tabJadwal" type="button" role="tab">
-              <span>Jadwal &amp; Shift</span>
-              <span class="kov-tab-count"><%= schedRows.length %></span>
-            </button>
-          </li>
-          <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tabKehadiran-tab" data-bs-toggle="tab" data-bs-target="#tabKehadiran" type="button" role="tab">
-              <span>Rekap &amp; Absen Mesin</span>
-              <span class="kov-tab-count"><%= autoRecapList.length || absenRows.length %></span>
-            </button>
-          </li>
-          <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tabEvaluasi-tab" data-bs-toggle="tab" data-bs-target="#tabEvaluasi" type="button" role="tab">
-              <span>Evaluasi, Bonus &amp; Payroll</span>
-              <span class="kov-tab-count"><%= evalRows.length %></span>
-            </button>
-          </li>
-          <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tabAcc-tab" data-bs-toggle="tab" data-bs-target="#tabAcc" type="button" role="tab">
-              <span>ACC Akun Karyawan</span>
-              <% if (pendingCount > 0) { %>
-                <span class="status-pill-modern pill-warning"><%= pendingCount %> Pending</span>
-              <% } else { %>
-                <span class="kov-tab-count"><%= accList.length %></span>
-              <% } %>
-            </button>
-          </li>
-        </ul>
-
-        <div class="tab-content">
-          <!-- TAB 1: DATA KARYAWAN -->
-          <div class="tab-pane fade show active" id="tabKaryawan" role="tabpanel">
-            <%
-              const empOutletMap = {};
-              empList.forEach(e => {
-                const out = e.nama_outlet || 'Belum Ditentukan';
-                empOutletMap[out] = (empOutletMap[out] || 0) + 1;
-              });
-              const empOutletStats = Object.entries(empOutletMap).map(([outlet, count]) => ({ outlet, count })).sort((a, b) => b.count - a.count).slice(0, 8);
-              const empDivMap = {};
-              empList.forEach(e => {
-                const d = e.divisi || 'Umum';
-                empDivMap[d] = (empDivMap[d] || 0) + 1;
-              });
-              const empDivStats = Object.entries(empDivMap).map(([divisi, count]) => ({ divisi, count })).sort((a, b) => b.count - a.count).slice(0, 6);
-            %>
-            <div class="row g-3 mb-3">
-              <div class="col-lg-8">
-                <div class="kov-card h-100 p-3">
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <div>
-                      <div class="fw-bold" style="font-size: 13px; color: #0f172a;">Sebaran Karyawan per Outlet</div>
-                      <div class="text-muted" style="font-size: 11px;">Top <%= empOutletStats.length %> outlet aktif</div>
-                    </div>
-                    <span class="badge bg-light text-secondary border font-monospace" style="font-size: 10.5px;"><%= outletsCount %> outlet</span>
-                  </div>
-                  <div id="chartEmpOutlet" style="min-height: 210px; width: 100%;"></div>
-                </div>
-              </div>
-              <div class="col-lg-4">
-                <div class="kov-card h-100 p-3 d-flex flex-column justify-content-between">
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <div>
-                      <div class="fw-bold" style="font-size: 13px; color: #0f172a;">Komposisi Divisi</div>
-                      <div class="text-muted" style="font-size: 11px;">Klik divisi untuk filter cepat</div>
-                    </div>
-                    <span class="badge bg-light text-secondary border font-monospace" style="font-size: 10.5px;"><%= divisiSet.length %> divisi</span>
-                  </div>
-                  <div class="d-flex flex-wrap gap-1 my-auto">
-                    <% if (!empDivStats.length) { %>
-                      <span class="text-muted small">Belum ada data divisi.</span>
-                    <% } %>
-                    <% empDivStats.forEach(d => { %>
-                      <button type="button" class="kov-filter-pill" onclick="document.getElementById('filterDivisi').value='<%= d.divisi.toLowerCase() %>'; applyAllFilters();">
-                        <span><%= d.divisi %></span>
-                        <strong class="font-monospace ms-1"><%= d.count %></strong>
-                      </button>
-                    <% }); %>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <script id="empChartData" type="application/json"><%- JSON.stringify({ outlets: empOutletStats }) %></script>
-
-            <div class="kov-card mb-4">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div class="d-flex align-items-center gap-2">
-                  <h5 class="kov-card-title m-0">Direktori Karyawan</h5>
-                  <span class="badge bg-light text-secondary border" id="empVisibleBadge"><%= empList.length %> karyawan</span>
-                </div>
-                <div class="kov-view-switch" role="group" aria-label="Mode tampilan karyawan">
-                  <button type="button" class="kov-view-btn active" id="btnEmpViewTable" onclick="setEmpViewMode('table')">
-                    <i class="fas fa-table-list" aria-hidden="true"></i><span>Tabel</span>
-                  </button>
-                  <button type="button" class="kov-view-btn" id="btnEmpViewGrid" onclick="setEmpViewMode('grid')">
-                    <i class="fas fa-grip" aria-hidden="true"></i><span>Grid Kotak</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Mode Tabel (Ringkas & Rapi) -->
-              <div class="table-responsive" id="empTableWrap">
-                <table class="table kov-table align-middle mb-0" id="empDirectoryTable">
-                  <thead>
-                    <tr>
-                      <th class="ps-3">Karyawan</th>
-                      <th>Outlet &amp; Divisi</th>
-                      <th>Masa Kerja &amp; Bank</th>
-                      <th>Akun Portal</th>
-                      <th class="text-end pe-3">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!empList.length) { %>
-                      <tr>
-                        <td colspan="5" class="kov-empty-cell">
-                          Belum ada data karyawan tersinkron. Klik <strong>Sinkronkan</strong> di kanan atas untuk menarik data dari AttendApp.
-                        </td>
-                      </tr>
-                    <% } %>
-                    <% empList.forEach((emp, idx) => {
-                      const acc = accountByEmpKey[`${emp.nama_outlet}::${emp.employee_no}`] || accountByEmpKey[emp.employee_no];
-                      const accState = acc ? (acc.account_status || 'active').toLowerCase() : 'none';
-                      const tint = avatarTints[idx % avatarTints.length];
-                    %>
-                      <tr class="emp-directory-row"
-                          data-outlet="<%= String(emp.nama_outlet || '').toLowerCase() %>"
-                          data-divisi="<%= String(emp.divisi || '').toLowerCase() %>"
-                          data-acc-status="<%= accState %>">
-                        <td class="ps-3">
-                          <div class="d-flex align-items-center gap-2">
-                            <span class="kov-emp-avatar" style="background-color: <%= tint.bg %>; color: <%= tint.fg %>; border-color: <%= tint.bd %>;">
-                              <%= getInitials(emp.nama_resmi) %>
-                            </span>
-                            <div class="min-w-0">
-                              <div class="fw-semibold text-dark" style="max-width: 290px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="<%= emp.nama_resmi %>" aria-label="<%= emp.nama_resmi %>"><%= emp.nama_resmi %></div>
-                              <div class="small text-muted font-mono-num">
-                                #<%= emp.employee_no %> &bull; <%= emp.jabatan || 'Staff' %><%= emp.jenis_kelamin ? ' · ' + emp.jenis_kelamin : '' %>
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span class="status-pill pill-emerald"><%= emp.nama_outlet || '-' %></span>
-                          <div class="small text-muted mt-1"><%= emp.divisi || '-' %></div>
-                        </td>
-                        <td>
-                          <div class="small fw-semibold text-dark"><%= emp.lama_bekerja || 'Masa kerja —' %></div>
-                          <div class="small text-muted font-mono-num">
-                            <%= emp.bank ? emp.bank + ' · ' + (emp.no_rekening || '—') : (emp.nik ? 'NIK ' + emp.nik : 'Rekening belum tercatat') %>
-                          </div>
-                          <% if (emp.no_hp || emp.email) { %>
-                            <div class="small text-muted font-mono-num text-truncate" style="max-width: 240px;">
-                              <%= [emp.no_hp, emp.email].filter(Boolean).join(' · ') %>
-                            </div>
-                          <% } %>
-                        </td>
-                        <td>
-                          <% if (acc && accState === 'active') { %>
-                            <span class="status-pill-modern pill-success">@<%= acc.username %> &middot; Aktif</span>
-                          <% } else if (acc && accState === 'pending') { %>
-                            <span class="status-pill-modern pill-warning">@<%= acc.username %> &middot; Pending</span>
-                          <% } else if (acc && accState === 'rejected') { %>
-                            <span class="status-pill-modern pill-danger">@<%= acc.username %> &middot; Ditolak</span>
-                          <% } else { %>
-                            <span class="text-muted small">Belum ada akun</span>
-                          <% } %>
-                        </td>
-                        <td class="text-end pe-3">
-                          <div class="d-inline-flex gap-1">
-                            <a href="/karyawan?emp_id=<%= emp.id %>" class="btn-kov-outline btn-kov-sm text-decoration-none">Detail</a>
-                            <% if (!acc) { %>
-                              <button type="button" class="btn-kov-outline btn-kov-sm"
-                                onclick="openCreateAccountModal('<%= emp.employee_no %>', '<%= (emp.nama_resmi || '').replace(/'/g, '') %>', '<%= (emp.nama_outlet || '').replace(/'/g, '') %>')">
-                                + Akun
-                              </button>
-                            <% } %>
-                          </div>
-                        </td>
-                      </tr>
-                    <% }); %>
-                    <tr id="empEmptyFilterRow" style="display: none;">
-                      <td colspan="5" class="kov-empty-cell">
-                        Tidak ada karyawan yang cocok dengan filter saat ini.
-                        <button type="button" class="btn btn-link btn-sm p-0 ms-1" onclick="resetAllFilters()">Reset filter</button>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- Mode Grid Kotak-Kotak Karyawan -->
-              <div class="kov-card-grid" id="empCardGrid" style="display: none;">
-                <% if (!empList.length) { %>
-                  <div class="kov-empty-cell" style="grid-column: 1 / -1;">
-                    Belum ada data karyawan tersinkron.
-                  </div>
-                <% } %>
-                <% empList.forEach((emp, idx) => {
-                  const acc = accountByEmpKey[`${emp.nama_outlet}::${emp.employee_no}`] || accountByEmpKey[emp.employee_no];
-                  const accState = acc ? (acc.account_status || 'active').toLowerCase() : 'none';
-                  const tint = avatarTints[idx % avatarTints.length];
-                %>
-                  <div class="kov-emp-box emp-card-item"
-                       data-outlet="<%= String(emp.nama_outlet || '').toLowerCase() %>"
-                       data-divisi="<%= String(emp.divisi || '').toLowerCase() %>"
-                       data-acc-status="<%= accState %>">
-                    <div class="d-flex align-items-start justify-content-between gap-2">
-                      <div class="d-flex align-items-center gap-2 min-w-0">
-                        <span class="kov-emp-avatar" style="background-color: <%= tint.bg %>; color: <%= tint.fg %>; border-color: <%= tint.bd %>;">
-                          <%= getInitials(emp.nama_resmi) %>
-                        </span>
-                        <div class="min-w-0">
-                          <div class="fw-bold text-dark text-truncate"><%= emp.nama_resmi %></div>
-                          <div class="small text-muted font-mono-num">#<%= emp.employee_no %> &bull; <%= emp.jabatan || 'Staff' %></div>
-                        </div>
-                      </div>
-                      <% if (acc && accState === 'active') { %>
-                        <span class="status-pill-modern pill-success">Aktif</span>
-                      <% } else if (acc && accState === 'pending') { %>
-                        <span class="status-pill-modern pill-warning">Pending</span>
-                      <% } else if (acc && accState === 'rejected') { %>
-                        <span class="status-pill-modern pill-danger">Ditolak</span>
-                      <% } else { %>
-                        <span class="badge bg-light text-secondary border">No Akun</span>
-                      <% } %>
-                    </div>
-                    <div class="d-flex flex-wrap align-items-center gap-1">
-                      <span class="status-pill pill-emerald"><%= emp.nama_outlet || '-' %></span>
-                      <span class="badge bg-light text-secondary border"><%= emp.divisi || '-' %></span>
-                    </div>
-                    <div class="kov-time-boxes">
-                      <div class="kov-time-cell">
-                        <div class="kov-time-label">Masa Kerja</div>
-                        <div class="small fw-semibold text-dark mt-1"><%= emp.lama_bekerja || '—' %></div>
-                      </div>
-                      <div class="kov-time-cell">
-                        <div class="kov-time-label">Rekening</div>
-                        <div class="small fw-semibold text-dark font-mono-num mt-1 text-truncate"><%= emp.bank ? emp.bank + ' · ' + (emp.no_rekening || '—') : '—' %></div>
-                      </div>
-                    </div>
-                    <div class="kov-box-footer">
-                      <span class="font-mono-num text-truncate"><%= acc ? '@' + acc.username : 'Belum ada akun portal' %></span>
-                      <div class="d-inline-flex gap-1 flex-shrink-0">
-                        <a href="/karyawan?emp_id=<%= emp.id %>" class="btn-kov-outline btn-kov-sm text-decoration-none">Detail</a>
-                        <% if (!acc) { %>
-                          <button type="button" class="btn-kov-outline btn-kov-sm"
-                            onclick="openCreateAccountModal('<%= emp.employee_no %>', '<%= (emp.nama_resmi || '').replace(/'/g, '') %>', '<%= (emp.nama_outlet || '').replace(/'/g, '') %>')">
-                            + Akun
-                          </button>
-                        <% } %>
-                      </div>
-                    </div>
-                  </div>
-                <% }); %>
-                <div id="empGridEmptyFilter" class="kov-empty-cell" style="display: none; grid-column: 1 / -1;">
-                  Tidak ada karyawan yang cocok dengan filter saat ini.
-                </div>
-              </div>
-
-              <!-- Pagination Bar -->
-              <div class="px-3 py-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2" style="border-color: #e2e8f0 !important; background: #fcfcfb;" id="empPaginationBar">
-                <div class="d-flex align-items-center gap-2 small text-muted">
-                  <span id="empPageInfo">Menampilkan 0 karyawan</span>
-                  <label for="empPerPageSelect" class="visually-hidden">Jumlah baris per halaman</label>
-                  <select id="empPerPageSelect" class="form-select form-select-sm" style="width: auto; min-height: 28px;" onchange="changeEmpPerPage(this.value)">
-                    <option value="25" selected>25 / hal</option>
-                    <option value="50">50 / hal</option>
-                    <option value="100">100 / hal</option>
-                    <option value="9999">Semua</option>
-                  </select>
-                </div>
-                <div class="d-flex align-items-center gap-1">
-                  <button type="button" class="btn-kov-outline btn-kov-sm" id="btnEmpPrev" onclick="setEmpPage(empCurrentPage - 1)" style="min-height: 28px;">
-                    <i class="fas fa-chevron-left" aria-hidden="true"></i><span>Prev</span>
-                  </button>
-                  <span class="px-2 small fw-semibold font-mono-num" id="empPageNum">1 / 1</span>
-                  <button type="button" class="btn-kov-outline btn-kov-sm" id="btnEmpNext" onclick="setEmpPage(empCurrentPage + 1)" style="min-height: 28px;">
-                    <span>Next</span><i class="fas fa-chevron-right" aria-hidden="true"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 2: JADWAL & SHIFT -->
-          <div class="tab-pane fade" id="tabJadwal" role="tabpanel">
-            <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Ringkasan Pola Jam Kerja</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= whSumList.length %> pola shift unik</span>
-              </div>
-              <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <th class="ps-3">Nama Jadwal</th>
-                      <th>Kode</th>
-                      <th>Jam Masuk</th>
-                      <th>Jam Pulang</th>
-                      <th>Dipakai di Outlet</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!whSumList.length) { %>
-                      <tr><td colspan="5" class="kov-empty-cell">Belum ada pola jam kerja tersinkron.</td></tr>
-                    <% } %>
-                    <% whSumList.forEach(w => { %>
-                      <tr>
-                        <td class="ps-3 fw-semibold"><%= w.nama_jadwal %></td>
-                        <td><span class="kov-shift-code"><%= w.kode || '—' %></span></td>
-                        <td class="fw-semibold font-mono-num"><%= w.jam_masuk || '—' %></td>
-                        <td class="fw-semibold font-mono-num"><%= w.jam_pulang || '—' %></td>
-                        <td class="small text-muted"><%= w.outlets_label || '—' %> (<%= w.outlet_count %> outlet)</td>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Jadwal Mingguan Karyawan</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= schedRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% schedHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!schedRows.length) { %>
-                      <tr><td colspan="<%= Math.max(schedHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data jadwal mingguan tersinkron.</td></tr>
-                    <% } %>
-                    <% schedRows.forEach(row => { %>
-                      <tr>
-                        <% schedHeaders.forEach((h, i) => {
-                          const val = String(row[h] || '').trim();
-                          const upper = val.toUpperCase();
-                          const isOff = upper === 'OFF' || upper === 'LIBUR' || upper === 'CUTI';
-                        %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold text-dark' : '' %>">
-                            <% if (!val) { %>
-                              <span class="text-muted">—</span>
-                            <% } else if (isOff) { %>
-                              <span class="kov-shift-off"><%= val %></span>
-                            <% } else { %>
-                              <%= val %>
-                            <% } %>
-                          </td>
-                        <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="kov-card mb-4">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <h5 class="kov-card-title m-0">Master Jam Kerja Detail per Outlet &amp; Divisi</h5>
-                <span class="badge bg-light text-secondary border font-mono-num"><%= whRows.length %> baris</span>
-              </div>
-              <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                <table class="table kov-table align-middle mb-0 searchable-table">
-                  <thead>
-                    <tr>
-                      <% whHeaders.forEach((h, i) => { %>
-                        <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                      <% }); %>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!whRows.length) { %>
-                      <tr><td colspan="<%= Math.max(whHeaders.length, 1) %>" class="kov-empty-cell">Belum ada detail jam kerja.</td></tr>
-                    <% } %>
-                    <% whRows.forEach(row => { %>
-                      <tr>
-                        <% whHeaders.forEach((h, i) => { %>
-                          <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                        <% }); %>
-                      </tr>
-                    <% }); %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 3: KEHADIRAN, REKAP MESIN, LEMBUR & CUTI -->
-          <div class="tab-pane fade" id="tabKehadiran" role="tabpanel">
-            <ul class="nav kov-sub-pills" id="kehadiranSubTabs" role="tablist">
-              <li class="nav-item" role="presentation">
-                <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#subAutoRecap" type="button" role="tab">
-                  <i class="fas fa-fingerprint" aria-hidden="true"></i>
-                  <span>Auto Rekap Mesin</span>
-                  <span class="badge bg-light text-secondary border font-mono-num"><%= autoRecapList.length %></span>
-                </button>
-              </li>
-              <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subAttendApp" type="button" role="tab">
-                  <i class="fas fa-calendar-check" aria-hidden="true"></i>
-                  <span>Rekap AttendApp</span>
-                  <span class="badge bg-light text-secondary border font-mono-num"><%= absenRows.length %></span>
-                </button>
-              </li>
-              <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subLembur" type="button" role="tab">
-                  <i class="fas fa-clock" aria-hidden="true"></i>
-                  <span>Lembur</span>
-                  <span class="badge bg-light text-secondary border font-mono-num"><%= otRows.length %></span>
-                </button>
-              </li>
-              <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subCuti" type="button" role="tab">
-                  <i class="fas fa-calendar-minus" aria-hidden="true"></i>
-                  <span>Cuti</span>
-                  <span class="badge bg-light text-secondary border font-mono-num"><%= cutiRows.length %></span>
-                </button>
-              </li>
-            </ul>
-
-            <div class="tab-content">
-              <div class="tab-pane fade show active" id="subAutoRecap" role="tabpanel">
-                <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div>
-                  <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <h5 class="kov-card-title m-0">Auto Rekap Absen Mesin (Toleransi Masuk 3 Menit)</h5>
-                    <span class="status-pill-modern pill-success font-mono-num" id="autoRecapVisibleBadge"><%= autoRecapList.length %> rekap unik</span>
-                    <% if (autoRecapSum.total_redundant_removed > 0) { %>
-                      <span class="badge bg-light text-secondary border font-mono-num" title="Tap ganda dalam jeda 5 menit otomatis disaring">
-                        <%= autoRecapSum.total_redundant_removed %> tap ganda disaring
-                      </span>
-                    <% } %>
-                  </div>
-                  <div class="small text-muted mt-1">
-                    Mesin terhubung: <strong><%= onlineDevicesCount %>/<%= deviceList.length %> online</strong> &bull;
-                    Anti-redundansi otomatis (1 kotak per karyawan/hari, jeda tap ganda 5 menit)
-                  </div>
-                </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                  <div class="kov-view-switch" role="group" aria-label="Mode tampilan rekap absen">
-                    <button type="button" class="kov-view-btn active" id="btnRecapViewGrid" onclick="setRecapViewMode('grid')">
-                      <i class="fas fa-grip" aria-hidden="true"></i><span>Grid Kotak</span>
-                    </button>
-                    <button type="button" class="kov-view-btn" id="btnRecapViewTable" onclick="setRecapViewMode('table')">
-                      <i class="fas fa-table-list" aria-hidden="true"></i><span>Tabel</span>
-                    </button>
-                  </div>
-                  <a href="/admin/absensi" class="btn-kov-outline btn-kov-sm text-decoration-none">
-                    <i class="fas fa-server" aria-hidden="true"></i><span>Kelola Mesin</span>
-                  </a>
-                </div>
-              </div>
-
-              <!-- 4-Box Summary Strip -->
-              <div class="kov-mini-stats">
-                <div class="kov-mini-stat-box">
-                  <div class="kov-mini-stat-label">Total Rekap Unik</div>
-                  <div class="kov-mini-stat-val"><%= autoRecapList.length %></div>
-                </div>
-                <div class="kov-mini-stat-box">
-                  <div class="kov-mini-stat-label">Tepat Waktu</div>
-                  <div class="kov-mini-stat-val" style="color: #166534;"><%= autoRecapSum.tepat_waktu %></div>
-                </div>
-                <div class="kov-mini-stat-box">
-                  <div class="kov-mini-stat-label">Toleransi (&le;3 Menit)</div>
-                  <div class="kov-mini-stat-val" style="color: #15803d;"><%= autoRecapSum.toleransi %></div>
-                </div>
-                <div class="kov-mini-stat-box">
-                  <div class="kov-mini-stat-label">Terlambat (&gt;3 Menit)</div>
-                  <div class="kov-mini-stat-val" style="color: <%= autoRecapSum.terlambat > 0 ? '#b45309' : '#1f2923' %>;"><%= autoRecapSum.terlambat %></div>
-                </div>
-              </div>
-
-              <!-- Visual Graphics Row: Interactive Chart.js Analytics -->
-              <%
-                const recapTotal = autoRecapList.length;
-                const pctOnTime = recapTotal ? Math.round(((autoRecapSum.tepat_waktu + autoRecapSum.toleransi) / recapTotal) * 100) : 0;
-
-                const outletRecapMap = {};
-                const dateRecapMap = {};
-                autoRecapList.forEach(r => {
-                  const outName = r.nama_outlet || 'Lainnya';
-                  if (!outletRecapMap[outName]) outletRecapMap[outName] = { outlet: outName, onTime: 0, tol: 0, late: 0, total: 0 };
-                  const tgl = r.tanggal || '';
-                  if (tgl && !dateRecapMap[tgl]) dateRecapMap[tgl] = { date: tgl, onTime: 0, tol: 0, late: 0 };
-
-                  const st = String(r.status_masuk || '').toLowerCase();
-                  if (st.includes('terlambat')) {
-                    outletRecapMap[outName].late++;
-                    if (tgl) dateRecapMap[tgl].late++;
-                  } else if (st.includes('toleransi')) {
-                    outletRecapMap[outName].tol++;
-                    if (tgl) dateRecapMap[tgl].tol++;
-                  } else {
-                    outletRecapMap[outName].onTime++;
-                    if (tgl) dateRecapMap[tgl].onTime++;
-                  }
-                  outletRecapMap[outName].total++;
-                });
-                const outletRecapStats = Object.values(outletRecapMap).sort((a, b) => b.total - a.total).slice(0, 7);
-                const dateRecapStats = Object.values(dateRecapMap).sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
-                const recapChartPayload = {
-                  summary: {
-                    onTime: Number(autoRecapSum.tepat_waktu) || 0,
-                    tol: Number(autoRecapSum.toleransi) || 0,
-                    late: Number(autoRecapSum.terlambat) || 0,
-                    total: recapTotal,
-                    pctOnTime
-                  },
-                  trend: dateRecapStats,
-                  outlets: outletRecapStats
-                };
-              %>
-              <div class="px-3 py-3 border-bottom" style="background: #fcfcfb; border-color: #efede7 !important;">
-                <div class="row g-3 align-items-stretch">
-                  <!-- Chart 1: Tren Kehadiran Harian (Area/Spline) -->
-                  <div class="col-lg-5">
-                    <div class="border rounded-3 p-3 bg-white h-100 d-flex flex-column" style="border-color: #e2e8f0 !important;">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <div>
-                          <div class="fw-bold" style="font-size: 13.5px; color: #0f172a;">Tren Kehadiran Harian</div>
-                          <div class="text-muted" style="font-size: 11.5px;">14 hari terakhir &bull; Tepat Waktu vs Terlambat</div>
-                        </div>
-                        <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 11px;"><%= dateRecapStats.length %> hari</span>
-                      </div>
-                      <div id="chartRecapTrend" style="min-height: 255px; width: 100%;"></div>
-                    </div>
-                  </div>
-
-                  <!-- Chart 2: Rasio Ketepatan Masuk (Doughnut) -->
-                  <div class="col-lg-3">
-                    <div class="border rounded-3 p-3 bg-white h-100 d-flex flex-column" style="border-color: #e2e8f0 !important;">
-                      <div class="d-flex align-items-center justify-content-between mb-2">
-                        <div>
-                          <div class="fw-bold" style="font-size: 13.5px; color: #0f172a;">Rasio Ketepatan</div>
-                          <div class="text-muted" style="font-size: 11.5px;">Toleransi &le;3 menit</div>
-                        </div>
-                        <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace" style="font-size: 11px;"><%= pctOnTime %>%</span>
-                      </div>
-                      <div id="chartRecapDonut" class="my-auto" style="min-height: 235px; width: 100%;"></div>
-                    </div>
-                  </div>
-
-                  <!-- Chart 3: Kehadiran per Outlet (Horizontal Stacked Bar) -->
-                  <div class="col-lg-4">
-                    <div class="border rounded-3 p-3 bg-white h-100 d-flex flex-column" style="border-color: #e2e8f0 !important;">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <div>
-                          <div class="fw-bold" style="font-size: 13.5px; color: #0f172a;">Rekap per Outlet</div>
-                          <div class="text-muted" style="font-size: 11.5px;">Top <%= outletRecapStats.length %> outlet aktif</div>
-                        </div>
-                        <span class="badge bg-light text-secondary border font-monospace" style="font-size: 11px;"><%= recapTotal %> tap</span>
-                      </div>
-                      <div id="chartRecapOutlet" style="min-height: 255px; width: 100%;"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <script id="recapChartData" type="application/json"><%- JSON.stringify(recapChartPayload) %></script>
-
-              <!-- Status Pills & Date Filter for Auto Recap -->
-              <% const recapDates = [...new Set(autoRecapList.map(r => r.tanggal).filter(Boolean))].sort().reverse(); %>
-              <div class="px-3 py-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #ffffff; border-color: #efede7 !important;">
-                <div class="d-flex flex-wrap gap-1" id="recapStatusFilterPills">
-                  <button type="button" class="kov-filter-pill active" onclick="setRecapStatusFilter('all', this)">Semua</button>
-                  <button type="button" class="kov-filter-pill" onclick="setRecapStatusFilter('tepat waktu', this)">Tepat Waktu (<%= autoRecapSum.tepat_waktu %>)</button>
-                  <button type="button" class="kov-filter-pill" onclick="setRecapStatusFilter('toleransi', this)">Toleransi &le;3m (<%= autoRecapSum.toleransi %>)</button>
-                  <button type="button" class="kov-filter-pill" onclick="setRecapStatusFilter('terlambat', this)">Terlambat (<%= autoRecapSum.terlambat %>)</button>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <label for="filterTanggalAbsen" class="small text-muted fw-semibold mb-0">Tanggal:</label>
-                  <select id="filterTanggalAbsen" class="form-select form-select-sm" style="width: auto; min-width: 145px;" onchange="applyAllFilters()">
-                    <option value="">Semua Tanggal (<%= recapDates.length %>)</option>
-                    <% recapDates.forEach(d => { %>
-                      <option value="<%= d %>"><%= d %></option>
-                    <% }); %>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Mode 1: Grid Kotak-Kotak Absen (Default) -->
-              <div class="kov-card-grid" id="autoRecapGrid">
-                <% if (!autoRecapList.length) { %>
-                  <div class="kov-empty-cell" style="grid-column: 1 / -1;">
-                    Belum ada data raw dari mesin absen yang terkoneksi. Pastikan mesin di <a href="/admin/absensi">/admin/absensi</a> sudah online &amp; tersinkron.
-                  </div>
-                <% } %>
-                <% autoRecapList.forEach((r, idx) => {
-                  const stLow = String(r.status_masuk || '').toLowerCase();
-                  const tint = avatarTints[idx % avatarTints.length];
-                %>
-                  <div class="kov-absen-box auto-recap-card"
-                       data-recap-status="<%= stLow %>"
-                       data-tanggal="<%= r.tanggal %>"
-                       data-outlet="<%= String(r.nama_outlet || '').toLowerCase() %>"
-                       data-divisi="<%= String(r.divisi || '').toLowerCase() %>">
-                    <div class="d-flex align-items-start justify-content-between gap-2">
-                      <div class="d-flex align-items-center gap-2 min-w-0">
-                        <span class="kov-emp-avatar" style="background-color: <%= tint.bg %>; color: <%= tint.fg %>; border-color: <%= tint.bd %>;">
-                          <%= getInitials(r.nama_resmi) %>
-                        </span>
-                        <div class="min-w-0">
-                          <div class="fw-bold text-dark text-truncate"><%= r.nama_resmi %></div>
-                          <div class="small text-muted font-mono-num">#<%= r.employee_no %> &bull; <%= r.divisi %></div>
-                        </div>
-                      </div>
-                      <% if (r.status_masuk === 'Tepat Waktu') { %>
-                        <span class="status-pill-modern pill-success flex-shrink-0">Tepat Waktu</span>
-                      <% } else if (r.status_masuk === 'Toleransi') { %>
-                        <span class="status-pill-modern pill-success flex-shrink-0">Tol. +<%= r.terlambat_menit %>m &le;3m</span>
-                      <% } else if (r.status_masuk === 'Terlambat') { %>
-                        <span class="status-pill-modern pill-warning flex-shrink-0">Telat +<%= r.terlambat_menit %>m</span>
-                      <% } else if (r.status_masuk === 'Hadir (Hari Libur)') { %>
-                        <span class="status-pill-modern pill-info flex-shrink-0">Hadir (Libur)</span>
-                      <% } else { %>
-                        <span class="badge bg-light text-secondary border flex-shrink-0">Tanpa Jadwal</span>
-                      <% } %>
-                    </div>
-
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 small">
-                      <span class="status-pill pill-emerald"><%= r.nama_outlet %></span>
-                      <span class="font-mono-num text-muted fw-semibold"><%= r.tanggal %></span>
-                    </div>
-
-                    <div class="small text-muted d-flex align-items-center justify-content-between">
-                      <span>Shift: <strong class="text-dark"><%= r.shift_nama %></strong></span>
-                      <span class="font-mono-num"><%= r.shift_jam_masuk !== '—' ? (r.shift_jam_masuk + ' – ' + r.shift_jam_pulang) : '—' %></span>
-                    </div>
-
-                    <div class="kov-time-boxes">
-                      <div class="kov-time-cell">
-                        <div class="kov-time-label">Masuk Aktual</div>
-                        <div class="kov-time-val"><%= r.jam_masuk_aktual %></div>
-                      </div>
-                      <div class="kov-time-cell">
-                        <div class="kov-time-label">Pulang Aktual</div>
-                        <div class="kov-time-val <%= r.jam_pulang_aktual === '—' ? 'text-muted' : '' %>">
-                          <%= r.jam_pulang_aktual === '—' ? 'Belum Tap' : r.jam_pulang_aktual %>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="kov-box-footer">
-                      <span class="font-mono-num">
-                        <%= r.unique_tap_count %> tap unik<%= r.redundant_removed > 0 ? ' · ' + r.redundant_removed + ' ganda disaring' : '' %>
-                      </span>
-                      <% if (r.employee_id) { %>
-                        <a href="/karyawan?emp_id=<%= r.employee_id %>" class="text-decoration-none fw-semibold" style="color: #166534;">Detail &rarr;</a>
-                      <% } %>
-                    </div>
-                  </div>
-                <% }); %>
-                <div id="autoRecapGridEmptyFilter" class="kov-empty-cell" style="display: none; grid-column: 1 / -1;">
-                  Tidak ada kotak absen yang cocok dengan filter saat ini.
-                </div>
-              </div>
-
-              <!-- Mode 2: Tabel Ringkas -->
-              <div class="table-responsive kov-scroll-table" id="autoRecapTableWrap" style="display: none;">
-                <table class="table kov-table align-middle mb-0" id="autoRecapTable">
-                  <thead>
-                    <tr>
-                      <th class="ps-3">Tanggal</th>
-                      <th>Karyawan</th>
-                      <th>Outlet &amp; Divisi</th>
-                      <th>Shift Jadwal</th>
-                      <th>Masuk Aktual</th>
-                      <th>Pulang Aktual</th>
-                      <th>Tap Raw</th>
-                      <th class="pe-3">Status Masuk (Tol. 3m)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!autoRecapList.length) { %>
-                      <tr>
-                        <td colspan="8" class="kov-empty-cell">
-                          Belum ada data raw dari mesin absen yang terkoneksi. Pastikan mesin di <a href="/admin/absensi">/admin/absensi</a> sudah online &amp; tersinkron.
-                        </td>
-                      </tr>
-                    <% } %>
-                    <% autoRecapList.forEach(r => {
-                      const stLow = String(r.status_masuk || '').toLowerCase();
-                    %>
-                      <tr class="auto-recap-row"
-                          data-recap-status="<%= stLow %>"
-                          data-tanggal="<%= r.tanggal %>"
-                          data-outlet="<%= String(r.nama_outlet || '').toLowerCase() %>"
-                          data-divisi="<%= String(r.divisi || '').toLowerCase() %>">
-                        <td class="ps-3 font-mono-num fw-semibold text-dark" style="white-space: nowrap;"><%= r.tanggal %></td>
-                        <td>
-                          <div class="fw-semibold text-dark"><%= r.nama_resmi %></div>
-                          <div class="small text-muted">#<%= r.employee_no %> &bull; <%= r.jabatan || 'Staff' %></div>
-                        </td>
-                        <td>
-                          <span class="status-pill pill-emerald"><%= r.nama_outlet %></span>
-                          <div class="small text-muted mt-1"><%= r.divisi %></div>
-                        </td>
-                        <td>
-                          <div class="small fw-semibold"><%= r.shift_nama %></div>
-                          <div class="small text-muted font-mono-num">
-                            <%= r.shift_jam_masuk !== '—' ? (r.shift_jam_masuk + ' - ' + r.shift_jam_pulang) : 'Jadwal belum diatur' %>
-                          </div>
-                        </td>
-                        <td class="font-mono-num fw-semibold text-dark"><%= r.jam_masuk_aktual %></td>
-                        <td class="font-mono-num text-muted"><%= r.jam_pulang_aktual %></td>
-                        <td class="font-mono-num small">
-                          <span class="badge bg-light text-secondary border">
-                            <%= r.unique_tap_count %> unik<%= r.redundant_removed > 0 ? ' / ' + r.raw_tap_count + ' raw' : '' %>
-                          </span>
-                        </td>
-                        <td class="pe-3">
-                          <% if (r.status_masuk === 'Tepat Waktu') { %>
-                            <span class="status-pill-modern pill-success">Tepat Waktu</span>
-                          <% } else if (r.status_masuk === 'Toleransi') { %>
-                            <span class="status-pill-modern pill-success">Toleransi (+<%= r.terlambat_menit %>m &le;3m)</span>
-                          <% } else if (r.status_masuk === 'Terlambat') { %>
-                            <span class="status-pill-modern pill-warning">Terlambat (+<%= r.terlambat_menit %>m)</span>
-                          <% } else if (r.status_masuk === 'Hadir (Hari Libur)') { %>
-                            <span class="status-pill-modern pill-info">Hadir (Libur)</span>
-                          <% } else { %>
-                            <span class="badge bg-light text-secondary border">Tanpa Jadwal</span>
-                          <% } %>
-                        </td>
-                      </tr>
-                    <% }); %>
-                    <tr id="autoRecapEmptyFilterRow" style="display: none;">
-                      <td colspan="8" class="kov-empty-cell">Tidak ada data rekap mesin yang cocok dengan filter Outlet / Divisi saat ini.</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-              </div><!-- /#subAutoRecap -->
-
-              <div class="tab-pane fade" id="subAttendApp" role="tabpanel">
-                <div class="kov-card mb-3">
-                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="kov-card-title m-0">Rekap Absensi AttendApp</h5>
-                    <span class="badge bg-light text-secondary border font-mono-num"><%= absenRows.length %> baris</span>
-                  </div>
-                  <div class="table-responsive kov-scroll-table">
-                    <table class="table kov-table align-middle mb-0 searchable-table">
-                      <thead>
-                        <tr>
-                          <% absenHeaders.forEach((h, i) => { %>
-                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                          <% }); %>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% if (!absenRows.length) { %>
-                          <tr><td colspan="<%= Math.max(absenHeaders.length, 1) %>" class="kov-empty-cell">Belum ada rekap absensi tersinkron.</td></tr>
-                        <% } %>
-                        <% absenRows.forEach(row => { %>
-                          <tr>
-                            <% absenHeaders.forEach((h, i) => { %>
-                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                            <% }); %>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div><!-- /#subAttendApp -->
-
-              <div class="tab-pane fade" id="subLembur" role="tabpanel">
-                <div class="kov-card mb-3">
-                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="kov-card-title m-0">Data Lembur Karyawan</h5>
-                    <span class="badge bg-light text-secondary border font-mono-num"><%= otRows.length %> baris</span>
-                  </div>
-                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                    <table class="table kov-table align-middle mb-0 searchable-table">
-                      <thead>
-                        <tr>
-                          <% otHeaders.forEach((h, i) => { %>
-                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                          <% }); %>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% if (!otRows.length) { %>
-                          <tr><td colspan="<%= Math.max(otHeaders.length, 1) %>" class="kov-empty-cell">Tidak ada data lembur pada periode ini.</td></tr>
-                        <% } %>
-                        <% otRows.forEach(row => { %>
-                          <tr>
-                            <% otHeaders.forEach((h, i) => { %>
-                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                            <% }); %>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div><!-- /#subLembur -->
-
-              <div class="tab-pane fade" id="subCuti" role="tabpanel">
-                <div class="kov-card mb-4">
-                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="kov-card-title m-0">Data Cuti Karyawan</h5>
-                    <span class="badge bg-light text-secondary border font-mono-num"><%= cutiRows.length %> baris</span>
-                  </div>
-                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                    <table class="table kov-table align-middle mb-0 searchable-table">
-                      <thead>
-                        <tr>
-                          <% cutiHeaders.forEach((h, i) => { %>
-                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                          <% }); %>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% if (!cutiRows.length) { %>
-                          <tr><td colspan="<%= Math.max(cutiHeaders.length, 1) %>" class="kov-empty-cell">Tidak ada data pengajuan cuti pada periode ini.</td></tr>
-                        <% } %>
-                        <% cutiRows.forEach(row => { %>
-                          <tr>
-                            <% cutiHeaders.forEach((h, i) => { %>
-                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                            <% }); %>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div><!-- /#subCuti -->
-            </div>
-          </div>
-
-          <!-- TAB 4: EVALUASI, BONUS & PAYROLL -->
-          <div class="tab-pane fade" id="tabEvaluasi" role="tabpanel">
-            <ul class="nav kov-sub-pills" id="evaluasiSubTabs" role="tablist">
-              <li class="nav-item" role="presentation">
-                <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#subEval" type="button" role="tab">
-                  <i class="fas fa-star-half-stroke" aria-hidden="true"></i>
-                  <span>Evaluasi</span>
-                  <span class="badge bg-light text-secondary border font-mono-num"><%= evalRows.length %></span>
-                </button>
-              </li>
-              <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subBonus" type="button" role="tab">
-                  <i class="fas fa-award" aria-hidden="true"></i>
-                  <span>Rekap Bonus</span>
-                  <span class="badge bg-light text-secondary border font-mono-num"><%= bonusRows.length %></span>
-                </button>
-              </li>
-              <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#subPayroll" type="button" role="tab">
-                  <i class="fas fa-wallet" aria-hidden="true"></i>
-                  <span>Payroll</span>
-                  <span class="badge bg-light text-secondary border font-mono-num"><%= payRows.length %></span>
-                </button>
-              </li>
-            </ul>
-
-            <div class="tab-content">
-              <div class="tab-pane fade show active" id="subEval" role="tabpanel">
-                <div class="kov-card mb-3">
-                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="kov-card-title m-0">Evaluasi Karyawan</h5>
-                    <span class="badge bg-light text-secondary border font-mono-num"><%= evalRows.length %> baris</span>
-                  </div>
-                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                    <table class="table kov-table align-middle mb-0 searchable-table">
-                      <thead>
-                        <tr>
-                          <% evalHeaders.forEach((h, i) => { %>
-                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                          <% }); %>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% if (!evalRows.length) { %>
-                          <tr><td colspan="<%= Math.max(evalHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data evaluasi karyawan.</td></tr>
-                        <% } %>
-                        <% evalRows.forEach(row => { %>
-                          <tr>
-                            <% evalHeaders.forEach((h, i) => { %>
-                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                            <% }); %>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div><!-- /#subEval -->
-
-              <div class="tab-pane fade" id="subBonus" role="tabpanel">
-                <div class="kov-card mb-3">
-                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="kov-card-title m-0">Rekap Bonus</h5>
-                    <span class="badge bg-light text-secondary border font-mono-num"><%= bonusRows.length %> baris</span>
-                  </div>
-                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                    <table class="table kov-table align-middle mb-0 searchable-table">
-                      <thead>
-                        <tr>
-                          <% bonusHeaders.forEach((h, i) => { %>
-                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                          <% }); %>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% if (!bonusRows.length) { %>
-                          <tr><td colspan="<%= Math.max(bonusHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data rekap bonus.</td></tr>
-                        <% } %>
-                        <% bonusRows.forEach(row => { %>
-                          <tr>
-                            <% bonusHeaders.forEach((h, i) => { %>
-                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                            <% }); %>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div><!-- /#subBonus -->
-
-              <div class="tab-pane fade" id="subPayroll" role="tabpanel">
-                <div class="kov-card mb-4">
-                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="kov-card-title m-0">Data Payroll</h5>
-                    <span class="badge bg-light text-secondary border font-mono-num"><%= payRows.length %> baris</span>
-                  </div>
-                  <div class="table-responsive kov-scroll-table kov-scroll-sm">
-                    <table class="table kov-table align-middle mb-0 searchable-table">
-                      <thead>
-                        <tr>
-                          <% payHeaders.forEach((h, i) => { %>
-                            <th class="<%= i === 0 ? 'ps-3' : '' %>"><%= h %></th>
-                          <% }); %>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% if (!payRows.length) { %>
-                          <tr><td colspan="<%= Math.max(payHeaders.length, 1) %>" class="kov-empty-cell">Belum ada data payroll tersinkron.</td></tr>
-                        <% } %>
-                        <% payRows.forEach(row => { %>
-                          <tr>
-                            <% payHeaders.forEach((h, i) => { %>
-                              <td class="small <%= i === 0 ? 'ps-3 fw-semibold' : '' %>"><%= row[h] || '—' %></td>
-                            <% }); %>
-                          </tr>
-                        <% }); %>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div><!-- /#subPayroll -->
-            </div>
-          </div>
-
-          <!-- TAB 5: PERSETUJUAN AKUN KARYAWAN (ACC SUPERADMIN) -->
-          <div class="tab-pane fade" id="tabAcc" role="tabpanel">
-            <div class="row g-3 align-items-start">
-              <div class="col-lg-4">
-                <div class="kov-card kov-sticky-side">
-                  <div class="kov-card-header">
-                    <h5 class="kov-card-title m-0">Ajukan / Buat Akun Karyawan</h5>
-                  </div>
-                  <div class="p-3">
-                    <div class="mb-3">
-                      <label class="kov-label" for="accQuickPick">Pilih dari Direktori (Opsional)</label>
-                      <select id="accQuickPick" class="form-select form-select-sm" onchange="quickPickEmployee(this)">
-                        <option value="">-- Isi otomatis dari data karyawan --</option>
-                        <% empList.forEach(emp => {
-                          const hasAcc = accountByEmpKey[`${emp.nama_outlet}::${emp.employee_no}`] || accountByEmpKey[emp.employee_no];
-                          if (!hasAcc) {
-                        %>
-                          <option value="<%= emp.employee_no %>"
-                                  data-nama="<%= emp.nama_resmi || '' %>"
-                                  data-outlet="<%= emp.nama_outlet || '' %>">
-                            #<%= emp.employee_no %> — <%= emp.nama_resmi %> (<%= emp.nama_outlet %>)
-                          </option>
-                        <% } }); %>
-                      </select>
-                    </div>
-                    <form action="/admin/karyawan/account-requests/create" method="POST" id="createEmpAccForm" data-kov-loading>
-                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                      <div class="row g-2 mb-2">
-                        <div class="col-4">
-                          <label class="kov-label" for="accEmpNo">ID *</label>
-                          <input type="text" class="form-control form-control-sm" name="employee_no" id="accEmpNo" placeholder="1" required>
-                        </div>
-                        <div class="col-8">
-                          <label class="kov-label" for="accOutlet">Outlet / Unit *</label>
-                          <input type="text" class="form-control form-control-sm" name="nama_outlet" id="accOutlet" placeholder="WHIMS Sultan Agung" required>
-                        </div>
-                      </div>
-                      <div class="mb-2">
-                        <label class="kov-label" for="accNama">Nama Lengkap *</label>
-                        <input type="text" class="form-control form-control-sm" name="nama" id="accNama" required>
-                      </div>
-                      <div class="mb-2">
-                        <label class="kov-label" for="accUsername">Username Login *</label>
-                        <input type="text" class="form-control form-control-sm" name="username" id="accUsername" placeholder="contoh: richy.1" required>
-                      </div>
-                      <div class="mb-3">
-                        <label class="kov-label" for="accPassword">Password *</label>
-                        <input type="password" class="form-control form-control-sm" name="password" id="accPassword" minlength="6" placeholder="Min. 6 karakter" required>
-                      </div>
-                      <button type="submit" class="btn-kov-primary w-100">
-                        <%= isExactSuper ? 'Buat & Aktifkan Akun (ACC Superadmin)' : 'Ajukan Akun (Menunggu ACC)' %>
-                      </button>
-                    </form>
-                  </div>
-                </div>
-              </div>
-
-              <div class="col-lg-8">
-                <div class="kov-card">
-                  <div class="kov-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="kov-card-title m-0">Antrean &amp; Daftar Akun (<%= accList.length %>)</h5>
-                    <div class="d-flex flex-wrap gap-1" id="accStatusFilterPills">
-                      <button type="button" class="kov-filter-pill active" onclick="setAccQueueFilter('all', this)">Semua</button>
-                      <button type="button" class="kov-filter-pill" onclick="setAccQueueFilter('pending', this)">Pending (<%= pendingCount %>)</button>
-                      <button type="button" class="kov-filter-pill" onclick="setAccQueueFilter('active', this)">Aktif</button>
-                      <button type="button" class="kov-filter-pill" onclick="setAccQueueFilter('rejected', this)">Ditolak</button>
-                    </div>
-                  </div>
-                  <div class="table-responsive">
-                    <table class="table kov-table align-middle mb-0" id="accQueueTable">
-                      <thead>
-                        <tr>
-                          <th class="ps-3">Username</th>
-                          <th>Nama &amp; ID Karyawan</th>
-                          <th>Status ACC</th>
-                          <th class="text-end pe-3">Aksi Superadmin</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <% if (!accList.length) { %>
-                          <tr><td colspan="4" class="kov-empty-cell">Belum ada pengajuan akun portal karyawan.</td></tr>
-                        <% } %>
-                        <% accList.forEach(acc => {
-                          const st = (acc.account_status || 'active').toLowerCase();
-                        %>
-                          <tr class="acc-queue-row" data-status="<%= st %>">
-                            <td class="ps-3 fw-bold font-mono-num">@<%= acc.username %></td>
-                            <td>
-                              <div class="fw-semibold text-dark"><%= acc.nama %></div>
-                              <div class="small text-muted">ID #<%= acc.employee_no || '—' %> &bull; <%= acc.nama_outlet || '—' %></div>
-                            </td>
-                            <td>
-                              <% if (st === 'active') { %>
-                                <span class="status-pill-modern pill-success">Aktif (<%= acc.approved_by || 'superadmin' %>)</span>
-                              <% } else if (st === 'pending') { %>
-                                <span class="status-pill-modern pill-warning">Menunggu ACC</span>
-                              <% } else { %>
-                                <span class="status-pill-modern pill-danger">Ditolak</span>
-                              <% } %>
-                            </td>
-                            <td class="text-end pe-3">
-                              <% if (isExactSuper) { %>
-                                <div class="d-inline-flex gap-1">
-                                  <% if (st !== 'active') { %>
-                                    <form action="/admin/karyawan/account-requests/<%= acc.id %>/approve" method="POST" class="d-inline">
-                                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                      <button type="submit" class="btn-kov-primary btn-kov-sm">ACC</button>
-                                    </form>
-                                  <% } %>
-                                  <% if (st === 'pending') { %>
-                                    <form action="/admin/karyawan/account-requests/<%= acc.id %>/reject" method="POST" class="d-inline">
-                                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                      <button type="submit" class="btn-kov-outline btn-kov-sm text-danger">Tolak</button>
-                                    </form>
-                                  <% } %>
-                                  <form action="/admin/karyawan/account-requests/<%= acc.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Hapus akun @<%= acc.username %>?');">
-                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                    <button type="submit" class="btn-kov-outline btn-kov-sm">Hapus</button>
-                                  </form>
-                                </div>
-                              <% } else { %>
-                                <span class="small text-muted">Khusus Superadmin</span>
-                              <% } %>
-                            </td>
-                          </tr>
-                        <% }); %>
-                        <tr id="accEmptyFilterRow" style="display: none;">
-                          <td colspan="4" class="kov-empty-cell">Tidak ada akun dengan status tersebut.</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
+  <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+    <!-- Top Header -->
+    <header class="kov-topbar">
+      <div class="kov-topbar-left">
+        <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka menu navigasi">
+          <i class="fas fa-bars" aria-hidden="true"></i>
+        </button>
+        <div>
+          <h1 class="kov-topbar-title m-0" style="font-size: 18px; font-weight: 700;">Direktori &amp; Data Master Karyawan</h1>
+          <div class="kov-topbar-breadcrumb text-muted" style="font-size: 12px;">
+            Internal KOV &bull; <%= sum.active_count %> karyawan aktif di <%= ws.outletStats.length %> outlet
+            <% if (sum.resigned_count > 0) { %>&bull; <%= sum.resigned_count %> resign dipisahkan otomatis<% } %>
+            <% if (syncStatus && syncStatus.last_sync_at) { %>
+              &bull; Sync terakhir <span class="font-monospace"><%= String(syncStatus.last_sync_at).replace('T', ' ').slice(0, 16) %></span>
+            <% } %>
           </div>
         </div>
       </div>
-    </main>
-  </div>
 
-  <!-- Quick Modal: Buat Akun Karyawan -->
-  <div class="modal fade" id="modalCreateEmpAccount" tabindex="-1" aria-labelledby="modalCreateEmpAccountLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold" id="modalCreateEmpAccountLabel" style="font-size: 15px;">Buat Akun Portal Karyawan</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-        </div>
-        <form action="/admin/karyawan/account-requests/create" method="POST" data-kov-loading>
+      <div class="kov-topbar-right d-flex flex-wrap align-items-center gap-2">
+        <a href="/admin/absensi" class="btn-kov-outline btn-kov-sm text-decoration-none">
+          <i class="fas fa-clipboard-check" aria-hidden="true"></i>
+          <span>Rekap Absen &amp; Ijin</span>
+        </a>
+        <button type="button" class="btn-kov-outline btn-kov-sm" onclick="openCreateAccountModal()">
+          <i class="fas fa-user-plus" aria-hidden="true"></i>
+          <span>Buat Akun</span>
+        </button>
+        <form action="/api/attendapp/sync" method="POST" class="d-inline" data-kov-loading>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <div class="modal-body">
-            <div class="row g-2 mb-2">
-              <div class="col-4">
-                <label class="kov-label" for="modalEmpNo">ID Karyawan *</label>
-                <input type="text" class="form-control form-control-sm" name="employee_no" id="modalEmpNo" required>
-              </div>
-              <div class="col-8">
-                <label class="kov-label" for="modalOutlet">Outlet / Unit *</label>
-                <input type="text" class="form-control form-control-sm" name="nama_outlet" id="modalOutlet" required>
-              </div>
-            </div>
-            <div class="mb-2">
-              <label class="kov-label" for="modalNama">Nama Lengkap *</label>
-              <input type="text" class="form-control form-control-sm" name="nama" id="modalNama" required>
-            </div>
-            <div class="mb-2">
-              <label class="kov-label" for="modalUsername">Username Login *</label>
-              <input type="text" class="form-control form-control-sm" name="username" id="modalUsername" required>
-            </div>
-            <div class="mb-1">
-              <label class="kov-label" for="modalPassword">Password *</label>
-              <input type="password" class="form-control form-control-sm" name="password" id="modalPassword" minlength="6" placeholder="Minimal 6 karakter" required>
-            </div>
-          </div>
-          <div class="modal-footer border-top">
-            <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-dismiss="modal">Batal</button>
-            <button type="submit" class="btn-kov-primary btn-kov-sm">
-              <%= isExactSuper ? 'Buat & Aktifkan Akun' : 'Ajukan Akun' %>
-            </button>
-          </div>
+          <button type="submit" class="btn-kov-primary btn-kov-sm" data-loading-text="Menyinkronkan...">
+            <i class="fas fa-arrows-rotate" aria-hidden="true"></i>
+            <span>Sinkronkan</span>
+          </button>
         </form>
       </div>
+    </header>
+
+    <div class="kov-workspace-body">
+      <% if (success) { %>
+        <div class="alert alert-success border d-flex align-items-center justify-content-between py-2 px-3 mb-3" style="font-size: 13px; border-radius: 8px;" role="alert">
+          <div><i class="fas fa-circle-check me-2" aria-hidden="true"></i><%= success %></div>
+          <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+      <% } %>
+      <% if (error) { %>
+        <div class="alert alert-danger border d-flex align-items-center justify-content-between py-2 px-3 mb-3" style="font-size: 13px; border-radius: 8px;" role="alert">
+          <div><i class="fas fa-circle-exclamation me-2" aria-hidden="true"></i><%= error %></div>
+          <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+      <% } %>
+
+      <!-- Typographic 4-Metric Strip -->
+      <section class="kw-stat-strip mb-3" aria-label="Ringkasan SDM KOV">
+        <div class="kw-stat-cell active-stat" id="statCellActive" role="button" tabindex="0" onclick="quickFilterMode('active', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickFilterMode('active', this)}">
+          <div class="kw-stat-label">Karyawan Aktif</div>
+          <div class="kw-stat-value" id="kpiActiveCount"><%= sum.active_count %></div>
+          <div class="kw-stat-sub">
+            <%= ws.outletStats.length %> outlet &bull; <%= sum.resigned_count %> resign tidak dicampur
+          </div>
+        </div>
+
+        <div class="kw-stat-cell" id="statCellIncomplete" role="button" tabindex="0" onclick="quickFilterMode('incomplete', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickFilterMode('incomplete', this)}">
+          <div class="kw-stat-label">Kelengkapan Data Core</div>
+          <div class="kw-stat-value" id="kpiCorePct" style="color: <%= sum.avg_core_pct >= 80 ? '#166534' : '#b45309' %>;"><%= sum.avg_core_pct %>%</div>
+          <div class="kw-stat-sub">
+            <strong id="kpiIncompleteCount"><%= sum.active_core_incomplete %></strong> aktif perlu lengkapi HP / NIK / Rekening &rarr;
+          </div>
+        </div>
+
+        <div class="kw-stat-cell" id="statCellSchedule" role="button" tabindex="0" onclick="switchWorkspaceTab('tabSchedule')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchWorkspaceTab('tabSchedule')}">
+          <div class="kw-stat-label">Jadwal Shift Terhubung</div>
+          <div class="kw-stat-value" style="color: #166534;"><%= sum.active_scheduled %></div>
+          <div class="kw-stat-sub">
+            Shift <strong><%= ws.todayLabel %></strong> terbaca bersih &bull; <%= ws.workingHoursCatalog.length %> pola shift
+          </div>
+        </div>
+
+        <div class="kw-stat-cell" id="statCellAccounts" role="button" tabindex="0" onclick="switchWorkspaceTab('tabAcc')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchWorkspaceTab('tabAcc')}">
+          <div class="kw-stat-label">Akun Portal &amp; ACC</div>
+          <div class="kw-stat-value">
+            <%= sum.accounts_active %>
+            <% if (sum.accounts_pending > 0) { %>
+              <span class="kw-pill kw-pill-amber ms-1" style="font-size: 11px; vertical-align: middle;"><%= sum.accounts_pending %> pending</span>
+            <% } %>
+          </div>
+          <div class="kw-stat-sub">
+            Akun aktif di portal &amp; aplikasi native
+          </div>
+        </div>
+      </section>
+
+      <!-- Workspace Navigation Tabs -->
+      <nav class="kw-main-tabs mb-3" role="tablist" aria-label="Area Kerja Karyawan">
+        <button type="button" class="kw-tab-btn active" data-tab="tabDirectory" onclick="switchWorkspaceTab('tabDirectory', this)">
+          <i class="fas fa-users" aria-hidden="true"></i>
+          <span>Direktori Karyawan</span>
+          <span class="kw-tab-count" id="dirTabBadge"><%= sum.active_count %></span>
+        </button>
+
+        <button type="button" class="kw-tab-btn" data-tab="tabSchedule" onclick="switchWorkspaceTab('tabSchedule', this)">
+          <i class="fas fa-calendar-week" aria-hidden="true"></i>
+          <span>Jadwal &amp; Shift</span>
+          <span class="kw-tab-count"><%= ws.cleanSchedules.length %></span>
+        </button>
+
+        <button type="button" class="kw-tab-btn" data-tab="tabPerformance" onclick="switchWorkspaceTab('tabPerformance', this)">
+          <i class="fas fa-award" aria-hidden="true"></i>
+          <span>Evaluasi, Bonus &amp; Payroll</span>
+          <span class="kw-tab-count"><%= ws.cleanPayroll.length %> outlet</span>
+        </button>
+
+        <button type="button" class="kw-tab-btn" data-tab="tabAcc" onclick="switchWorkspaceTab('tabAcc', this)">
+          <i class="fas fa-user-shield" aria-hidden="true"></i>
+          <span>Akun Portal &amp; ACC</span>
+          <span class="kw-tab-count <%= sum.accounts_pending > 0 ? 'warn' : '' %>">
+            <%= sum.accounts_pending > 0 ? sum.accounts_pending + ' pending' : accList.length %>
+          </span>
+        </button>
+      </nav>
+
+      <!-- Shared Smart Filter Surface (used by Directory, Schedule, Performance) -->
+      <div class="kw-sheet mb-3" id="sharedFilterCard">
+        <div class="kw-filter-bar">
+          <div class="kw-filter-row">
+            <div class="kw-search-wrap">
+              <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+              <input type="text" id="kwSearchInput" class="kw-search-input" placeholder="Cari nama, panggilan, divisi, jabatan, NIP, atau rekening..." oninput="onFilterChange()" autocomplete="off">
+              <button type="button" class="kw-search-clear" id="kwSearchClear" onclick="clearSearchInput()" aria-label="Hapus pencarian">
+                <i class="fas fa-times" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <!-- Status Aktif vs Resign -->
+            <div class="kw-seg-group" role="group" aria-label="Filter status kerja">
+              <button type="button" class="kw-seg-btn active" data-emp-status="active" onclick="setEmpStatusFilter('active', this)">
+                Aktif (<%= sum.active_count %>)
+              </button>
+              <button type="button" class="kw-seg-btn" data-emp-status="resigned" onclick="setEmpStatusFilter('resigned', this)">
+                Resign (<%= sum.resigned_count %>)
+              </button>
+              <button type="button" class="kw-seg-btn" data-emp-status="all" onclick="setEmpStatusFilter('all', this)">
+                Semua (<%= sum.total_all %>)
+              </button>
+            </div>
+
+            <!-- Core / Portal Filter -->
+            <select id="kwReadinessFilter" class="form-select form-select-sm" style="width: auto; min-width: 190px; height: 36px; font-size: 12.5px;" onchange="onFilterChange()" aria-label="Filter kelengkapan dan akun">
+              <option value="all">Semua Kelengkapan Data</option>
+              <option value="incomplete">Data Core Belum Lengkap (<%= sum.active_core_incomplete %>)</option>
+              <option value="complete">Data Core Lengkap</option>
+              <option value="no_account">Belum Punya Akun Portal</option>
+              <option value="has_account">Sudah Punya Akun Portal</option>
+            </select>
+
+            <button type="button" class="btn-kov-outline btn-kov-sm" onclick="resetAllFilters()" title="Reset semua filter">
+              <i class="fas fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+          </div>
+
+          <!-- Outlet Quick Chips -->
+          <div class="kw-outlet-strip" role="group" aria-label="Filter outlet">
+            <button type="button" class="kw-chip active" data-outlet="" onclick="setOutletFilter('', this)">
+              Semua Outlet <span class="text-muted">(<%= sum.total_all %>)</span>
+            </button>
+            <% ws.outletStats.forEach((os) => { %>
+              <button type="button" class="kw-chip" data-outlet="<%= os.outlet %>" onclick="setOutletFilter('<%= os.outlet %>', this)">
+                <span><%= os.outlet %></span>
+                <span class="text-muted font-monospace" style="font-size: 11px;"><%= os.active %></span>
+              </button>
+            <% }); %>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===============================================================
+           TAB 1: DIREKTORI KARYAWAN (INTERACTIVE + DRAWER 360)
+           =============================================================== -->
+      <section class="kw-sheet kw-tab-pane" id="tabDirectory">
+        <div class="px-3 py-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #fcfcfb;">
+          <div style="font-size: 12.5px; color: #475569;">
+            Menampilkan <strong id="dirResultCount"><%= sum.active_count %></strong> karyawan &bull;
+            <span class="text-muted">Klik baris mana saja untuk melihat &amp; mengedit <strong>Profil 360°, Shift, Absen &amp; Ijin</strong></span>
+          </div>
+          <div class="small text-muted">
+            Shift hari ini: <strong class="text-dark"><%= ws.todayLabel %></strong>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="kw-table" id="kwDirectoryTable">
+            <thead>
+              <tr>
+                <th>Karyawan</th>
+                <th>Divisi &amp; Jabatan</th>
+                <th>Shift Hari Ini (<%= ws.todayLabel %>)</th>
+                <th>Kelengkapan Core</th>
+                <th>Akun Portal</th>
+                <th class="num">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="kwDirectoryBody">
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">Memuat direktori karyawan...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="kw-pagination-bar" id="dirPagination"></div>
+      </section>
+
+      <!-- ===============================================================
+           TAB 2: JADWAL & SHIFT MINGGUAN (CLEAN NORMALIZED)
+           =============================================================== -->
+      <section class="kw-sheet kw-tab-pane" id="tabSchedule" style="display: none;">
+        <div class="px-3 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #fcfcfb;">
+          <div>
+            <h2 class="m-0 fw-bold" style="font-size: 15px;">Jadwal Shift Mingguan (Data Bersih)</h2>
+            <div class="small text-muted mt-1">
+              Sumber: Jadwal terhubung (<%= ws.cleanSchedules.length %> karyawan)<% if (ws.schedPeriodLabel) { %> &bull; Periode <strong><%= ws.schedPeriodLabel %></strong><% } %> &bull; Kolom <strong style="color: #166534;"><%= ws.todayLabel %></strong> disorot sebagai hari ini
+            </div>
+          </div>
+          <button class="btn-kov-outline btn-kov-sm" type="button" data-bs-toggle="collapse" data-bs-target="#collapseWorkingHoursCatalog" aria-expanded="false">
+            <i class="fas fa-clock" aria-hidden="true"></i>
+            <span>Referensi Jam Shift (<%= ws.workingHoursCatalog.length %>)</span>
+          </button>
+        </div>
+
+        <div class="collapse border-bottom" id="collapseWorkingHoursCatalog" style="background: #fcfcfb;">
+          <div class="p-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <strong style="font-size: 13px;">Katalog Jam Kerja Master per Outlet</strong>
+              <span class="small text-muted"><%= ws.workingHoursCatalog.length %> pola shift unik</span>
+            </div>
+            <div class="table-responsive" style="max-height: 260px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff;">
+              <table class="kw-table">
+                <thead>
+                  <tr>
+                    <th>Outlet</th>
+                    <th>Nama Shift</th>
+                    <th>Kode</th>
+                    <th>Jam Masuk</th>
+                    <th>Jam Pulang</th>
+                    <th>Divisi / Target</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (!ws.workingHoursCatalog.length) { %>
+                    <tr><td colspan="6" class="text-center py-3 text-muted">Belum ada data master jam kerja.</td></tr>
+                  <% } %>
+                  <% ws.workingHoursCatalog.forEach((wh) => { %>
+                    <tr>
+                      <td class="fw-semibold"><%= wh.outlet %></td>
+                      <td><%= wh.nama_jadwal %></td>
+                      <td><span class="kw-pill kw-pill-slate font-monospace"><%= wh.kode || '—' %></span></td>
+                      <td class="font-monospace"><%= wh.jam_masuk %></td>
+                      <td class="font-monospace"><%= wh.jam_pulang %></td>
+                      <td class="small text-muted"><%= wh.target || '—' %></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="kw-table">
+            <thead>
+              <tr>
+                <th>Karyawan</th>
+                <th class="<%= ws.todayCol === 'senin' ? 'kw-today-col' : '' %>">Senin</th>
+                <th class="<%= ws.todayCol === 'selasa' ? 'kw-today-col' : '' %>">Selasa</th>
+                <th class="<%= ws.todayCol === 'rabu' ? 'kw-today-col' : '' %>">Rabu</th>
+                <th class="<%= ws.todayCol === 'kamis' ? 'kw-today-col' : '' %>">Kamis</th>
+                <th class="<%= ws.todayCol === 'jumat' ? 'kw-today-col' : '' %>">Jumat</th>
+                <th class="<%= ws.todayCol === 'sabtu' ? 'kw-today-col' : '' %>">Sabtu</th>
+                <th class="<%= ws.todayCol === 'minggu' ? 'kw-today-col' : '' %>">Minggu</th>
+              </tr>
+            </thead>
+            <tbody id="kwScheduleBody"></tbody>
+          </table>
+        </div>
+        <div class="kw-pagination-bar" id="schedPagination"></div>
+      </section>
+
+      <!-- ===============================================================
+           TAB 3: EVALUASI, BONUS, LEMBUR, CUTI & PAYROLL
+           =============================================================== -->
+      <section class="kw-tab-pane" id="tabPerformance" style="display: none;">
+        <!-- Banner Callout cleanly linking Live Absensi & Ijin -->
+        <div class="kw-sheet p-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #f8faf8;">
+          <div>
+            <div class="fw-bold" style="font-size: 13.5px; color: #0f172a;">
+              Rekap Absen Mesin Realtime, Approval Ijin Surat Dokter &amp; Export Excel/PDF
+            </div>
+            <div class="small text-muted">
+              Ringkasan absen terbaru: <strong><%= recapSum.total_unique %></strong> catatan unik (<%= recapSum.tepat_waktu %> tepat waktu, <%= recapSum.terlambat %> terlambat). Kelola approval &amp; override keterangan di portal Absensi.
+            </div>
+          </div>
+          <a href="/admin/absensi" class="btn-kov-primary btn-kov-sm text-decoration-none">
+            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            <span>Buka Rekap Absensi</span>
+          </a>
+        </div>
+
+        <div class="kw-sheet">
+          <div class="px-3 py-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #fcfcfb;">
+            <div class="kw-seg-group" role="group" aria-label="Pilih sub-laporan kinerja">
+              <button type="button" class="kw-seg-btn active" onclick="switchPerfSub('subEval', this)">
+                Evaluasi Disiplin (<%= ws.cleanEvaluasi.length %>)
+              </button>
+              <button type="button" class="kw-seg-btn" onclick="switchPerfSub('subBonus', this)">
+                Kelayakan Bonus (<%= ws.cleanBonus.length %>)
+              </button>
+              <button type="button" class="kw-seg-btn" onclick="switchPerfSub('subLeaveOt', this)">
+                Lembur (<%= ws.cleanOvertimes.length %>) &amp; Cuti (<%= ws.cleanCuti.length %>)
+              </button>
+              <button type="button" class="kw-seg-btn" onclick="switchPerfSub('subPayroll', this)">
+                Payroll Outlet (<%= ws.cleanPayroll.length %>)
+              </button>
+            </div>
+            <div class="small text-muted" id="perfResultHint">Data sudah dibersihkan dari format AttendApp mentah</div>
+          </div>
+
+          <!-- Sub 1: Evaluasi Disiplin -->
+          <div class="kw-perf-sub" id="subEval">
+            <div class="table-responsive">
+              <table class="kw-table">
+                <thead>
+                  <tr>
+                    <th>Karyawan &amp; Outlet</th>
+                    <th>Catatan Kehadiran</th>
+                    <th>Attitude</th>
+                    <th>Jobdesc</th>
+                    <th>Total Skor</th>
+                    <th>Usulan</th>
+                    <th>Kelayakan</th>
+                  </tr>
+                </thead>
+                <tbody id="kwEvalBody"></tbody>
+              </table>
+            </div>
+            <div class="kw-pagination-bar" id="evalPagination"></div>
+          </div>
+
+          <!-- Sub 2: Bonus -->
+          <div class="kw-perf-sub" id="subBonus" style="display: none;">
+            <div class="table-responsive">
+              <table class="kw-table">
+                <thead>
+                  <tr>
+                    <th>Karyawan &amp; Outlet</th>
+                    <th>Tgl Gabung</th>
+                    <th><%= ws.bonusMeta.prevMonthCol %></th>
+                    <th><%= ws.bonusMeta.currMonthCol %></th>
+                    <th>Ringkasan Alasan</th>
+                  </tr>
+                </thead>
+                <tbody id="kwBonusBody"></tbody>
+              </table>
+            </div>
+            <div class="kw-pagination-bar" id="bonusPagination"></div>
+          </div>
+
+          <!-- Sub 3: Lembur & Cuti -->
+          <div class="kw-perf-sub p-3" id="subLeaveOt" style="display: none;">
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <h3 class="fw-bold mb-2" style="font-size: 14px;">Pengajuan Lembur (<%= ws.cleanOvertimes.length %>)</h3>
+                <div class="border rounded-2 overflow-hidden" style="border-color: var(--kw-border) !important;">
+                  <table class="kw-table">
+                    <thead>
+                      <tr>
+                        <th>Tanggal</th>
+                        <th>Karyawan</th>
+                        <th>Keterangan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <% if (!ws.cleanOvertimes.length) { %>
+                        <tr><td colspan="3" class="text-center py-4 text-muted">Tidak ada pengajuan lembur pada periode sinkronisasi terakhir.</td></tr>
+                      <% } %>
+                      <% ws.cleanOvertimes.forEach((ot) => { %>
+                        <tr class="<%= ot.employee_id ? 'kw-clickable-row' : '' %>" onclick="<%= ot.employee_id ? `openEmpDrawer(${ot.employee_id})` : '' %>">
+                          <td class="font-monospace"><%= ot.tanggal %></td>
+                          <td>
+                            <div class="fw-semibold"><%= ot.karyawan %></div>
+                            <div class="small text-muted"><%= ot.outlet %></div>
+                          </td>
+                          <td><%= ot.keterangan %></td>
+                        </tr>
+                      <% }); %>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <h3 class="fw-bold mb-2" style="font-size: 14px;">Pengajuan Cuti AttendApp (<%= ws.cleanCuti.length %>)</h3>
+                <div class="border rounded-2 overflow-hidden" style="border-color: var(--kw-border) !important;">
+                  <table class="kw-table">
+                    <thead>
+                      <tr>
+                        <th>Karyawan</th>
+                        <th>Tanggal Cuti</th>
+                        <th>Durasi</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <% if (!ws.cleanCuti.length) { %>
+                        <tr><td colspan="4" class="text-center py-4 text-muted">Tidak ada data cuti pada periode sinkronisasi terakhir.</td></tr>
+                      <% } %>
+                      <% ws.cleanCuti.forEach((ct) => { %>
+                        <tr class="<%= ct.employee_id ? 'kw-clickable-row' : '' %>" onclick="<%= ct.employee_id ? `openEmpDrawer(${ct.employee_id})` : '' %>">
+                          <td>
+                            <div class="fw-semibold"><%= ct.nama %></div>
+                            <div class="small text-muted"><%= ct.outlet %> &bull; <%= ct.divisi %></div>
+                          </td>
+                          <td class="font-monospace"><%= ct.tgl_cuti %></td>
+                          <td><%= ct.lama %></td>
+                          <td><span class="kw-pill kw-pill-slate"><%= ct.status %></span></td>
+                        </tr>
+                      <% }); %>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 4: Payroll per Outlet -->
+          <div class="kw-perf-sub" id="subPayroll" style="display: none;">
+            <div class="table-responsive">
+              <table class="kw-table">
+                <thead>
+                  <tr>
+                    <th>Outlet / Badan Usaha</th>
+                    <th>Periode Payroll</th>
+                    <th class="num">Jumlah Karyawan</th>
+                    <th class="num">Peserta BPJS</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (!ws.cleanPayroll.length) { %>
+                    <tr><td colspan="5" class="text-center py-4 text-muted">Belum ada ringkasan payroll tersinkron.</td></tr>
+                  <% } %>
+                  <% ws.cleanPayroll.forEach((pr) => { %>
+                    <tr>
+                      <td class="fw-semibold"><%= pr.outlet %></td>
+                      <td class="font-monospace small"><%= pr.periode %></td>
+                      <td class="num fw-bold font-monospace"><%= pr.jumlah_karyawan %></td>
+                      <td class="num font-monospace"><%= pr.jumlah_bpjs %></td>
+                      <td>
+                        <span class="kw-pill <%= pr.committed.toLowerCase().includes('commit') ? 'kw-pill-pine' : 'kw-pill-slate' %>">
+                          <%= pr.status || pr.committed %>
+                        </span>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           TAB 4: AKUN PORTAL & APPROVAL SUPERADMIN (SSR FOR TESTS + UX)
+           =============================================================== -->
+      <section class="kw-sheet kw-tab-pane" id="tabAcc" style="display: none;">
+        <div class="px-3 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #fcfcfb;">
+          <div>
+            <h2 class="m-0 fw-bold" style="font-size: 15px;">Manajemen Akun Login Karyawan &amp; Approval</h2>
+            <div class="small text-muted mt-1">
+              <% if (isSuper) { %>
+                Anda login sebagai <strong>Super Admin</strong> — dapat langsung menyetujui (ACC), menolak, atau menghapus pengajuan akun karyawan.
+              <% } else { %>
+                Anda dapat mengajukan pembuatan akun baru dari Direktori atau form di bawah; aktivasi menunggu ACC Super Admin.
+              <% } %>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="text" id="accSearchInput" class="form-control form-control-sm" style="width: 210px;" placeholder="Cari username / nama..." oninput="filterAccTable()">
+            <button type="button" class="btn-kov-primary btn-kov-sm" onclick="openCreateAccountModal()">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+              <span>Ajukan Akun Baru</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="kw-table" id="accQueueTable">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Nama &amp; Outlet</th>
+                <th>Status Akun</th>
+                <th>Disetujui Oleh</th>
+                <th class="num">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!accList.length) { %>
+                <tr><td colspan="5" class="text-center py-4 text-muted">Belum ada akun portal karyawan terdaftar.</td></tr>
+              <% } %>
+              <% accList.forEach((acc) => {
+                const st = String(acc.account_status || 'pending').toLowerCase();
+              %>
+                <tr class="acc-queue-row">
+                  <td>
+                    <div class="fw-bold font-monospace">@<%= acc.username %></div>
+                    <div class="small text-muted">ID #<%= acc.employee_no || '—' %></div>
+                  </td>
+                  <td>
+                    <div class="fw-semibold"><%= acc.nama %></div>
+                    <div class="small text-muted"><%= acc.nama_outlet || 'KOV Group' %></div>
+                  </td>
+                  <td>
+                    <% if (st === 'active') { %>
+                      <span class="kw-pill kw-pill-pine">Aktif</span>
+                    <% } else if (st === 'pending') { %>
+                      <span class="kw-pill kw-pill-amber">Menunggu ACC</span>
+                    <% } else { %>
+                      <span class="kw-pill kw-pill-rose">Ditolak</span>
+                    <% } %>
+                  </td>
+                  <td class="small text-muted"><%= acc.approved_by ? ('@' + acc.approved_by) : '—' %></td>
+                  <td class="num">
+                    <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                      <% if (isSuper) { %>
+                        <% if (st !== 'active') { %>
+                          <form action="/admin/karyawan/account-requests/<%= acc.id %>/approve" method="POST" class="d-inline">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="btn-kov-primary btn-kov-sm">ACC</button>
+                          </form>
+                        <% } %>
+                        <% if (st === 'pending') { %>
+                          <form action="/admin/karyawan/account-requests/<%= acc.id %>/reject" method="POST" class="d-inline">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="btn-kov-outline btn-kov-sm text-danger">Tolak</button>
+                          </form>
+                        <% } %>
+                        <form action="/admin/karyawan/account-requests/<%= acc.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Hapus akun @<%= acc.username %>?');">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <button type="submit" class="btn-kov-outline btn-kov-sm">Hapus</button>
+                        </form>
+                      <% } else { %>
+                        <span class="small text-muted">Menunggu Super Admin</span>
+                      <% } %>
+                    </div>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
+  </main>
+</div>
+
+<!-- ===============================================================
+     SLIDE-OVER DRAWER: DETAIL 360° KARYAWAN + EDIT CORE INLINE
+     =============================================================== -->
+<div class="kw-drawer-backdrop" id="empDrawerBackdrop" onclick="closeEmpDrawer()"></div>
+<aside class="kw-drawer" id="empDrawer" aria-hidden="true" aria-labelledby="drawerEmpName" role="dialog">
+  <div class="kw-drawer-head">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+      <div class="kw-avatar" id="drawerAvatar" style="width: 44px; height: 44px; font-size: 15px; background: #f0fdf4; color: #166534; border-color: #bbf7d0;">--</div>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h2 class="m-0 fw-bold text-truncate" id="drawerEmpName" style="font-size: 16px;">Detail Karyawan</h2>
+          <span id="drawerEmpStatusBadge"></span>
+        </div>
+        <div class="small text-muted mt-1" id="drawerEmpMeta">—</div>
+      </div>
+    </div>
+    <button type="button" class="btn-close mt-1" onclick="closeEmpDrawer()" aria-label="Tutup panel detail"></button>
   </div>
 
-  <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-  <script>
-    var currentAccQueueFilter = 'all';
-    var currentRecapStatusFilter = 'all';
+  <div class="kw-drawer-tabs" role="tablist">
+    <button type="button" class="kw-drawer-tab active" data-dtab="dTabProfile" onclick="switchDrawerTab('dTabProfile', this)">Profil &amp; Edit Core</button>
+    <button type="button" class="kw-drawer-tab" data-dtab="dTabSchedule" onclick="switchDrawerTab('dTabSchedule', this)">Jadwal Shift (7 Hari)</button>
+    <button type="button" class="kw-drawer-tab" data-dtab="dTabAttendance" onclick="switchDrawerTab('dTabAttendance', this)">Absen &amp; Ijin</button>
+    <button type="button" class="kw-drawer-tab" data-dtab="dTabEval" onclick="switchDrawerTab('dTabEval', this)">Evaluasi &amp; Bonus</button>
+  </div>
 
-    function setEmpViewMode(mode) {
-      const tableWrap = document.getElementById('empTableWrap');
-      const cardGrid = document.getElementById('empCardGrid');
-      const btnT = document.getElementById('btnEmpViewTable');
-      const btnG = document.getElementById('btnEmpViewGrid');
-      if (mode === 'grid') {
-        if (tableWrap) tableWrap.style.display = 'none';
-        if (cardGrid) cardGrid.style.display = '';
-        if (btnT) btnT.classList.remove('active');
-        if (btnG) btnG.classList.add('active');
-      } else {
-        if (tableWrap) tableWrap.style.display = '';
-        if (cardGrid) cardGrid.style.display = 'none';
-        if (btnT) btnT.classList.add('active');
-        if (btnG) btnG.classList.remove('active');
-      }
-    }
+  <div class="kw-drawer-body">
+    <div id="drawerLoading" class="text-center py-5 text-muted" style="display: none;">
+      <i class="fas fa-spinner fa-spin fa-lg mb-2" aria-hidden="true"></i>
+      <div class="small">Memuat data 360° karyawan...</div>
+    </div>
 
-    function setRecapViewMode(mode) {
-      const grid = document.getElementById('autoRecapGrid');
-      const tableWrap = document.getElementById('autoRecapTableWrap');
-      const btnG = document.getElementById('btnRecapViewGrid');
-      const btnT = document.getElementById('btnRecapViewTable');
-      if (mode === 'table') {
-        if (grid) grid.style.display = 'none';
-        if (tableWrap) tableWrap.style.display = '';
-        if (btnG) btnG.classList.remove('active');
-        if (btnT) btnT.classList.add('active');
-      } else {
-        if (grid) grid.style.display = '';
-        if (tableWrap) tableWrap.style.display = 'none';
-        if (btnG) btnG.classList.add('active');
-        if (btnT) btnT.classList.remove('active');
-      }
-    }
+    <div id="drawerError" class="alert alert-danger small" style="display: none;"></div>
 
-    function setRecapStatusFilter(status, btn) {
-      currentRecapStatusFilter = status;
-      document.querySelectorAll('#recapStatusFilterPills .kov-filter-pill').forEach(p => p.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      applyAllFilters();
-    }
+    <!-- Drawer Tab 1: Profile & Inline Edit -->
+    <div id="dTabProfile" class="kw-drawer-pane">
+      <div class="p-3 border rounded-2 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #f8fafc; border-color: var(--kw-border) !important;">
+        <div>
+          <div class="small fw-semibold text-dark">Akun Portal &amp; Aplikasi Absen</div>
+          <div class="small text-muted" id="drawerPortalAccountText">—</div>
+        </div>
+        <div id="drawerPortalAccountAction"></div>
+      </div>
 
-    function switchTab(id) {
-      const btn = document.getElementById(id + '-tab');
-      if (btn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(btn).show();
-    }
+      <form id="drawerEditProfileForm" onsubmit="saveDrawerProfile(event)">
+        <input type="hidden" id="editEmpId">
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1" for="editEmpNoHp">No HP / WhatsApp</label>
+            <input type="text" class="form-control form-control-sm" id="editEmpNoHp" placeholder="08xxxxxxxxxx">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1" for="editEmpEmail">Email</label>
+            <input type="email" class="form-control form-control-sm" id="editEmpEmail" placeholder="nama@email.com">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1" for="editEmpNik">NIK KTP (16 digit)</label>
+            <input type="text" class="form-control form-control-sm font-monospace" id="editEmpNik" maxlength="16" placeholder="16 digit NIK">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1" for="editEmpBirth">Tanggal Lahir</label>
+            <input type="date" class="form-control form-control-sm" id="editEmpBirth">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1" for="editEmpBank">Bank</label>
+            <input type="text" class="form-control form-control-sm" id="editEmpBank" placeholder="BCA / Mandiri / BRI">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1" for="editEmpNoRek">No Rekening</label>
+            <input type="text" class="form-control form-control-sm font-monospace" id="editEmpNoRek" placeholder="Nomor rekening">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1" for="editEmpNamaRek">Atas Nama Rekening</label>
+            <input type="text" class="form-control form-control-sm" id="editEmpNamaRek" placeholder="Sesuai buku tabungan">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1" for="editEmpDivisi">Divisi</label>
+            <input type="text" class="form-control form-control-sm" id="editEmpDivisi">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1" for="editEmpJabatan">Jabatan / Posisi</label>
+            <input type="text" class="form-control form-control-sm" id="editEmpJabatan">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold mb-1" for="editEmpAddress">Alamat Domisili</label>
+            <textarea class="form-control form-control-sm" id="editEmpAddress" rows="2"></textarea>
+          </div>
+        </div>
 
-    function buildUsernameSlug(nama, empNo) {
-      const slug = String(nama || '').toLowerCase().replace(/\([^)]*\)/g, '').trim().split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
-      return (slug || 'karyawan') + '.' + String(empNo || '1').trim();
-    }
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
+          <div class="small text-muted" id="drawerHrExtraMeta">—</div>
+          <button type="submit" class="btn-kov-primary btn-kov-sm" id="btnSaveDrawerProfile">
+            <i class="fas fa-floppy-disk" aria-hidden="true"></i>
+            <span>Simpan ke Core</span>
+          </button>
+        </div>
+      </form>
+    </div>
 
-    function openCreateAccountModal(empNo, nama, outlet) {
-      const modalEl = document.getElementById('modalCreateEmpAccount');
-      document.getElementById('modalEmpNo').value = empNo || '';
-      document.getElementById('modalNama').value = nama || '';
-      document.getElementById('modalOutlet').value = outlet || '';
-      document.getElementById('modalUsername').value = (empNo || nama) ? buildUsernameSlug(nama, empNo) : '';
-      document.getElementById('modalPassword').value = '';
-      if (modalEl && window.bootstrap) {
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        setTimeout(() => document.getElementById(empNo ? 'modalPassword' : 'modalEmpNo').focus(), 200);
-      }
-    }
+    <!-- Drawer Tab 2: Weekly Schedule -->
+    <div id="dTabSchedule" class="kw-drawer-pane" style="display: none;">
+      <div class="small text-muted mb-2">Pola jadwal mingguan dan jam shift aktual karyawan ini:</div>
+      <div class="kw-schedule-grid" id="drawerScheduleGrid"></div>
+    </div>
 
-    function quickPickEmployee(selectEl) {
-      const opt = selectEl.options[selectEl.selectedIndex];
-      if (!opt || !opt.value) return;
-      const empNo = opt.value;
-      const nama = opt.getAttribute('data-nama') || '';
-      const outlet = opt.getAttribute('data-outlet') || '';
-      document.getElementById('accEmpNo').value = empNo;
-      document.getElementById('accNama').value = nama;
-      document.getElementById('accOutlet').value = outlet;
-      document.getElementById('accUsername').value = buildUsernameSlug(nama, empNo);
-      document.getElementById('accPassword').focus();
-    }
+    <!-- Drawer Tab 3: Recent Attendance & Permissions -->
+    <div id="dTabAttendance" class="kw-drawer-pane" style="display: none;">
+      <h3 class="fw-bold mb-2" style="font-size: 13.5px;">Pengajuan Ijin &amp; Keterlambatan</h3>
+      <div id="drawerPermissionsList" class="mb-4"></div>
 
-    function syncKeywordSearch(val) {
-      const topInput = document.getElementById('empSearchInput');
-      const barInput = document.getElementById('filterKeyword');
-      if (topInput && topInput.value !== val) topInput.value = val;
-      if (barInput && barInput.value !== val) barInput.value = val;
-      applyAllFilters();
-    }
+      <h3 class="fw-bold mb-2" style="font-size: 13.5px;">Log Rekap Absen Terbaru (14 Hari)</h3>
+      <div id="drawerAttendanceList"></div>
+    </div>
 
-    var empCurrentPage = 1;
-    var empPerPage = 25;
+    <!-- Drawer Tab 4: Eval & Bonus -->
+    <div id="dTabEval" class="kw-drawer-pane" style="display: none;">
+      <div id="drawerEvalCard"></div>
+    </div>
+  </div>
+</aside>
 
-    function setEmpPage(p) {
-      empCurrentPage = Math.max(1, p);
-      renderEmpPagination();
-    }
+<!-- Modal Buat Akun Karyawan -->
+<div class="modal fade" id="modalCreateEmpAccount" tabindex="-1" aria-labelledby="modalCreateEmpAccountLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 12px; border: 1px solid #e2e8f0;">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="modalCreateEmpAccountLabel" style="font-size: 15px;">Buat Akun Login Karyawan</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <form action="/admin/karyawan/account-requests/create" method="POST" data-kov-loading>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="employee_id" id="modalEmpId" value="">
+        <div class="modal-body">
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <label class="form-label small fw-semibold" for="modalEmpNo">ID / PIN</label>
+              <input type="text" class="form-control form-control-sm font-monospace" name="employee_no" id="modalEmpNo" placeholder="PIN">
+            </div>
+            <div class="col-8">
+              <label class="form-label small fw-semibold" for="modalEmpOutlet">Outlet</label>
+              <input type="text" class="form-control form-control-sm" name="nama_outlet" id="modalEmpOutlet" placeholder="Nama Outlet">
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold" for="modalEmpNama">Nama Lengkap *</label>
+            <input type="text" class="form-control form-control-sm" name="nama" id="modalEmpNama" required>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="modalEmpUsername">Username Login *</label>
+              <input type="text" class="form-control form-control-sm font-monospace" name="username" id="modalEmpUsername" required autocomplete="off">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="modalEmpPassword">Password Awal (min 6) *</label>
+              <input type="password" class="form-control form-control-sm" name="password" id="modalEmpPassword" minlength="6" value="kov12345" required>
+            </div>
+          </div>
+          <div class="small text-muted mt-2">
+            <% if (isSuper) { %>
+              Sebagai Super Admin, akun yang dibuat akan <strong>langsung aktif</strong>.
+            <% } else { %>
+              Pengajuan ini berstatus <strong>Menunggu ACC Super Admin</strong> sebelum karyawan bisa login.
+            <% } %>
+          </div>
+        </div>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn-kov-outline btn-kov-sm" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn-kov-primary btn-kov-sm" data-loading-text="Memproses...">
+            <%= isSuper ? 'Buat & Aktifkan' : 'Ajukan ke Super Admin' %>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 
-    function changeEmpPerPage(val) {
-      empPerPage = parseInt(val, 10) || 25;
-      empCurrentPage = 1;
-      renderEmpPagination();
-    }
+<div class="kw-toast-float" id="kwToast" role="status" aria-live="polite"></div>
 
-    function renderEmpPagination() {
-      const empRows = Array.from(document.querySelectorAll('#empDirectoryTable tbody tr.emp-directory-row'));
-      const empCards = Array.from(document.querySelectorAll('#empCardGrid .emp-card-item'));
-      const matchedIndices = [];
-      empRows.forEach((tr, idx) => {
-        if (tr.getAttribute('data-filter-match') !== '0') matchedIndices.push(idx);
-      });
-      const total = matchedIndices.length;
-      const totalPages = Math.max(1, Math.ceil(total / empPerPage));
-      if (empCurrentPage > totalPages) empCurrentPage = totalPages;
-      const startIdx = (empCurrentPage - 1) * empPerPage;
-      const endIdx = startIdx + empPerPage;
-      const visibleSet = new Set(matchedIndices.slice(startIdx, endIdx));
+<script id="kwEmployeesJson" type="application/json"><%- safeJson(ws.employees) %></script>
+<script id="kwSchedulesJson" type="application/json"><%- safeJson(ws.cleanSchedules) %></script>
+<script id="kwEvalJson" type="application/json"><%- safeJson(ws.cleanEvaluasi) %></script>
+<script id="kwBonusJson" type="application/json"><%- safeJson(ws.cleanBonus) %></script>
 
-      empRows.forEach((tr, idx) => {
-        tr.style.display = visibleSet.has(idx) ? '' : 'none';
-      });
-      empCards.forEach((card, idx) => {
-        card.style.display = visibleSet.has(idx) ? '' : 'none';
-      });
+<script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="/assets/js/kov-toast.js"></script>
+<script>
+  const CSRF_TOKEN = <%- safeJson(csrfToken || '') %>;
+  const TODAY_COL = <%- safeJson(ws.todayCol || 'senin') %>;
+  const PAGE_SIZE = 25;
 
-      const info = document.getElementById('empPageInfo');
-      if (info) {
-        if (total === 0) info.textContent = '0 karyawan cocok';
-        else info.textContent = `Menampilkan ${startIdx + 1}–${Math.min(endIdx, total)} dari ${total} karyawan`;
-      }
-      const numEl = document.getElementById('empPageNum');
-      if (numEl) numEl.textContent = `${empCurrentPage} / ${totalPages}`;
-      const prevBtn = document.getElementById('btnEmpPrev');
-      const nextBtn = document.getElementById('btnEmpNext');
-      if (prevBtn) prevBtn.disabled = empCurrentPage <= 1;
-      if (nextBtn) nextBtn.disabled = empCurrentPage >= totalPages;
-    }
+  const AVATAR_TONES = [
+    { bg: '#f0fdf4', fg: '#166534', bd: '#bbf7d0' },
+    { bg: '#eff6ff', fg: '#1d4ed8', bd: '#bfdbfe' },
+    { bg: '#fefce8', fg: '#a16207', bd: '#fef08a' },
+    { bg: '#fdf2f8', fg: '#be185d', bd: '#fbcfe8' },
+    { bg: '#f5f3ff', fg: '#6d28d9', bd: '#ddd6fe' },
+    { bg: '#ecfeff', fg: '#0e7490', bd: '#a5f3fc' }
+  ];
 
-    function applyAllFilters() {
-      const q = (document.getElementById('filterKeyword')?.value || '').toLowerCase().trim();
-      const outlet = (document.getElementById('filterOutlet')?.value || '').toLowerCase().trim();
-      const divisi = (document.getElementById('filterDivisi')?.value || '').toLowerCase().trim();
-      const accStatus = (document.getElementById('filterAccStatus')?.value || '').toLowerCase().trim();
+  const ALL_EMPS = JSON.parse(document.getElementById('kwEmployeesJson').textContent || '[]');
+  const ALL_SCHED = JSON.parse(document.getElementById('kwSchedulesJson').textContent || '[]');
+  const ALL_EVAL = JSON.parse(document.getElementById('kwEvalJson').textContent || '[]');
+  const ALL_BONUS = JSON.parse(document.getElementById('kwBonusJson').textContent || '[]');
 
-      // 1. Filter Employee Directory (Table + Grid) with Pagination
-      let empVisible = 0;
-      const empRows = document.querySelectorAll('#empDirectoryTable tbody tr.emp-directory-row');
-      empRows.forEach(tr => {
-        const textMatch = !q || tr.innerText.toLowerCase().includes(q);
-        const outletMatch = !outlet || (tr.getAttribute('data-outlet') || '') === outlet;
-        const divisiMatch = !divisi || (tr.getAttribute('data-divisi') || '') === divisi;
-        const accMatch = !accStatus || (tr.getAttribute('data-acc-status') || '') === accStatus;
-        const show = textMatch && outletMatch && divisiMatch && accMatch;
-        tr.setAttribute('data-filter-match', show ? '1' : '0');
-        if (show) empVisible++;
-      });
-      empCurrentPage = 1;
-      renderEmpPagination();
-      const badge = document.getElementById('empVisibleBadge');
-      if (badge) badge.textContent = empVisible + ' karyawan';
-      const empEmpty = document.getElementById('empEmptyFilterRow');
-      if (empEmpty) empEmpty.style.display = (empRows.length > 0 && empVisible === 0) ? '' : 'none';
-      const empGridEmpty = document.getElementById('empGridEmptyFilter');
-      if (empGridEmpty) empGridEmpty.style.display = (empRows.length > 0 && empVisible === 0) ? '' : 'none';
+  const state = {
+    tab: 'tabDirectory',
+    perfSub: 'subEval',
+    search: '',
+    empStatus: 'active',
+    outlet: '',
+    readiness: 'all',
+    pages: { dir: 1, sched: 1, eval: 1, bonus: 1 }
+  };
 
-      // 2. Filter Auto Rekap Absen Mesin (Grid Kotak + Table)
-      const tanggalAbsen = (document.getElementById('filterTanggalAbsen')?.value || '').trim();
-      let recapVisible = 0;
-      const recapCards = document.querySelectorAll('#autoRecapGrid .auto-recap-card');
-      recapCards.forEach(card => {
-        const textMatch = !q || card.innerText.toLowerCase().includes(q);
-        const outletMatch = !outlet || (card.getAttribute('data-outlet') || '') === outlet;
-        const divisiMatch = !divisi || (card.getAttribute('data-divisi') || '') === divisi;
-        const statusMatch = currentRecapStatusFilter === 'all' || (card.getAttribute('data-recap-status') || '') === currentRecapStatusFilter;
-        const dateMatch = !tanggalAbsen || (card.getAttribute('data-tanggal') || '') === tanggalAbsen;
-        const show = textMatch && outletMatch && divisiMatch && statusMatch && dateMatch;
-        card.style.display = show ? '' : 'none';
-        if (show) recapVisible++;
-      });
-      const recapRows = document.querySelectorAll('#autoRecapTable tbody tr.auto-recap-row');
-      recapRows.forEach(tr => {
-        const textMatch = !q || tr.innerText.toLowerCase().includes(q);
-        const outletMatch = !outlet || (tr.getAttribute('data-outlet') || '') === outlet;
-        const divisiMatch = !divisi || (tr.getAttribute('data-divisi') || '') === divisi;
-        const statusMatch = currentRecapStatusFilter === 'all' || (tr.getAttribute('data-recap-status') || '') === currentRecapStatusFilter;
-        const dateMatch = !tanggalAbsen || (tr.getAttribute('data-tanggal') || '') === tanggalAbsen;
-        tr.style.display = (textMatch && outletMatch && divisiMatch && statusMatch && dateMatch) ? '' : 'none';
-      });
-      const recapBadge = document.getElementById('autoRecapVisibleBadge');
-      if (recapBadge) recapBadge.textContent = recapVisible + ' rekap unik';
-      const recapEmpty = document.getElementById('autoRecapEmptyFilterRow');
-      if (recapEmpty) recapEmpty.style.display = (recapRows.length > 0 && recapVisible === 0) ? '' : 'none';
-      const recapGridEmpty = document.getElementById('autoRecapGridEmptyFilter');
-      if (recapGridEmpty) recapGridEmpty.style.display = (recapCards.length > 0 && recapVisible === 0) ? '' : 'none';
+  function escHtml(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
-      // 3. Filter other searchable tables (Jadwal, AttendApp Absensi, Lembur, Cuti, Evaluasi)
-      document.querySelectorAll('.searchable-table tbody tr').forEach(tr => {
-        if (tr.querySelector('.kov-empty-cell')) return;
-        const rowText = tr.innerText.toLowerCase();
-        const textMatch = !q || rowText.includes(q);
-        const outletMatch = !outlet || rowText.includes(outlet);
-        const divisiMatch = !divisi || rowText.includes(divisi);
-        tr.style.display = (textMatch && outletMatch && divisiMatch) ? '' : 'none';
-      });
+  function initialsOf(name) {
+    const clean = String(name || '').replace(/\([^)]*\)/g, '').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'KV';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
 
-      // 4. Filter ACC Queue Table
-      filterAccQueueTable(q);
-    }
+  function avatarToneFor(name) {
+    let hash = 0;
+    const s = String(name || 'KOV');
+    for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash) + s.charCodeAt(i);
+    return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+  }
 
-    function setAccQueueFilter(status, btn) {
-      currentAccQueueFilter = status;
-      document.querySelectorAll('#accStatusFilterPills .kov-filter-pill').forEach(p => p.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      filterAccQueueTable((document.getElementById('filterKeyword')?.value || '').toLowerCase().trim());
-    }
+  function showToast(msg, isErr = false) {
+    const el = document.getElementById('kwToast');
+    el.innerHTML = `<i class="fas ${isErr ? 'fa-circle-exclamation text-danger' : 'fa-circle-check text-success'}" aria-hidden="true"></i><span>${escHtml(msg)}</span>`;
+    el.classList.add('show');
+    clearTimeout(window.__kwToastTimer);
+    window.__kwToastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+  }
 
-    function filterAccQueueTable(q) {
-      let visible = 0;
-      const rows = document.querySelectorAll('#accQueueTable tbody tr.acc-queue-row');
-      rows.forEach(tr => {
-        const st = tr.getAttribute('data-status') || '';
-        const stMatch = currentAccQueueFilter === 'all' || st === currentAccQueueFilter;
-        const textMatch = !q || tr.innerText.toLowerCase().includes(q);
-        const show = stMatch && textMatch;
-        tr.style.display = show ? '' : 'none';
-        if (show) visible++;
-      });
-      const empty = document.getElementById('accEmptyFilterRow');
-      if (empty) empty.style.display = (rows.length > 0 && visible === 0) ? '' : 'none';
-    }
-
-    function resetAllFilters() {
-      syncKeywordSearch('');
-      const outletEl = document.getElementById('filterOutlet');
-      const divisiEl = document.getElementById('filterDivisi');
-      const accEl = document.getElementById('filterAccStatus');
-      const tglEl = document.getElementById('filterTanggalAbsen');
-      if (outletEl) outletEl.value = '';
-      if (divisiEl) divisiEl.value = '';
-      if (accEl) accEl.value = '';
-      if (tglEl) tglEl.value = '';
-      currentRecapStatusFilter = 'all';
-      document.querySelectorAll('#recapStatusFilterPills .kov-filter-pill').forEach((p, idx) => p.classList.toggle('active', idx === 0));
-      applyAllFilters();
-    }
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof applyAllFilters === 'function') applyAllFilters();
+  function switchWorkspaceTab(tabId, btnEl) {
+    state.tab = tabId;
+    document.querySelectorAll('.kw-tab-pane').forEach((p) => {
+      p.style.display = p.id === tabId ? '' : 'none';
     });
-  </script>
-  <script src="/assets/vendor/apexcharts/apexcharts.min.js"></script>
-  <script>
-    (function initKovApexCharts() {
-      if (typeof ApexCharts === 'undefined') return;
-      const fontStack = "'Plus Jakarta Sans', 'Inter', sans-serif";
-      const apexInstances = [];
+    document.querySelectorAll('.kw-tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-tab') === tabId);
+    });
+    const sharedFilter = document.getElementById('sharedFilterCard');
+    if (sharedFilter) {
+      sharedFilter.style.display = tabId === 'tabAcc' ? 'none' : '';
+    }
+    if (tabId === 'tabDirectory') renderDirectory();
+    if (tabId === 'tabSchedule') renderSchedule();
+    if (tabId === 'tabPerformance') renderPerformance();
+  }
 
-      // 0. Sebaran Karyawan per Outlet (Tab 1)
-      const empRawEl = document.getElementById('empChartData');
-      const empEl = document.getElementById('chartEmpOutlet');
-      if (empRawEl && empEl) {
-        try {
-          const empPayload = JSON.parse(empRawEl.textContent || '{}');
-          const empOuts = empPayload.outlets || [];
-          const c0 = new ApexCharts(empEl, {
-            series: [{ name: 'Karyawan', data: empOuts.length ? empOuts.map(o => o.count) : [0] }],
-            chart: { type: 'bar', height: 210, toolbar: { show: false }, fontFamily: fontStack },
-            plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: '58%' } },
-            colors: ['#166534'],
-            dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 700 } },
-            xaxis: { categories: empOuts.length ? empOuts.map(o => o.outlet) : ['Belum ada data'], labels: { style: { colors: '#64748b', fontSize: '11px' } } },
-            yaxis: { labels: { style: { colors: '#1e293b', fontSize: '11.5px', fontWeight: 600 }, maxWidth: 160 } },
-            grid: { borderColor: '#f1f5f9', strokeDashArray: 4 },
-            tooltip: { theme: 'dark' }
-          });
-          c0.render();
-          apexInstances.push(c0);
-        } catch {}
+  function switchPerfSub(subId, btnEl) {
+    state.perfSub = subId;
+    document.querySelectorAll('.kw-perf-sub').forEach((s) => {
+      s.style.display = s.id === subId ? '' : 'none';
+    });
+    if (btnEl) {
+      btnEl.parentElement.querySelectorAll('.kw-seg-btn').forEach((b) => b.classList.remove('active'));
+      btnEl.classList.add('active');
+    }
+    renderPerformance();
+  }
+
+  function setEmpStatusFilter(status, btnEl) {
+    state.empStatus = status;
+    state.pages.dir = 1;
+    state.pages.sched = 1;
+    document.querySelectorAll('[data-emp-status]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-emp-status') === status);
+    });
+    renderCurrentView();
+  }
+
+  function setOutletFilter(outlet, btnEl) {
+    state.outlet = outlet;
+    Object.keys(state.pages).forEach((k) => { state.pages[k] = 1; });
+    document.querySelectorAll('.kw-chip[data-outlet]').forEach((c) => {
+      c.classList.toggle('active', c.getAttribute('data-outlet') === outlet);
+    });
+    renderCurrentView();
+  }
+
+  function quickFilterMode(mode, cellEl) {
+    document.querySelectorAll('.kw-stat-cell').forEach((c) => c.classList.remove('active-stat'));
+    if (cellEl) cellEl.classList.add('active-stat');
+    switchWorkspaceTab('tabDirectory');
+    if (mode === 'active') {
+      state.readiness = 'all';
+      document.getElementById('kwReadinessFilter').value = 'all';
+      setEmpStatusFilter('active');
+    } else if (mode === 'incomplete') {
+      state.readiness = 'incomplete';
+      document.getElementById('kwReadinessFilter').value = 'incomplete';
+      setEmpStatusFilter('active');
+    }
+  }
+
+  function onFilterChange() {
+    const inp = document.getElementById('kwSearchInput');
+    state.search = String(inp.value || '').trim().toLowerCase();
+    document.getElementById('kwSearchClear').style.display = state.search ? 'block' : 'none';
+    state.readiness = document.getElementById('kwReadinessFilter').value || 'all';
+    Object.keys(state.pages).forEach((k) => { state.pages[k] = 1; });
+    renderCurrentView();
+  }
+
+  function clearSearchInput() {
+    document.getElementById('kwSearchInput').value = '';
+    onFilterChange();
+  }
+
+  function resetAllFilters() {
+    document.getElementById('kwSearchInput').value = '';
+    document.getElementById('kwReadinessFilter').value = 'all';
+    state.search = '';
+    state.readiness = 'all';
+    state.outlet = '';
+    state.empStatus = 'active';
+    Object.keys(state.pages).forEach((k) => { state.pages[k] = 1; });
+    document.getElementById('kwSearchClear').style.display = 'none';
+    document.querySelectorAll('[data-emp-status]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-emp-status') === 'active');
+    });
+    document.querySelectorAll('.kw-chip[data-outlet]').forEach((c) => {
+      c.classList.toggle('active', c.getAttribute('data-outlet') === '');
+    });
+    renderCurrentView();
+  }
+
+  function renderCurrentView() {
+    if (state.tab === 'tabDirectory') renderDirectory();
+    else if (state.tab === 'tabSchedule') renderSchedule();
+    else if (state.tab === 'tabPerformance') renderPerformance();
+  }
+
+  function matchesCommonFilter(item, isEmployeeList = false) {
+    if (state.outlet && String(item.nama_outlet || item.outlet || '').toLowerCase() !== state.outlet.toLowerCase()) {
+      return false;
+    }
+    if (isEmployeeList || typeof item.is_resigned === 'boolean') {
+      if (state.empStatus === 'active' && item.is_resigned) return false;
+      if (state.empStatus === 'resigned' && !item.is_resigned) return false;
+    }
+    if (isEmployeeList && state.readiness !== 'all') {
+      if (state.readiness === 'incomplete' && item.completeness?.isComplete) return false;
+      if (state.readiness === 'complete' && !item.completeness?.isComplete) return false;
+      if (state.readiness === 'no_account' && item.portal_account) return false;
+      if (state.readiness === 'has_account' && !item.portal_account) return false;
+    }
+    if (state.search) {
+      const hay = [
+        item.nama_resmi || item.nama || '',
+        item.nama_outlet || item.outlet || '',
+        item.divisi || '',
+        item.jabatan || '',
+        item.employee_no || '',
+        item.no_rekening || '',
+        item.portal_account?.username || ''
+      ].join(' ').toLowerCase();
+      if (!hay.includes(state.search)) return false;
+    }
+    return true;
+  }
+
+  function renderPagination(elId, totalItems, currentPage, pageKey) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+    const safePage = Math.min(Math.max(1, currentPage), totalPages);
+    const startIdx = totalItems ? (safePage - 1) * PAGE_SIZE + 1 : 0;
+    const endIdx = Math.min(totalItems, safePage * PAGE_SIZE);
+    el.innerHTML = `
+      <div>Menampilkan <strong>${startIdx}–${endIdx}</strong> dari <strong>${totalItems}</strong> baris</div>
+      <div class="d-flex align-items-center gap-1">
+        <button type="button" class="btn-kov-outline btn-kov-sm" ${safePage <= 1 ? 'disabled' : ''} onclick="goToPage('${pageKey}', ${safePage - 1})">&lsaquo; Sebelumnya</button>
+        <span class="px-2 font-monospace">Hal ${safePage} / ${totalPages}</span>
+        <button type="button" class="btn-kov-outline btn-kov-sm" ${safePage >= totalPages ? 'disabled' : ''} onclick="goToPage('${pageKey}', ${safePage + 1})">Berikutnya &rsaquo;</button>
+      </div>
+    `;
+  }
+
+  function goToPage(pageKey, pageNum) {
+    state.pages[pageKey] = Math.max(1, pageNum);
+    renderCurrentView();
+  }
+
+  function renderDirectory() {
+    const filtered = ALL_EMPS.filter((e) => matchesCommonFilter(e, true));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (state.pages.dir > totalPages) state.pages.dir = totalPages;
+    const slice = filtered.slice((state.pages.dir - 1) * PAGE_SIZE, state.pages.dir * PAGE_SIZE);
+
+    document.getElementById('dirResultCount').textContent = filtered.length;
+    document.getElementById('dirTabBadge').textContent = filtered.length;
+
+    const tbody = document.getElementById('kwDirectoryBody');
+    if (!slice.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5 text-muted">Tidak ada karyawan yang cocok dengan filter saat ini.</td></tr>';
+      renderPagination('dirPagination', 0, 1, 'dir');
+      return;
+    }
+
+    tbody.innerHTML = slice.map((e) => {
+      const tone = avatarToneFor(e.nama_resmi);
+      const comp = e.completeness || { pct: 0, missing: [], isComplete: false };
+      const barColor = comp.pct >= 80 ? '#166534' : (comp.pct >= 40 ? '#d97706' : '#dc2626');
+      const shiftHtml = e.today_shift
+        ? (e.today_shift === 'OFF'
+            ? '<span class="kw-pill kw-pill-slate">OFF / Libur</span>'
+            : `<div><span class="kw-pill kw-pill-pine">${escHtml(e.today_shift)}</span>${e.today_hours ? `<div class="small text-muted font-monospace mt-1">${escHtml(e.today_hours)}</div>` : ''}</div>`)
+        : '<span class="text-muted">—</span>';
+
+      let accHtml = `<button type="button" class="btn-kov-outline btn-kov-sm" onclick="event.stopPropagation(); openCreateAccountFromEmp(${e.id})">+ Buat Akun</button>`;
+      if (e.portal_account) {
+        const st = String(e.portal_account.account_status || 'pending').toLowerCase();
+        if (st === 'active') accHtml = `<span class="kw-pill kw-pill-pine font-monospace">@${escHtml(e.portal_account.username)}</span>`;
+        else if (st === 'pending') accHtml = `<span class="kw-pill kw-pill-amber font-monospace">@${escHtml(e.portal_account.username)} (Pending)</span>`;
+        else accHtml = `<span class="kw-pill kw-pill-rose font-monospace">Ditolak</span>`;
       }
 
-      const rawEl = document.getElementById('recapChartData');
-      if (!rawEl) return;
-      let payload;
-      try { payload = JSON.parse(rawEl.textContent || '{}'); } catch { return; }
+      const idChip = e.is_resigned
+        ? `<span class="kw-pill kw-pill-rose" title="Nonaktif / Resign">Resign${e.termination_date ? ' · ' + escHtml(e.termination_date) : ''}</span>`
+        : `<span class="text-muted font-monospace" style="font-size: 11.5px;">#${escHtml(e.employee_no || '—')}</span>`;
 
-      // 1. Tren Kehadiran Harian (AttendApp / Gymove smooth spline area style)
-      const trendEl = document.getElementById('chartRecapTrend');
-      if (trendEl) {
-        const trend = payload.trend || [];
-        const labels = trend.length ? trend.map(d => d.date.slice(5)) : ['-'];
-        const c1 = new ApexCharts(trendEl, {
-          series: [
-            { name: 'Tepat Waktu', data: trend.length ? trend.map(d => d.onTime) : [0] },
-            { name: 'Toleransi', data: trend.length ? trend.map(d => d.tol) : [0] },
-            { name: 'Terlambat', data: trend.length ? trend.map(d => d.late) : [0] }
-          ],
-          chart: { type: 'area', height: 255, toolbar: { show: false }, zoom: { enabled: false }, fontFamily: fontStack },
-          colors: ['#166534', '#0d9488', '#d97706'],
-          dataLabels: { enabled: false },
-          stroke: { width: [4, 2.5, 2.5], curve: 'smooth', dashArray: [0, 0, 5] },
-          markers: {
-            size: [4, 3, 3],
-            colors: ['#ffffff'],
-            strokeColors: ['#166534', '#0d9488', '#d97706'],
-            strokeWidth: 3,
-            hover: { size: 7 }
-          },
-          fill: {
-            type: 'gradient',
-            gradient: { shadeIntensity: 1, opacityFrom: 0.25, opacityTo: 0.02, stops: [0, 90, 100] }
-          },
-          xaxis: { categories: labels, labels: { style: { colors: '#64748b', fontSize: '11px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-          yaxis: { min: 0, forceNiceScale: true, labels: { style: { colors: '#64748b', fontSize: '11px' }, formatter: v => Math.round(v) } },
-          grid: { borderColor: '#f1f5f9', xaxis: { lines: { show: true } }, yaxis: { lines: { show: true } } },
-          legend: { position: 'bottom', fontSize: '11.5px', markers: { radius: 12 } },
-          tooltip: { theme: 'dark', shared: true, intersect: false }
-        });
-        c1.render();
-        apexInstances.push(c1);
+      const missingShort = comp.isComplete
+        ? '<span class="small fw-semibold" style="color: #166534;"><i class="fas fa-check me-1" aria-hidden="true"></i>Lengkap</span>'
+        : `<span class="small text-muted" title="Kurang: ${escHtml(comp.missing.join(', '))}">Kurang: ${escHtml(comp.missing.slice(0, 2).join(', '))}${comp.missing.length > 2 ? ' +' + (comp.missing.length - 2) : ''}</span>`;
+
+      return `
+        <tr class="kw-clickable-row" onclick="openEmpDrawer(${e.id})">
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="kw-avatar" style="background:${tone.bg}; color:${tone.fg}; border-color:${tone.bd};">${escHtml(initialsOf(e.nama_resmi))}</span>
+              <div class="min-w-0">
+                <div class="fw-bold text-dark">${escHtml(e.nama_resmi)}</div>
+                <div class="d-flex align-items-center flex-wrap gap-1 mt-1">
+                  <span class="kw-pill kw-pill-slate">${escHtml(e.nama_outlet)}</span>
+                  ${idChip}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="fw-semibold">${escHtml(e.divisi)}</div>
+            <div class="small text-muted">${escHtml(e.jabatan || 'Staff')}</div>
+          </td>
+          <td>${shiftHtml}</td>
+          <td>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <div class="kw-prog-track"><div class="kw-prog-fill" style="width:${comp.pct}%; background:${barColor};"></div></div>
+              <span class="small font-monospace fw-semibold">${comp.pct}%</span>
+            </div>
+            ${missingShort}
+          </td>
+          <td>${accHtml}</td>
+          <td class="num">
+            <button type="button" class="btn-kov-outline btn-kov-sm" onclick="event.stopPropagation(); openEmpDrawer(${e.id})">
+              Detail 360° &rarr;
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    renderPagination('dirPagination', filtered.length, state.pages.dir, 'dir');
+  }
+
+  function shiftPill(val, isToday) {
+    const clean = String(val || '—').trim();
+    if (!clean || clean === '—') return '<span class="text-muted">—</span>';
+    if (clean.toUpperCase() === 'OFF') return '<span class="kw-pill kw-pill-slate">OFF</span>';
+    return `<span class="kw-pill ${isToday ? 'kw-pill-pine' : 'kw-pill-blue'}">${escHtml(clean)}</span>`;
+  }
+
+  function renderSchedule() {
+    const filtered = ALL_SCHED.filter((s) => matchesCommonFilter(s, false));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (state.pages.sched > totalPages) state.pages.sched = totalPages;
+    const slice = filtered.slice((state.pages.sched - 1) * PAGE_SIZE, state.pages.sched * PAGE_SIZE);
+    const days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
+
+    const tbody = document.getElementById('kwScheduleBody');
+    if (!slice.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-5 text-muted">Tidak ada jadwal shift yang cocok dengan filter saat ini.</td></tr>';
+      renderPagination('schedPagination', 0, 1, 'sched');
+      return;
+    }
+
+    tbody.innerHTML = slice.map((s) => `
+      <tr class="${s.employee_id ? 'kw-clickable-row' : ''}" onclick="${s.employee_id ? `openEmpDrawer(${s.employee_id})` : ''}">
+        <td>
+          <div class="fw-semibold text-dark">${escHtml(s.nama)}</div>
+          <div class="small text-muted">${escHtml(s.outlet)} &bull; ${escHtml(s.divisi)}</div>
+        </td>
+        ${days.map((d) => `<td class="${d === TODAY_COL ? 'kw-today-col' : ''}">${shiftPill(s.days?.[d], d === TODAY_COL)}</td>`).join('')}
+      </tr>
+    `).join('');
+
+    renderPagination('schedPagination', filtered.length, state.pages.sched, 'sched');
+  }
+
+  function renderPerformance() {
+    if (state.perfSub === 'subEval') {
+      const filtered = ALL_EVAL.filter((ev) => matchesCommonFilter(ev, false));
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (state.pages.eval > totalPages) state.pages.eval = totalPages;
+      const slice = filtered.slice((state.pages.eval - 1) * PAGE_SIZE, state.pages.eval * PAGE_SIZE);
+      const tbody = document.getElementById('kwEvalBody');
+      if (!slice.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Tidak ada data evaluasi cocok dengan filter.</td></tr>';
+        renderPagination('evalPagination', 0, 1, 'eval');
+        return;
       }
-
-      // 2. Rasio Ketepatan (ApexCharts Donut)
-      const donutEl = document.getElementById('chartRecapDonut');
-      if (donutEl) {
-        const s = payload.summary || { onTime: 0, tol: 0, late: 0, pctOnTime: 0 };
-        const hasAny = (s.onTime + s.tol + s.late) > 0;
-        const c2 = new ApexCharts(donutEl, {
-          series: hasAny ? [s.onTime, s.tol, s.late] : [1],
-          labels: hasAny ? ['Tepat Waktu', 'Toleransi <=3m', 'Terlambat'] : ['Belum ada data'],
-          chart: { type: 'donut', height: 235, fontFamily: fontStack },
-          colors: hasAny ? ['#166534', '#0d9488', '#d97706'] : ['#e2e8f0'],
-          dataLabels: { enabled: false },
-          stroke: { width: 2, colors: ['#ffffff'] },
-          plotOptions: {
-            pie: {
-              donut: {
-                size: '74%',
-                labels: {
-                  show: true,
-                  name: { show: true, fontSize: '11px', color: '#64748b', offsetY: 16 },
-                  value: { show: true, fontSize: '22px', fontWeight: 700, color: '#0f172a', offsetY: -14, formatter: () => (s.pctOnTime || 0) + '%' },
-                  total: { show: true, label: 'PATUH', fontSize: '10px', fontWeight: 700, color: '#64748b', formatter: () => (s.pctOnTime || 0) + '%' }
-                }
-              }
-            }
-          },
-          legend: { position: 'bottom', fontSize: '11px', markers: { radius: 12 } },
-          tooltip: { enabled: hasAny, theme: 'dark' }
-        });
-        c2.render();
-        apexInstances.push(c2);
+      tbody.innerHTML = slice.map((ev) => `
+        <tr class="${ev.employee_id ? 'kw-clickable-row' : ''}" onclick="${ev.employee_id ? `openEmpDrawer(${ev.employee_id})` : ''}">
+          <td>
+            <div class="fw-semibold text-dark">${escHtml(ev.nama)}</div>
+            <div class="small text-muted">${escHtml(ev.outlet)} &bull; ${escHtml(ev.divisi)}</div>
+          </td>
+          <td>
+            <span class="kw-pill ${ev.has_issue ? 'kw-pill-amber' : 'kw-pill-pine'}" title="${escHtml(ev.kehadiran_detail)}">
+              ${escHtml(ev.kehadiran_label)}
+            </span>
+          </td>
+          <td class="font-monospace">${escHtml(ev.attitude)}</td>
+          <td class="font-monospace">${escHtml(ev.jobdesc)}</td>
+          <td class="fw-bold font-monospace">${escHtml(ev.jml)}</td>
+          <td class="small">${escHtml(ev.usulan)}</td>
+          <td><span class="kw-pill kw-pill-slate">${escHtml(ev.kelayakan)}</span></td>
+        </tr>
+      `).join('');
+      renderPagination('evalPagination', filtered.length, state.pages.eval, 'eval');
+    } else if (state.perfSub === 'subBonus') {
+      const filtered = ALL_BONUS.filter((b) => matchesCommonFilter(b, false));
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (state.pages.bonus > totalPages) state.pages.bonus = totalPages;
+      const slice = filtered.slice((state.pages.bonus - 1) * PAGE_SIZE, state.pages.bonus * PAGE_SIZE);
+      const tbody = document.getElementById('kwBonusBody');
+      if (!slice.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada data rekap bonus cocok dengan filter.</td></tr>';
+        renderPagination('bonusPagination', 0, 1, 'bonus');
+        return;
       }
+      tbody.innerHTML = slice.map((b) => `
+        <tr class="${b.employee_id ? 'kw-clickable-row' : ''}" onclick="${b.employee_id ? `openEmpDrawer(${b.employee_id})` : ''}">
+          <td>
+            <div class="fw-semibold text-dark">${escHtml(b.nama)}</div>
+            <div class="small text-muted">${escHtml(b.outlet)} &bull; ${escHtml(b.divisi)}</div>
+          </td>
+          <td class="font-monospace small">${escHtml(b.tgl_gabung)}</td>
+          <td><span class="kw-pill ${b.prev_eligible ? 'kw-pill-pine' : (b.prev_eligible === false ? 'kw-pill-rose' : 'kw-pill-slate')}">${escHtml(b.prev_badge)}</span></td>
+          <td><span class="kw-pill ${b.curr_eligible ? 'kw-pill-pine' : (b.curr_eligible === false ? 'kw-pill-rose' : 'kw-pill-slate')}">${escHtml(b.curr_badge)}</span></td>
+          <td class="small text-muted" title="${escHtml(b.curr_detail)}">${escHtml(b.curr_summary || '—')}</td>
+        </tr>
+      `).join('');
+      renderPagination('bonusPagination', filtered.length, state.pages.bonus, 'bonus');
+    }
+  }
 
-      // 3. Rekap per Outlet (ApexCharts Horizontal Stacked Bar)
-      const outletEl = document.getElementById('chartRecapOutlet');
-      if (outletEl) {
-        const outs = payload.outlets || [];
-        const c3 = new ApexCharts(outletEl, {
-          series: [
-            { name: 'Tepat', data: outs.length ? outs.map(o => o.onTime) : [0] },
-            { name: 'Toleransi', data: outs.length ? outs.map(o => o.tol) : [0] },
-            { name: 'Terlambat', data: outs.length ? outs.map(o => o.late) : [0] }
-          ],
-          chart: { type: 'bar', height: 255, stacked: true, toolbar: { show: false }, fontFamily: fontStack },
-          plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '56%' } },
-          colors: ['#166534', '#0d9488', '#d97706'],
-          dataLabels: { enabled: false },
-          xaxis: { categories: outs.length ? outs.map(o => o.outlet) : ['Belum ada data'], labels: { style: { colors: '#64748b', fontSize: '11px' } } },
-          yaxis: { labels: { style: { colors: '#1e293b', fontSize: '11px', fontWeight: 600 }, maxWidth: 145 } },
-          grid: { borderColor: '#f1f5f9', strokeDashArray: 4 },
-          legend: { position: 'bottom', fontSize: '11px', markers: { radius: 12 } },
-          tooltip: { theme: 'dark', shared: true, intersect: false }
-        });
-        c3.render();
-        apexInstances.push(c3);
+  function filterAccTable() {
+    const q = String(document.getElementById('accSearchInput').value || '').trim().toLowerCase();
+    document.querySelectorAll('#accQueueTable tbody tr.acc-queue-row').forEach((tr) => {
+      tr.style.display = !q || tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+    });
+  }
+
+  // ===== DRAWER 360 & PROFILE INLINE EDIT =====
+  function switchDrawerTab(tabId, btnEl) {
+    document.querySelectorAll('.kw-drawer-pane').forEach((p) => {
+      p.style.display = p.id === tabId ? '' : 'none';
+    });
+    document.querySelectorAll('.kw-drawer-tab').forEach((b) => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+  }
+
+  function closeEmpDrawer() {
+    document.getElementById('empDrawer').classList.remove('open');
+    document.getElementById('empDrawerBackdrop').classList.remove('open');
+    document.getElementById('empDrawer').setAttribute('aria-hidden', 'true');
+  }
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && document.getElementById('empDrawer').classList.contains('open')) {
+      closeEmpDrawer();
+    }
+  });
+
+  async function openEmpDrawer(empId) {
+    const drawer = document.getElementById('empDrawer');
+    const backdrop = document.getElementById('empDrawerBackdrop');
+    const loading = document.getElementById('drawerLoading');
+    const errBox = document.getElementById('drawerError');
+
+    errBox.style.display = 'none';
+    loading.style.display = '';
+    document.querySelectorAll('.kw-drawer-pane').forEach((p) => { p.style.display = 'none'; });
+    switchDrawerTab('dTabProfile', document.querySelector('.kw-drawer-tab[data-dtab="dTabProfile"]'));
+
+    backdrop.classList.add('open');
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+
+    const localQuick = ALL_EMPS.find((e) => Number(e.id) === Number(empId));
+    if (localQuick) {
+      document.getElementById('drawerAvatar').textContent = initialsOf(localQuick.nama_resmi);
+      document.getElementById('drawerEmpName').textContent = localQuick.nama_resmi;
+      document.getElementById('drawerEmpMeta').textContent = `${localQuick.nama_outlet} · ${localQuick.divisi} · ${localQuick.jabatan || 'Staff'}`;
+    }
+
+    try {
+      const resp = await fetch(`/api/admin/karyawan/${empId}`);
+      const json = await resp.json();
+      loading.style.display = 'none';
+      if (!resp.ok || !json.ok) {
+        errBox.textContent = json.error || 'Gagal memuat data karyawan.';
+        errBox.style.display = '';
+        return;
       }
+      populateEmpDrawer(json.data);
+      document.getElementById('dTabProfile').style.display = '';
+    } catch (e) {
+      loading.style.display = 'none';
+      errBox.textContent = 'Koneksi gagal saat memuat detail karyawan.';
+      errBox.style.display = '';
+    }
+  }
 
-      document.querySelectorAll('[data-bs-toggle="tab"], [data-bs-toggle="pill"]').forEach(tabEl => {
-        tabEl.addEventListener('shown.bs.tab', () => {
-          window.dispatchEvent(new Event('resize'));
-        });
+  function populateEmpDrawer(data) {
+    const emp = data.employee || {};
+    const tone = avatarToneFor(emp.nama_resmi);
+    const av = document.getElementById('drawerAvatar');
+    av.textContent = initialsOf(emp.nama_resmi);
+    av.style.background = tone.bg;
+    av.style.color = tone.fg;
+    av.style.borderColor = tone.bd;
+
+    document.getElementById('drawerEmpName').textContent = emp.nama_resmi || '—';
+    document.getElementById('drawerEmpMeta').textContent = `${emp.nama_outlet || 'KOV'} · ${emp.divisi || '-'} · ID #${emp.employee_no || '—'}`;
+    document.getElementById('drawerEmpStatusBadge').innerHTML = emp.is_resigned
+      ? `<span class="kw-pill kw-pill-rose">Resign${emp.termination_date ? ' (' + escHtml(emp.termination_date) + ')' : ''}</span>`
+      : '<span class="kw-pill kw-pill-pine">Aktif</span>';
+
+    const portalText = document.getElementById('drawerPortalAccountText');
+    const portalAct = document.getElementById('drawerPortalAccountAction');
+    if (emp.portal_account) {
+      portalText.innerHTML = `Username <strong class="font-monospace">@${escHtml(emp.portal_account.username)}</strong> &bull; Status: <strong>${escHtml(emp.portal_account.account_status)}</strong>`;
+      portalAct.innerHTML = '<button type="button" class="btn-kov-outline btn-kov-sm" onclick="closeEmpDrawer(); switchWorkspaceTab(\'tabAcc\')">Kelola ACC</button>';
+    } else {
+      portalText.textContent = 'Karyawan ini belum memiliki akun login aplikasi/portal.';
+      portalAct.innerHTML = `<button type="button" class="btn-kov-primary btn-kov-sm" onclick="openCreateAccountFromEmp(${emp.id})">+ Buatkan Akun</button>`;
+    }
+
+    document.getElementById('editEmpId').value = emp.id || '';
+    document.getElementById('editEmpNoHp').value = emp.no_hp || '';
+    document.getElementById('editEmpEmail').value = emp.email || '';
+    document.getElementById('editEmpNik').value = emp.nik || '';
+    document.getElementById('editEmpBirth').value = emp.tanggal_lahir || '';
+    document.getElementById('editEmpBank').value = emp.bank || '';
+    document.getElementById('editEmpNoRek').value = emp.no_rekening || '';
+    document.getElementById('editEmpNamaRek').value = emp.nama_rekening || '';
+    document.getElementById('editEmpDivisi').value = emp.divisi || '';
+    document.getElementById('editEmpJabatan').value = emp.jabatan || '';
+    document.getElementById('editEmpAddress').value = emp.address || '';
+    document.getElementById('drawerHrExtraMeta').textContent =
+      `Gabung: ${emp.hired_date || '—'} · Masa Kerja: ${emp.lama_bekerja || '—'} · Gajian tgl ${emp.tgl_gajian || 25}`;
+
+    // Weekly Schedule Grid
+    const schedGrid = document.getElementById('drawerScheduleGrid');
+    const wsDays = data.weekly_schedule || [];
+    schedGrid.innerHTML = wsDays.length
+      ? wsDays.map((d) => `
+          <div class="kw-day-card ${d.isToday ? 'today' : ''}">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong style="font-size:12px;">${escHtml(d.dayLabel)}</strong>
+              ${d.isToday ? '<span class="kw-pill kw-pill-pine" style="font-size:10px;">Hari Ini</span>' : ''}
+            </div>
+            <div class="fw-bold" style="font-size:13px;">${escHtml(d.shiftName)}</div>
+            <div class="small text-muted font-monospace">${d.jamMasuk ? escHtml(d.jamMasuk + '–' + d.jamPulang) : (d.isOff ? 'Libur' : '—')}</div>
+          </div>
+        `).join('')
+      : '<div class="text-muted small">Jadwal mingguan belum tersedia.</div>';
+
+    // Permissions
+    const permBox = document.getElementById('drawerPermissionsList');
+    const perms = data.permissions || [];
+    permBox.innerHTML = perms.length
+      ? perms.map((p) => `
+          <div class="border rounded-2 p-2 mb-2 d-flex justify-content-between align-items-start gap-2" style="border-color: var(--kw-border) !important;">
+            <div>
+              <div class="fw-semibold small">${escHtml(p.jenis_ijin || p.jenis || 'Ijin')} &bull; <span class="font-monospace">${escHtml(p.tanggal_mulai || p.tanggal || '')}</span></div>
+              <div class="small text-muted">${escHtml(p.alasan || '—')}</div>
+              ${p.attachment_path ? `<a href="${escHtml(p.attachment_path)}" target="_blank" class="small fw-semibold text-success">Lihat Lampiran Foto &rarr;</a>` : ''}
+            </div>
+            <span class="kw-pill ${p.status === 'disetujui' ? 'kw-pill-pine' : (p.status === 'ditolak' ? 'kw-pill-rose' : 'kw-pill-amber')}">${escHtml(p.status || 'menunggu')}</span>
+          </div>
+        `).join('')
+      : '<div class="border rounded-2 p-3 text-muted small text-center">Belum ada riwayat pengajuan ijin / terlambat.</div>';
+
+    // Recent Attendance
+    const attBox = document.getElementById('drawerAttendanceList');
+    const recs = data.attendance_recent || [];
+    attBox.innerHTML = recs.length
+      ? `<div class="border rounded-2 overflow-hidden"><table class="kw-table"><thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Status</th></tr></thead><tbody>${recs.map((r) => `
+          <tr>
+            <td class="font-monospace small">${escHtml(r.tanggal)}</td>
+            <td class="font-monospace small">${escHtml(r.jam_masuk_aktual || '—')}</td>
+            <td class="font-monospace small">${escHtml(r.jam_pulang_aktual || '—')}</td>
+            <td><span class="kw-pill ${String(r.status_masuk || '').includes('Terlambat') ? 'kw-pill-amber' : 'kw-pill-pine'}">${escHtml(r.status_masuk || 'Hadir')}</span></td>
+          </tr>`).join('')}</tbody></table></div>`
+      : '<div class="border rounded-2 p-3 text-muted small text-center">Belum ada rekap tap absen 14 hari terakhir.</div>';
+
+    // Eval & Bonus
+    const evalBox = document.getElementById('drawerEvalCard');
+    const ev = data.evaluasi;
+    const bn = data.bonus;
+    evalBox.innerHTML = `
+      <div class="border rounded-2 p-3 mb-3">
+        <div class="fw-bold mb-2" style="font-size: 13.5px;">Evaluasi Disiplin</div>
+        ${ev ? `
+          <div class="small mb-1"><strong>Status Kehadiran:</strong> ${escHtml(ev.kehadiran_label)}</div>
+          ${ev.kehadiran_detail ? `<div class="small text-muted mb-2">${escHtml(ev.kehadiran_detail)}</div>` : ''}
+          <div class="small text-muted">Attitude: <strong>${escHtml(ev.attitude)}</strong> &bull; Jobdesc: <strong>${escHtml(ev.jobdesc)}</strong> &bull; Kelayakan: <strong>${escHtml(ev.kelayakan)}</strong></div>
+        ` : '<div class="small text-muted">Tidak ada catatan evaluasi khusus.</div>'}
+      </div>
+      <div class="border rounded-2 p-3">
+        <div class="fw-bold mb-2" style="font-size: 13.5px;">Kelayakan Bonus</div>
+        ${bn ? `
+          <div class="d-flex gap-2 mb-2">
+            <span class="kw-pill ${bn.prev_eligible ? 'kw-pill-pine' : 'kw-pill-slate'}">${escHtml(bn.prev_month_label)}: ${escHtml(bn.prev_badge)}</span>
+            <span class="kw-pill ${bn.curr_eligible ? 'kw-pill-pine' : 'kw-pill-rose'}">${escHtml(bn.curr_month_label)}: ${escHtml(bn.curr_badge)}</span>
+          </div>
+          <div class="small text-muted">${escHtml(bn.curr_detail || bn.curr_summary || 'Tidak ada catatan pelanggaran.')}</div>
+        ` : '<div class="small text-muted">Data bonus periode ini belum tersedia.</div>'}
+      </div>
+    `;
+  }
+
+  async function saveDrawerProfile(ev) {
+    ev.preventDefault();
+    const empId = Number(document.getElementById('editEmpId').value);
+    if (!empId) return;
+    const btn = document.getElementById('btnSaveDrawerProfile');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span>Menyimpan...</span>';
+
+    const payload = {
+      no_hp: document.getElementById('editEmpNoHp').value,
+      email: document.getElementById('editEmpEmail').value,
+      nik: document.getElementById('editEmpNik').value,
+      tanggal_lahir: document.getElementById('editEmpBirth').value,
+      bank: document.getElementById('editEmpBank').value,
+      no_rekening: document.getElementById('editEmpNoRek').value,
+      nama_rekening: document.getElementById('editEmpNamaRek').value,
+      divisi: document.getElementById('editEmpDivisi').value,
+      jabatan: document.getElementById('editEmpJabatan').value,
+      address: document.getElementById('editEmpAddress').value
+    };
+
+    try {
+      const resp = await fetch(`/api/admin/karyawan/${empId}/profile`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': CSRF_TOKEN
+        },
+        body: JSON.stringify(payload)
       });
-    })();
-  </script>
-  <script src="/idle-timer.js"></script>
+      const json = await resp.json();
+      if (!resp.ok || !json.ok) {
+        showToast(json.error || 'Gagal menyimpan data core.', true);
+      } else {
+        const idx = ALL_EMPS.findIndex((e) => Number(e.id) === empId);
+        if (idx >= 0 && json.employee) {
+          ALL_EMPS[idx] = { ...ALL_EMPS[idx], ...json.employee };
+        }
+        refreshHeaderKpiFromData();
+        renderDirectory();
+        showToast('Data core karyawan berhasil diperbarui & tersinkron.');
+      }
+    } catch (e) {
+      showToast('Terjadi gangguan jaringan saat menyimpan.', true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+
+  function refreshHeaderKpiFromData() {
+    const active = ALL_EMPS.filter((e) => !e.is_resigned);
+    const incomplete = active.filter((e) => !e.completeness?.isComplete).length;
+    const avgPct = active.length
+      ? Math.round(active.reduce((acc, e) => acc + (e.completeness?.pct || 0), 0) / active.length)
+      : 0;
+    const pctEl = document.getElementById('kpiCorePct');
+    const incEl = document.getElementById('kpiIncompleteCount');
+    if (pctEl) {
+      pctEl.textContent = avgPct + '%';
+      pctEl.style.color = avgPct >= 80 ? '#166534' : '#b45309';
+    }
+    if (incEl) incEl.textContent = incomplete;
+  }
+
+  function suggestUsername(nama, divisi) {
+    const first = String(nama || '').replace(/\([^)]*\)/g, '').trim().split(/\s+/)[0] || 'staff';
+    const d = String(divisi || 'kov').trim().split(/\s+/)[0] || 'kov';
+    return (first + '.' + d).toLowerCase().replace(/[^a-z0-9.]/g, '');
+  }
+
+  function openCreateAccountModal() {
+    document.getElementById('modalEmpId').value = '';
+    document.getElementById('modalEmpNo').value = '';
+    document.getElementById('modalEmpOutlet').value = '';
+    document.getElementById('modalEmpNama').value = '';
+    document.getElementById('modalEmpUsername').value = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCreateEmpAccount')).show();
+  }
+
+  function openCreateAccountFromEmp(empId) {
+    const emp = ALL_EMPS.find((e) => Number(e.id) === Number(empId));
+    if (!emp) return openCreateAccountModal();
+    document.getElementById('modalEmpId').value = emp.id;
+    document.getElementById('modalEmpNo').value = emp.employee_no || '';
+    document.getElementById('modalEmpOutlet').value = emp.nama_outlet || '';
+    document.getElementById('modalEmpNama').value = emp.nama_resmi || '';
+    document.getElementById('modalEmpUsername').value = suggestUsername(emp.nama_resmi, emp.divisi);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCreateEmpAccount')).show();
+  }
+
+  // Initial render
+  document.addEventListener('DOMContentLoaded', () => {
+    renderDirectory();
+  });
+</script>
+<script src="/idle-timer.js"></script>
 </body>
 </html>

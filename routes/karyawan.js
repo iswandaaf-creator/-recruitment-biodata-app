@@ -125,7 +125,7 @@ module.exports = function ({ loginLimiter } = {}) {
   router.get('/admin/karyawan', requireAuth, requireHRAuth, (req, res) => {
     const employees = getAllEmployees();
     const employeeAccounts = db.sqlite.prepare(`
-      SELECT id, username, nama, role, account_status, employee_no, nama_outlet, approved_by, approved_at, created_at
+      SELECT id, username, nama, role, account_status, employee_id, employee_no, nama_outlet, approved_by, approved_at, created_at
       FROM users WHERE role = 'karyawan'
       ORDER BY CASE WHEN account_status = 'pending' THEN 0 WHEN account_status = 'active' THEN 1 ELSE 2 END, id DESC
     `).all();
@@ -176,6 +176,23 @@ module.exports = function ({ loginLimiter } = {}) {
       toleranceMinutes: 3
     });
 
+    const { buildKaryawanWorkspaceData } = require('../services/karyawanWorkspaceService');
+    res.locals.workspace = buildKaryawanWorkspaceData({
+      employees,
+      employeeAccounts,
+      dbSchedules,
+      workingHours: whAll,
+      snapshots: {
+        karyawan: getSnapshot('karyawan'),
+        schedules,
+        evaluasi_karyawan: evaluasi,
+        rekap_bonus: rekapBonus,
+        overtimes,
+        cuti,
+        payroll_data: payrollData
+      }
+    });
+
     res.render('karyawan_admin', {
       user: req.session.user,
       active: 'karyawan_admin',
@@ -206,6 +223,87 @@ module.exports = function ({ loginLimiter } = {}) {
   });
 
   // Manual Realtime Sync Trigger from AttendApp
+  router.get('/api/admin/karyawan/:id', requireAuth, requireHRAuth, (req, res) => {
+    try {
+      const empId = Number(req.params.id);
+      if (!Number.isFinite(empId) || empId <= 0) {
+        return res.status(400).json({ ok: false, error: 'ID karyawan tidak valid.' });
+      }
+      const { buildKaryawanWorkspaceData, getEmployeeDetailPayload } = require('../services/karyawanWorkspaceService');
+      const employees = getAllEmployees();
+      const employeeAccounts = db.sqlite.prepare(
+        "SELECT id, username, nama, role, account_status, employee_id, employee_no, nama_outlet FROM users WHERE role = 'karyawan'"
+      ).all();
+      const dbSchedules = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
+      const whAll = db.sqlite.prepare('SELECT * FROM working_hours ORDER BY id ASC').all();
+
+      const workspaceData = buildKaryawanWorkspaceData({
+        employees,
+        employeeAccounts,
+        dbSchedules,
+        workingHours: whAll,
+        snapshots: {
+          karyawan: getSnapshot('karyawan'),
+          evaluasi_karyawan: getSnapshot('evaluasi_karyawan'),
+          rekap_bonus: getSnapshot('rekap_bonus'),
+          overtimes: getSnapshot('overtimes'),
+          cuti: getSnapshot('cuti'),
+          payroll_data: getSnapshot('payroll_data')
+        }
+      });
+
+      const recap = getUnifiedAutoAttendanceRecap({ employeeId: empId, limit: 30 });
+      const permissions = listAttendancePermissions({
+        actorUser: req.session.user,
+        employeeId: empId,
+        limit: 15
+      });
+
+      const detail = getEmployeeDetailPayload(empId, {
+        workspaceData,
+        dbSchedules,
+        workingHours: whAll,
+        attendanceRecent: recap?.rows || [],
+        permissions
+      });
+      if (!detail) {
+        return res.status(404).json({ ok: false, error: 'Data karyawan tidak ditemukan.' });
+      }
+      return res.json({ ok: true, data: detail });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message || 'Gagal memuat detail karyawan.' });
+    }
+  });
+
+  router.post('/api/admin/karyawan/:id/profile', requireAuth, requireHRAuth, (req, res) => {
+    try {
+      const empId = Number(req.params.id);
+      if (!Number.isFinite(empId) || empId <= 0) {
+        return res.status(400).json({ ok: false, error: 'ID karyawan tidak valid.' });
+      }
+      const { updateEmployeeCoreById } = require('../services/selfieAttendanceService');
+      const { computeEmployeeCompleteness, cleanVal } = require('../services/karyawanWorkspaceService');
+      const updated = updateEmployeeCoreById(empId, req.body || {});
+      const cleanEmp = {
+        ...updated,
+        email: cleanVal(updated.email, ''),
+        no_hp: cleanVal(updated.no_hp, ''),
+        nik: cleanVal(updated.nik, ''),
+        tanggal_lahir: cleanVal(updated.tanggal_lahir, ''),
+        bank: cleanVal(updated.bank, ''),
+        no_rekening: cleanVal(updated.no_rekening, ''),
+        nama_rekening: cleanVal(updated.nama_rekening, ''),
+        address: cleanVal(updated.address, ''),
+        divisi: cleanVal(updated.divisi, 'Operasional'),
+        jabatan: cleanVal(updated.jabatan, 'Staff')
+      };
+      cleanEmp.completeness = computeEmployeeCompleteness(cleanEmp);
+      return res.json({ ok: true, message: 'Data core karyawan berhasil disimpan.', employee: cleanEmp });
+    } catch (err) {
+      return res.status(400).json({ ok: false, error: err.message || 'Gagal memperbarui data karyawan.' });
+    }
+  });
+
   router.post('/api/attendapp/sync', requireAuth, requireHRAuth, async (req, res) => {
     const result = await syncAllFromAttendApp({ trigger: 'manual' });
     if (req.headers.accept && req.headers.accept.includes('application/json')) {
@@ -244,11 +342,14 @@ module.exports = function ({ loginLimiter } = {}) {
     const accountStatus = isSuper ? 'active' : 'pending';
     const approvedBy = isSuper ? req.session.user.username : '';
     const hash = await bcrypt.hash(password, 10);
-    const matchedEmp = db.sqlite.prepare(`
-      SELECT id, company_id FROM attendance_employees
-      WHERE employee_no = ? AND (? = '' OR LOWER(nama_outlet) = LOWER(?))
-      LIMIT 1
-    `).get(employeeNo, namaOutlet, namaOutlet);
+    const requestedEmpId = Number(req.body.employee_id) || 0;
+    const matchedEmp = requestedEmpId
+      ? db.sqlite.prepare('SELECT id, company_id FROM attendance_employees WHERE id = ? LIMIT 1').get(requestedEmpId)
+      : db.sqlite.prepare(`
+          SELECT id, company_id FROM attendance_employees
+          WHERE employee_no = ? AND (? = '' OR LOWER(nama_outlet) = LOWER(?))
+          LIMIT 1
+        `).get(employeeNo, namaOutlet, namaOutlet);
 
     db.sqlite.prepare(`
       INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, employee_id, company_id, approved_by, approved_at)
@@ -326,11 +427,14 @@ module.exports = function ({ loginLimiter } = {}) {
     }
 
     const hash = await bcrypt.hash(password, 10);
-    const matchedEmp = db.sqlite.prepare(`
-      SELECT id, company_id FROM attendance_employees
-      WHERE employee_no = ? AND (? = '' OR LOWER(nama_outlet) = LOWER(?))
-      LIMIT 1
-    `).get(employeeNo, namaOutlet, namaOutlet);
+    const requestedEmpId = Number(req.body.employee_id) || 0;
+    const matchedEmp = requestedEmpId
+      ? db.sqlite.prepare('SELECT id, company_id FROM attendance_employees WHERE id = ? LIMIT 1').get(requestedEmpId)
+      : db.sqlite.prepare(`
+          SELECT id, company_id FROM attendance_employees
+          WHERE employee_no = ? AND (? = '' OR LOWER(nama_outlet) = LOWER(?))
+          LIMIT 1
+        `).get(employeeNo, namaOutlet, namaOutlet);
 
     db.sqlite.prepare(`
       INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, employee_id, company_id)

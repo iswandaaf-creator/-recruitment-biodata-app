@@ -40,7 +40,13 @@ function requireRoles(allowed, extraCheck) {
       if (allowed.includes(getSessionRole(req)) || (extraCheck && extraCheck(req.session.user))) {
         return next();
       }
+      if (isApiRequest(req)) {
+        return res.status(403).json({ success: false, error: 'Akses ditolak. Anda tidak memiliki izin.' });
+      }
       return redirectByRole(req, res);
+    }
+    if (isApiRequest(req)) {
+      return res.status(401).json({ success: false, error: 'Sesi tidak valid atau belum login.' });
     }
     return res.redirect('/admin/login');
   };
