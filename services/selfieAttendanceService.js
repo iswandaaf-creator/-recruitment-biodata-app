@@ -697,6 +697,14 @@ async function createSelfieLog(payload = {}, user = {}) {
         }
         db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [this.lastID], (gErr, row) => {
           if (gErr) return reject(gErr);
+          try {
+            require('./attendanceLeaveService').emitAttendanceChange({
+              type: 'selfie_tap',
+              tanggal: row.tanggal,
+              outlet: row.outlet,
+              employee_id: row.employee_id || null
+            });
+          } catch {}
           resolve(row);
         });
       }

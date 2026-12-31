@@ -473,24 +473,55 @@
               </div>
             </div>
 
-            <!-- Log Absensi Terbaru -->
+            <!-- Log Absensi Terbaru + Rekap Status Otomatis + Pengajuan Ijin/Terlambat -->
             <div class="kov-card mb-3">
-              <div class="kov-card-header d-flex justify-content-between align-items-center">
-                <h5 class="kov-card-title m-0">Riwayat Absensi</h5>
-                <span class="small text-muted"><%= myTapLogs.length %> tap terbaru</span>
+              <div class="kov-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <h5 class="kov-card-title m-0">Riwayat &amp; Rekap Absensi</h5>
+                  <span class="small text-muted"><%= (typeof myRecapRows !== 'undefined' && myRecapRows.length) ? myRecapRows.length + ' hari terekap' : myTapLogs.length + ' tap terbaru' %></span>
+                </div>
+                <a href="/absensi/izin" class="btn-kov-primary btn-kov-sm text-decoration-none">
+                  <i class="fas fa-file-medical me-1" aria-hidden="true"></i> Ajukan Ijin / Izin Terlambat
+                </a>
               </div>
               <div class="table-responsive">
                 <table class="table kov-table align-middle mb-0">
-                  <thead><tr><th class="ps-3">Waktu</th><th>Status</th><th>Mesin / Outlet</th></tr></thead>
+                  <thead><tr><th class="ps-3">Tanggal</th><th>Masuk</th><th>Pulang</th><th>Status / Keterangan</th><th>Info Ijin / Bukti</th></tr></thead>
                   <tbody>
-                    <% if (!myTapLogs.length) { %><tr><td colspan="3" class="text-center py-4 text-muted">Belum ada catatan tap absensi.</td></tr><% } %>
-                    <% myTapLogs.slice(0, 15).forEach(l => { %>
-                      <tr>
-                        <td class="ps-3 small fw-semibold" style="font-variant-numeric: tabular-nums;"><%= l.waktu_absen %></td>
-                        <td><span class="status-pill-modern <%= l.status_absen === 'Check-Out' ? 'pill-warning' : 'pill-success' %>"><%= l.status_absen %></span></td>
-                        <td class="small text-muted"><%= l.nama_alat ? l.nama_alat + ' (' + l.nama_outlet + ')' : l.nama_outlet %></td>
-                      </tr>
-                    <% }); %>
+                    <% const recRows = (typeof myRecapRows !== 'undefined' && myRecapRows.length) ? myRecapRows : []; %>
+                    <% if (!recRows.length && !myTapLogs.length) { %><tr><td colspan="5" class="text-center py-4 text-muted">Belum ada catatan absensi.</td></tr><% } %>
+                    <% if (recRows.length) { %>
+                      <% recRows.slice(0, 14).forEach(r => { %>
+                        <%
+                          const st = r.status_masuk || 'Tanpa Jadwal';
+                          const pCls = st === 'Tepat Waktu' ? 'pill-success' : (st.includes('Terlambat') || st === 'Alpa' ? 'pill-warning' : 'pill-info');
+                        %>
+                        <tr>
+                          <td class="ps-3 small fw-semibold" style="font-variant-numeric: tabular-nums;"><%= r.tanggal %></td>
+                          <td class="small font-monospace"><%= r.jam_masuk_aktual %></td>
+                          <td class="small font-monospace"><%= r.jam_pulang_aktual %><%= r.pulang_lintas_hari ? ' (+1)' : '' %></td>
+                          <td><span class="status-pill-modern <%= pCls %>"><%= st %><%= r.terlambat_menit ? ' (' + r.terlambat_menit + 'm)' : '' %></span></td>
+                          <td class="small text-muted">
+                            <% if (r.izin_jenis) { %>
+                              <strong><%= r.izin_jenis %></strong> (<%= r.izin_status %>)
+                              <% if (r.izin_dokumen_url) { %> · <a href="<%= r.izin_dokumen_url %>" target="_blank">Lihat Bukti</a><% } %>
+                            <% } else { %>
+                              <%= r.verify_mode || '-' %>
+                            <% } %>
+                          </td>
+                        </tr>
+                      <% }); %>
+                    <% } else { %>
+                      <% myTapLogs.slice(0, 15).forEach(l => { %>
+                        <tr>
+                          <td class="ps-3 small fw-semibold" style="font-variant-numeric: tabular-nums;"><%= String(l.waktu_absen || '').slice(0, 10) %></td>
+                          <td class="small font-monospace"><%= String(l.waktu_absen || '').slice(11, 19) %></td>
+                          <td class="small text-muted">—</td>
+                          <td><span class="status-pill-modern <%= l.status_absen === 'Check-Out' ? 'pill-warning' : 'pill-success' %>"><%= l.status_absen %></span></td>
+                          <td class="small text-muted"><%= l.nama_alat ? l.nama_alat + ' (' + l.nama_outlet + ')' : l.nama_outlet %></td>
+                        </tr>
+                      <% }); %>
+                    <% } %>
                   </tbody>
                 </table>
               </div>
@@ -538,8 +569,15 @@
                       <% }); %>
                     </div>
                     <div>
-                      <div class="fw-bold small mb-1">Lembur (<%= myOvertimes.length %>) &amp; Cuti (<%= myCuti.length %>)</div>
-                      <% if (!myOvertimes.length && !myCuti.length) { %><div class="small text-muted">Tidak ada pengajuan lembur atau cuti.</div><% } %>
+                      <div class="fw-bold small mb-1">Lembur (<%= myOvertimes.length %>), Cuti (<%= myCuti.length %>) &amp; Ijin/Terlambat (<%= (typeof myPermissions !== 'undefined' ? myPermissions.length : 0) %>)</div>
+                      <% const permsList = typeof myPermissions !== 'undefined' ? myPermissions : []; %>
+                      <% if (!myOvertimes.length && !myCuti.length && !permsList.length) { %><div class="small text-muted">Tidak ada pengajuan lembur, cuti, atau ijin.</div><% } %>
+                      <% permsList.slice(0, 5).forEach(p => { %>
+                        <div class="small border rounded-2 p-2 mb-1">
+                          <strong><%= p.jenis_ijin %></strong> (<%= p.status %>) · <%= p.tanggal_mulai %><% if (p.tanggal_selesai !== p.tanggal_mulai) { %> s/d <%= p.tanggal_selesai %><% } %> — <%= p.alasan %>
+                          <% if (p.dokumen_url) { %> · <a href="<%= p.dokumen_url %>" target="_blank">Bukti Foto</a><% } %>
+                        </div>
+                      <% }); %>
                       <% myOvertimes.forEach(o => { %><div class="small">Lembur: <%= o['Tanggal'] %> — <%= o['Keterangan'] %></div><% }); %>
                       <% myCuti.forEach(c => { %><div class="small">Cuti: <%= c['Tgl Cuti'] %> (<%= c['Status'] %>)</div><% }); %>
                     </div>

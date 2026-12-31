@@ -179,11 +179,40 @@ function prevIsoDate(dateStr) {
   return d.toISOString().slice(0, 10);
 }
 
+function expandIsoDateRange(startStr, endStr, maxDays = 31) {
+  const s = String(startStr || '').trim();
+  const e = String(endStr || s).trim();
+  const mS = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const mE = e.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!mS) return [];
+  const dStart = new Date(Date.UTC(parseInt(mS[1], 10), parseInt(mS[2], 10) - 1, parseInt(mS[3], 10)));
+  const dEnd = mE ? new Date(Date.UTC(parseInt(mE[1], 10), parseInt(mE[2], 10) - 1, parseInt(mE[3], 10))) : dStart;
+  if (dEnd < dStart) return [s];
+  const out = [];
+  for (let i = 0; i < maxDays; i++) {
+    const cur = new Date(dStart.getTime() + i * 86400000);
+    if (cur > dEnd) break;
+    out.push(cur.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
 /**
- * Build deduplicated auto-recap rows from raw attendance_logs + employees + schedules + workingHours.
+ * Build deduplicated auto-recap rows from raw attendance_logs + employees + schedules + workingHours + permissions + overrides.
  * Handles cross-midnight night-shift Check-Outs and avoids colliding machine PINs against id_on_company.
  */
-function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = [], workingHours = [], devicePins = [], toleranceMinutes = 3 } = {}) {
+function buildAutoAttendanceRecap({
+  rawLogs = [],
+  employees = [],
+  schedules = [],
+  workingHours = [],
+  devicePins = [],
+  permissions = [],
+  overrides = [],
+  startDate = '',
+  endDate = '',
+  toleranceMinutes = 3
+} = {}) {
   const toleranceSeconds = Math.max(0, Number(toleranceMinutes) || 3) * 60;
 
   // Build quick lookup maps
@@ -304,9 +333,103 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
     }
   }
 
+  const ensureEmpGroup = ({ emp, identityKey, tanggal, outlet, empNo, nama }) => {
+    const groupKey = `${identityKey}::${tanggal}`;
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, {
+        identityKey,
+        tanggal,
+        emp: emp || null,
+        nama_outlet: (emp && emp.nama_outlet) || outlet || '-',
+        employee_no: (emp && emp.employee_no) || empNo || '-',
+        nama_resmi: (emp && emp.nama_resmi) || nama || `PIN #${empNo || '-'}`,
+        divisi: (emp && emp.divisi) || 'Operasional',
+        jabatan: (emp && emp.jabatan) || '-',
+        merk: emp ? 'Izin / HR' : '-',
+        hasExplicitLink: Boolean(emp),
+        taps: [],
+        synthesizedFromPermissionOrOverride: true
+      });
+    }
+    return groups.get(groupKey);
+  };
+
+  // Index overrides & synthesize groups for manually adjusted absent dates
+  const overrideByKeyDate = new Map();
+  const overrideByEmpDate = new Map();
+  for (const ov of (overrides || [])) {
+    const tgl = String(ov.tanggal || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) continue;
+    if (startDate && tgl < startDate) continue;
+    if (endDate && tgl > endDate) continue;
+    const emp = ov.employee_id != null ? empById.get(Number(ov.employee_id)) : null;
+    const idKey = String(ov.identity_key || (emp ? `emp:${emp.id}` : '')).trim();
+    if (idKey) overrideByKeyDate.set(`${idKey}::${tgl}`, ov);
+    if (emp) overrideByEmpDate.set(`${emp.id}::${tgl}`, ov);
+    if (idKey || emp) {
+      ensureEmpGroup({
+        emp,
+        identityKey: idKey || `emp:${emp.id}`,
+        tanggal: tgl,
+        outlet: ov.nama_outlet,
+        empNo: ov.employee_no,
+        nama: emp?.nama_resmi || ''
+      });
+    }
+  }
+
+  // Index permissions (Sakit / Izin / Terlambat) across dates & synthesize missing tap days
+  const permByEmpDate = new Map();
+  const permByNameDate = new Map();
+  const permPriority = (p) => {
+    const st = String(p.status || '').toLowerCase();
+    if (st === 'disetujui') return 3;
+    if (st === 'pending') return 2;
+    return 1;
+  };
+  for (const p of (permissions || [])) {
+    const dates = expandIsoDateRange(p.tanggal_mulai, p.tanggal_selesai || p.tanggal_mulai, 31);
+    const emp = (p.employee_id != null && empById.get(Number(p.employee_id)))
+      || (p.employee_no && p.nama_outlet && empByOutletNo.get(`${String(p.nama_outlet).toLowerCase().trim()}::${String(p.employee_no).trim()}`))
+      || (p.nama_karyawan ? empByName.get(normName(p.nama_karyawan)) : null)
+      || null;
+    const nKey = normName(emp ? emp.nama_resmi : p.nama_karyawan);
+    const idKey = emp ? `emp:${emp.id}` : (p.employee_no ? `raw:${String(p.nama_outlet || '').toLowerCase().trim()}::${String(p.employee_no).trim()}` : `perm:${p.id}`);
+
+    for (const tgl of dates) {
+      if (startDate && tgl < startDate) continue;
+      if (endDate && tgl > endDate) continue;
+
+      if (emp) {
+        const cur = permByEmpDate.get(`${emp.id}::${tgl}`);
+        if (!cur || permPriority(p) > permPriority(cur) || (permPriority(p) === permPriority(cur) && Number(p.id) > Number(cur.id))) {
+          permByEmpDate.set(`${emp.id}::${tgl}`, p);
+        }
+      }
+      if (nKey) {
+        const curN = permByNameDate.get(`${nKey}::${tgl}`);
+        if (!curN || permPriority(p) > permPriority(curN) || (permPriority(p) === permPriority(curN) && Number(p.id) > Number(curN.id))) {
+          permByNameDate.set(`${nKey}::${tgl}`, p);
+        }
+      }
+
+      if (String(p.status || '').toLowerCase() !== 'ditolak') {
+        ensureEmpGroup({
+          emp,
+          identityKey: idKey,
+          tanggal: tgl,
+          outlet: p.nama_outlet,
+          empNo: p.employee_no,
+          nama: p.nama_karyawan
+        });
+      }
+    }
+  }
+
   const recapRows = [];
   for (const g of groups.values()) {
-    if (!g.taps.length && !(g.crossMidnightOuts && g.crossMidnightOuts.length)) continue;
+    const hasTaps = g.taps.length > 0 || Boolean(g.crossMidnightOuts && g.crossMidnightOuts.length);
+    if (!hasTaps && !g.synthesizedFromPermissionOrOverride) continue;
     g.taps.sort((a, b) => (parseTimeToSeconds(a.jam) || 0) - (parseTimeToSeconds(b.jam) || 0));
     const rawTapCount = g.taps.length + (g.crossMidnightOuts ? g.crossMidnightOuts.length : 0);
     const clusters = deduplicateTaps(g.taps);
@@ -339,7 +462,7 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
     const dayCol = getDayColumnForDate(g.tanggal);
     const sched = (g.emp && schedByEmpId.get(Number(g.emp.id))) || schedByName.get(normName(g.nama_resmi)) || null;
     const shiftRaw = (sched && dayCol) ? sched[dayCol] : '';
-    const shiftInfo = resolveShiftForEmployee(shiftRaw, g.emp || { nama_outlet: g.nama_outlet, divisi: g.divisi }, workingHours);
+    const shiftInfo = resolveShiftForEmployee(shiftRaw, g.emp || { nama_outlet: g.nama_outlet, divisi: g.divisi, jabatan: g.jabatan }, workingHours);
 
     let evalResult = {
       status_masuk: 'Tanpa Jadwal',
@@ -348,15 +471,58 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
       dalam_toleransi: false
     };
 
-    if (shiftInfo && shiftInfo.is_off) {
+    if (shiftInfo && shiftInfo.is_off && jamMasukAktual) {
       evalResult.status_masuk = 'Hadir (Hari Libur)';
     } else if (shiftInfo && shiftInfo.jam_masuk && jamMasukAktual) {
       evalResult = evaluateClockIn(jamMasukAktual, shiftInfo.jam_masuk, toleranceSeconds);
     }
 
+    const perm = (g.emp && permByEmpDate.get(`${g.emp.id}::${g.tanggal}`))
+      || permByNameDate.get(`${normName(g.nama_resmi)}::${g.tanggal}`)
+      || null;
+    const overrideRow = overrideByKeyDate.get(`${g.identityKey}::${g.tanggal}`)
+      || (g.emp && overrideByEmpDate.get(`${g.emp.id}::${g.tanggal}`))
+      || null;
+
+    if (!hasTaps && !overrideRow && (!perm || String(perm.status || '').toLowerCase() === 'ditolak')) {
+      continue;
+    }
+
+    if (overrideRow && overrideRow.keterangan) {
+      evalResult.status_masuk = String(overrideRow.keterangan).trim();
+    } else if (perm) {
+      const pStatus = String(perm.status || '').trim();
+      const jLow = String(perm.jenis_ijin || '').toLowerCase();
+      if (pStatus === 'Disetujui') {
+        if (perm.approved_keterangan) {
+          evalResult.status_masuk = perm.approved_keterangan;
+        } else if (jLow.includes('terlambat')) {
+          evalResult.status_masuk = 'Izin Terlambat';
+        } else if (jLow.includes('sakit')) {
+          evalResult.status_masuk = 'Sakit';
+        } else {
+          evalResult.status_masuk = 'Izin';
+        }
+      } else if (pStatus === 'Pending' && !jamMasukAktual) {
+        if (jLow.includes('terlambat')) {
+          evalResult.status_masuk = 'Izin Terlambat (Pending)';
+        } else if (jLow.includes('sakit')) {
+          evalResult.status_masuk = 'Sakit (Pending)';
+        } else {
+          evalResult.status_masuk = 'Izin (Pending)';
+        }
+      }
+    }
+
+    const verifyMode = firstTap
+      ? firstTap.verify_mode
+      : (crossClusters[0]?.first.verify_mode || (perm ? `Izin: ${perm.jenis_ijin}` : (overrideRow ? 'Manual HRD' : '—')));
+
     recapRows.push({
+      identity_key: g.identityKey,
       tanggal: g.tanggal,
       employee_id: g.emp ? g.emp.id : null,
+      company_id: g.emp ? g.emp.company_id : null,
       employee_no: g.employee_no,
       nama_resmi: g.nama_resmi,
       nama_outlet: g.nama_outlet,
@@ -376,7 +542,19 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
       status_masuk: evalResult.status_masuk,
       terlambat_menit: evalResult.terlambat_menit,
       dalam_toleransi: evalResult.dalam_toleransi,
-      verify_mode: firstTap ? firstTap.verify_mode : (crossClusters[0]?.first.verify_mode || '—')
+      verify_mode: verifyMode,
+      izin_id: perm ? perm.id : null,
+      izin_jenis: perm ? perm.jenis_ijin : '',
+      izin_status: perm ? perm.status : '',
+      izin_jam_perkiraan: perm ? (perm.jam_perkiraan || '') : '',
+      izin_alasan: perm ? (perm.alasan || '') : '',
+      izin_dokumen_foto: perm ? (perm.dokumen_foto || '') : '',
+      izin_reviewer: perm ? (perm.reviewed_by_nama || '') : '',
+      is_manual_override: Boolean(overrideRow),
+      override_by: overrideRow ? (overrideRow.updated_by_nama || '') : '',
+      override_by_role: overrideRow ? (overrideRow.updated_by_role || '') : '',
+      override_note: overrideRow ? (overrideRow.catatan || '') : '',
+      override_at: overrideRow ? overrideRow.updated_at : null
     });
   }
 
@@ -392,7 +570,15 @@ function buildAutoAttendanceRecap({ rawLogs = [], employees = [], schedules = []
     total_redundant_removed: recapRows.reduce((s, r) => s + r.redundant_removed, 0),
     tepat_waktu: recapRows.filter(r => r.status_masuk === 'Tepat Waktu').length,
     toleransi: recapRows.filter(r => r.status_masuk === 'Toleransi').length,
-    terlambat: recapRows.filter(r => r.status_masuk === 'Terlambat').length
+    terlambat: recapRows.filter(r => r.status_masuk === 'Terlambat').length,
+    izin: recapRows.filter(r => ['Izin', 'Cuti', 'Dinas Luar'].includes(r.status_masuk)).length,
+    izin_terlambat: recapRows.filter(r => r.status_masuk === 'Izin Terlambat').length,
+    sakit: recapRows.filter(r => r.status_masuk === 'Sakit').length,
+    izin_pending: recapRows.filter(r => /Pending/i.test(r.status_masuk) || r.izin_status === 'Pending').length,
+    hadir_libur: recapRows.filter(r => r.status_masuk === 'Hadir (Hari Libur)').length,
+    tanpa_jadwal: recapRows.filter(r => r.status_masuk === 'Tanpa Jadwal').length,
+    alpa: recapRows.filter(r => ['Alpa', 'Tanpa Keterangan'].includes(r.status_masuk)).length,
+    manual_override: recapRows.filter(r => r.is_manual_override).length
   };
 
   return { rows: recapRows, summary };

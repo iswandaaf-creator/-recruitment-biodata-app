@@ -12,6 +12,7 @@ const ROLE_HOME = {
   it: '/admin/it',
   hr: '/admin',
   admin: '/admin',
+  manager: '/admin/absensi',
   fat: '/admin/tickets',
   head: '/admin/tickets',
   leader: '/admin/tickets',
@@ -77,14 +78,50 @@ function requireExactSuperAdmin(req, res, next) {
   return res.status(403).send('<h3>Forbidden 403: Hanya Super Admin utama yang dapat melakukan ACC/penolakan akun.</h3><a href="/admin">Kembali ke Dashboard</a>');
 }
 
+const ATTENDANCE_REMARK_MANAGER_ROLES = [
+  'superadmin',
+  'hr',
+  'admin',
+  'manager',
+  'manager_me',
+  'general_manager',
+  'admin_lv2'
+];
+
+function canManageAttendanceRemarks(user) {
+  if (!user) return false;
+  return ATTENDANCE_REMARK_MANAGER_ROLES.includes(String(user.role || '').toLowerCase().trim());
+}
+
+function requireAttendanceRemarkManager(req, res, next) {
+  if (req.session && req.session.user && canManageAttendanceRemarks(req.session.user)) {
+    return next();
+  }
+  if (!req.session || !req.session.user) {
+    return isApiRequest(req)
+      ? res.status(401).json({ success: false, error: 'Sesi tidak valid atau belum login.' })
+      : res.redirect('/admin/login');
+  }
+  if (isApiRequest(req)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Akses ditolak: Hanya HRD, Manager, atau Super Admin yang berhak mengubah keterangan absensi atau menyetujui pengajuan ijin.'
+    });
+  }
+  return res.status(403).send('<h3>Forbidden 403: Hanya HRD, Manager, atau Super Admin yang memiliki hak mengubah keterangan absensi.</h3><a href="/admin/absensi">Kembali</a>');
+}
+
 module.exports = {
   ROLE_HOME,
+  ATTENDANCE_REMARK_MANAGER_ROLES,
   getSessionRole,
   redirectByRole,
   requireRoles,
   requireAuth,
   requireSuperAdmin,
   requireExactSuperAdmin,
+  canManageAttendanceRemarks,
+  requireAttendanceRemarkManager,
   requireHRAuth: requireRoles(['superadmin', 'admin', 'hr']),
   requireKaryawanAuth: requireRoles(['superadmin', 'admin', 'hr', 'karyawan']),
   requireReviewerAuth: requireRoles(['superadmin', 'admin', 'hr', 'user'],

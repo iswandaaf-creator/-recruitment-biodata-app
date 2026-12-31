@@ -15,6 +15,7 @@ const {
 } = require('../middleware/auth');
 const { syncAllFromAttendApp, getSnapshot, getSyncStatus } = require('../services/attendAppSyncService');
 const { buildAutoAttendanceRecap } = require('../services/attendanceRecapService');
+const { getUnifiedAutoAttendanceRecap, listAttendancePermissions } = require('../services/attendanceLeaveService');
 const { updateMobileEmployeeProfile } = require('../services/selfieAttendanceService');
 
 function normName(s) {
@@ -170,6 +171,8 @@ module.exports = function ({ loginLimiter } = {}) {
       schedules: dbSchedules,
       workingHours: whAll,
       devicePins,
+      permissions: db.sqlite.prepare('SELECT * FROM attendance_permissions ORDER BY id DESC LIMIT 400').all(),
+      overrides: db.sqlite.prepare('SELECT * FROM attendance_recap_overrides').all(),
       toleranceMinutes: 3
     });
 
@@ -471,6 +474,8 @@ module.exports = function ({ loginLimiter } = {}) {
     const myBonus = currentEmp ? matchEmployeeRows(bonusSnap.rows, currentEmp) : [];
 
     let myTapLogs = [];
+    let myPermissions = [];
+    let myRecapRows = [];
     if (currentEmp) {
       myTapLogs = db.sqlite.prepare(`
         SELECT l.waktu_absen, l.status_absen, l.verify_mode, l.nama_outlet, l.merk, d.nama_alat
@@ -480,7 +485,22 @@ module.exports = function ({ loginLimiter } = {}) {
            OR (l.employee_id IS NULL AND l.employee_no = ? AND (? = '' OR LOWER(l.nama_outlet) = LOWER(?)))
         ORDER BY l.waktu_absen DESC LIMIT 40
       `).all(currentEmp.id, currentEmp.employee_no, currentEmp.nama_outlet || '', currentEmp.nama_outlet || '');
+      try {
+        myPermissions = listAttendancePermissions({
+          actorUser: req.session.user,
+          employeeId: currentEmp.id,
+          mineOnly: !isAdminViewer,
+          limit: 40
+        });
+        const r = getUnifiedAutoAttendanceRecap({ employeeId: currentEmp.id, limit: 30 });
+        myRecapRows = r.rows || [];
+      } catch {}
+    } else {
+      try {
+        myPermissions = listAttendancePermissions({ actorUser: req.session.user, mineOnly: true, limit: 40 });
+      } catch {}
     }
+    const todayWib = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
     res.render('karyawan_portal', {
       user: req.session.user,
@@ -505,6 +525,9 @@ module.exports = function ({ loginLimiter } = {}) {
       myEvaluasi,
       myBonus,
       myTapLogs,
+      myPermissions,
+      myRecapRows,
+      todayWib,
       syncStatus
     });
   });

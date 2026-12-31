@@ -14,7 +14,19 @@ const {
   findMatchingEmployee
 } = require('./selfieAttendanceService');
 
-const HR_ACCESS_ROLES = new Set(['superadmin', 'admin', 'hr', 'admin_lv2']);
+const {
+  canManageAttendanceRemarks
+} = require('../middleware/auth');
+
+const HR_ACCESS_ROLES = new Set([
+  'superadmin',
+  'admin',
+  'hr',
+  'admin_lv2',
+  'manager',
+  'manager_me',
+  'general_manager'
+]);
 const ACCOUNT_APPROVER_ROLES = new Set(['superadmin', 'admin_lv2']);
 
 function createHttpError(message, statusCode = 400) {
@@ -31,7 +43,8 @@ function getHrPermissions(user) {
       canViewEmployees: false,
       canCreateAccounts: false,
       canApproveAccounts: false,
-      canManageMemos: false
+      canManageMemos: false,
+      canManageAttendanceRemarks: false
     };
   }
   const role = String(user.role || '').toLowerCase().trim();
@@ -42,7 +55,8 @@ function getHrPermissions(user) {
     canViewEmployees: hasHrAccess,
     canCreateAccounts: hasHrAccess,
     canApproveAccounts: ACCOUNT_APPROVER_ROLES.has(role),
-    canManageMemos: hasHrAccess
+    canManageMemos: hasHrAccess,
+    canManageAttendanceRemarks: canManageAttendanceRemarks(user)
   };
 }
 
@@ -311,6 +325,13 @@ function getHrOverview({ outlet = '', date = '' } = {}) {
       };
     });
 
+  let pendingIzinCount = 0;
+  try {
+    pendingIzinCount = Number(
+      db.sqlite.prepare("SELECT COUNT(*) AS c FROM attendance_permissions WHERE status = 'Pending'").get()?.c || 0
+    );
+  } catch {}
+
   return {
     date: targetDate,
     outlet_filter: filterOutlet || 'ALL',
@@ -325,6 +346,7 @@ function getHrOverview({ outlet = '', date = '' } = {}) {
       devices_online: devicesOnlineCount,
       devices_offline: devicesOfflineCount,
       pending_accounts_count: pendingAccounts.length,
+      pending_izin_count: pendingIzinCount,
       memos_open_count: memos.filter((m) => Number(m.selesai) === 0).length,
       candidates_active_count: activeCandidatesCount,
       incomplete_core_count: incompleteCoreCount
@@ -806,7 +828,7 @@ function getHrPushRecipientIds() {
     return db.sqlite
       .prepare(
         `SELECT id FROM users
-         WHERE LOWER(role) IN ('superadmin', 'admin', 'hr', 'admin_lv2')
+         WHERE LOWER(role) IN ('superadmin', 'admin', 'hr', 'admin_lv2', 'manager', 'manager_me', 'general_manager')
            AND account_status = 'active'`
       )
       .all()

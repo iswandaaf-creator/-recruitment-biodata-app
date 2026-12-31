@@ -160,3 +160,84 @@ test('cleanScheduleShiftName and buildAutoAttendanceRecap resolve AttendApp drop
   assert.equal(wed.status_masuk, 'Hadir (Hari Libur)');
   assert.equal(thu.status_masuk, 'Tanpa Jadwal');
 });
+
+test('buildAutoAttendanceRecap integrates approved permissions, pending sick days, and HR overrides cleanly', () => {
+  const employees = [
+    { id: 21, employee_no: '1', nama_resmi: 'Rina Barista', nama_outlet: 'KOV HERITAGE', divisi: 'Bar', jabatan: 'Barista' },
+    { id: 22, employee_no: '2', nama_resmi: 'Doni Kitchen', nama_outlet: 'KOV HERITAGE', divisi: 'Kitchen', jabatan: 'Cook' }
+  ];
+  const schedules = [
+    { employee_id: 21, employee_name_raw: 'Rina Barista', senin: 'Morning', selasa: 'Morning' },
+    { employee_id: 22, employee_name_raw: 'Doni Kitchen', senin: 'Morning', selasa: 'Morning' }
+  ];
+  const workingHours = [
+    { nama_jadwal: 'Morning', kode: 'M', jam_masuk: '08:00', jam_pulang: '16:00', nama_outlet: 'KOV HERITAGE', terkait_dengan: 'KOV HERITAGE->Bar' }
+  ];
+  const rawLogs = [
+    // Mon 2026-12-28 Rina taps at 08:45 (late), approved Izin Terlambat
+    { device_id: 1, nama_outlet: 'KOV HERITAGE', employee_no: '1', employee_id: 21, waktu_absen: '2026-12-28 08:45:00', status_absen: 'Check-In' }
+  ];
+  const permissions = [
+    {
+      id: 501,
+      employee_id: 21,
+      nama_karyawan: 'Rina Barista',
+      nama_outlet: 'KOV HERITAGE',
+      jenis_ijin: 'Terlambat',
+      tanggal_mulai: '2026-12-28',
+      tanggal_selesai: '2026-12-28',
+      alasan: 'Hujan deras',
+      dokumen_foto: 'izin-1-abc.jpg',
+      status: 'Disetujui',
+      approved_keterangan: 'Izin Terlambat',
+      reviewed_by_nama: 'HRD KOV'
+    },
+    {
+      id: 502,
+      employee_id: 22,
+      nama_karyawan: 'Doni Kitchen',
+      nama_outlet: 'KOV HERITAGE',
+      jenis_ijin: 'Sakit',
+      tanggal_mulai: '2026-12-28',
+      tanggal_selesai: '2026-12-29',
+      alasan: 'Surat dokter terlampir',
+      dokumen_foto: 'izin-2-def.jpg',
+      status: 'Disetujui',
+      approved_keterangan: 'Sakit'
+    }
+  ];
+  const overrides = [
+    {
+      identity_key: 'emp:22',
+      employee_id: 22,
+      tanggal: '2026-12-29',
+      keterangan: 'Cuti',
+      catatan: 'Dialihkan ke cuti tahunan oleh Manager',
+      updated_by_nama: 'Manager KOV',
+      updated_by_role: 'manager'
+    }
+  ];
+
+  const { rows, summary } = buildAutoAttendanceRecap({
+    rawLogs,
+    employees,
+    schedules,
+    workingHours,
+    permissions,
+    overrides
+  });
+
+  const rinaRow = rows.find(r => r.employee_id === 21 && r.tanggal === '2026-12-28');
+  const doniMon = rows.find(r => r.employee_id === 22 && r.tanggal === '2026-12-28');
+  const doniTue = rows.find(r => r.employee_id === 22 && r.tanggal === '2026-12-29');
+
+  assert.equal(rinaRow.status_masuk, 'Izin Terlambat');
+  assert.equal(rinaRow.izin_dokumen_foto, 'izin-1-abc.jpg');
+  assert.equal(doniMon.status_masuk, 'Sakit');
+  assert.equal(doniTue.status_masuk, 'Cuti');
+  assert.equal(doniTue.is_manual_override, true);
+  assert.equal(summary.izin_terlambat, 1);
+  assert.equal(summary.sakit, 1);
+  assert.equal(summary.izin, 1);
+  assert.equal(summary.manual_override, 1);
+});

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Rekap Absensi Karyawan — KOV Group</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #1f2923;
+      margin: 0;
+      padding: 0;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+    .hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #166534;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .hdr-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .hdr-left img {
+      height: 40px;
+      border-radius: 6px;
+    }
+    .brand-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #166534;
+      margin: 0;
+    }
+    .doc-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      margin: 2px 0 0 0;
+    }
+    .hdr-right {
+      text-align: right;
+      font-size: 9.5px;
+      color: #475569;
+    }
+    .meta-strip {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fafaf8;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 7px 10px;
+      margin-bottom: 10px;
+      font-size: 9.5px;
+    }
+    .kpi-grid {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi-box {
+      flex: 1;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 6px 8px;
+      background: #ffffff;
+    }
+    .kpi-lbl {
+      font-size: 8.5px;
+      color: #64748b;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .kpi-val {
+      font-size: 14px;
+      font-weight: 800;
+      color: #1f2923;
+      margin-top: 2px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th {
+      background: #166534;
+      color: #ffffff;
+      font-size: 8.8px;
+      text-transform: uppercase;
+      padding: 6px 5px;
+      border: 1px solid #166534;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td {
+      border: 1px solid #e2e8f0;
+      padding: 5px;
+      font-size: 9.2px;
+      vertical-align: top;
+    }
+    tr:nth-child(even) td {
+      background: #fafaf8;
+    }
+    .mono { font-family: Consolas, monospace; font-size: 8.8px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 8.2px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-ok { background: #dcfce7; color: #166534; }
+    .pill-tol { background: #fef3c7; color: #92400e; }
+    .pill-late { background: #fee2e2; color: #991b1b; }
+    .pill-izin { background: #dbeafe; color: #1e40af; }
+    .pill-sakit { background: #fce7f3; color: #9d174d; }
+    .pill-muted { background: #f1f5f9; color: #475569; }
+    .foot {
+      margin-top: 10px;
+      font-size: 8.5px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="hdr-left">
+      <% if (logoBase64) { %><img src="<%= logoBase64 %>" alt="Logo KOV"><% } %>
+      <div>
+        <h1 class="brand-name">KOV GROUP — REKAP ABSENSI KARYAWAN</h1>
+        <p class="doc-sub">Laporan Kehadiran, Keterlambatan, Ijin &amp; Surat Dokter Terintegrasi</p>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div><strong>Dicetak oleh:</strong> <%= printedBy %></div>
+      <div><strong>Waktu Cetak:</strong> <%= printedAt %></div>
+    </div>
+  </div>
+
+  <div class="meta-strip">
+    <div><strong>Periode:</strong> <%= recap.startDate %> s/d <%= recap.endDate %></div>
+    <div><strong>Outlet:</strong> <%= filters.outlet || 'Semua Outlet' %></div>
+    <div><strong>Divisi:</strong> <%= filters.divisi || 'Semua Divisi' %></div>
+    <div><strong>Status:</strong> <%= filters.status || 'Semua Status' %></div>
+    <div><strong>Pencarian:</strong> <%= filters.search || '-' %></div>
+  </div>
+
+  <% const sum = recap.summary || {}; %>
+  <div class="kpi-grid">
+    <div class="kpi-box"><div class="kpi-lbl">Total Rekap</div><div class="kpi-val"><%= sum.total_rekap || 0 %></div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Tepat Waktu</div><div class="kpi-val" style="color:#166534;"><%= sum.tepat_waktu || 0 %></div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Toleransi</div><div class="kpi-val" style="color:#b45309;"><%= sum.toleransi || 0 %></div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Terlambat</div><div class="kpi-val" style="color:#991b1b;"><%= sum.terlambat || 0 %></div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Ijin / Ijin Telat</div><div class="kpi-val" style="color:#1e40af;"><%= (sum.izin || 0) + (sum.izin_terlambat || 0) %></div></div>
+    <div class="kpi-box"><div class="kpi-lbl">Sakit</div><div class="kpi-val" style="color:#9d174d;"><%= sum.sakit || 0 %></div></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:28px;">No</th>
+        <th style="width:68px;">Tanggal</th>
+        <th>Outlet</th>
+        <th>Divisi</th>
+        <th style="width:45px;">PIN</th>
+        <th>Nama Karyawan</th>
+        <th>Shift</th>
+        <th style="width:58px;">Masuk</th>
+        <th style="width:58px;">Pulang</th>
+        <th>Status / Keterangan</th>
+        <th>Info Ijin / Catatan HRD</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% const rows = recap.rows || []; %>
+      <% if (!rows.length) { %>
+        <tr><td colspan="11" style="text-align:center; padding:18px; color:#64748b;">Tidak ada data rekap pada filter ini.</td></tr>
+      <% } %>
+      <% rows.forEach((r, idx) => { %>
+        <%
+          const st = r.status_masuk || 'Tanpa Jadwal';
+          const pillCls = st === 'Tepat Waktu' ? 'pill-ok'
+            : (st === 'Toleransi' ? 'pill-tol'
+            : (st === 'Terlambat' || st === 'Alpa' ? 'pill-late'
+            : (st.includes('Sakit') ? 'pill-sakit'
+            : (st.includes('Izin') || st === 'Cuti' || st === 'Dinas Luar' ? 'pill-izin' : 'pill-muted'))));
+        %>
+        <tr>
+          <td class="mono"><%= idx + 1 %></td>
+          <td class="mono"><%= r.tanggal %></td>
+          <td><%= r.nama_outlet %></td>
+          <td><%= r.divisi || '-' %></td>
+          <td class="mono"><%= r.employee_no || '-' %></td>
+          <td><strong><%= r.nama_resmi %></strong></td>
+          <td><%= r.shift_nama %> <% if (r.shift_jam_masuk && r.shift_jam_masuk !== '—') { %><span class="mono">(<%= r.shift_jam_masuk %>)</span><% } %></td>
+          <td class="mono"><%= r.jam_masuk_aktual %></td>
+          <td class="mono"><%= r.jam_pulang_aktual %><%= r.pulang_lintas_hari ? ' (+1)' : '' %></td>
+          <td>
+            <span class="pill <%= pillCls %>"><%= st %><%= r.terlambat_menit ? ` (${r.terlambat_menit}m)` : '' %></span>
+          </td>
+          <td>
+            <% if (r.izin_jenis) { %>
+              <strong><%= r.izin_jenis %></strong> (<%= r.izin_status %>)<% if (r.izin_alasan) { %>: <%= r.izin_alasan %><% } %>
+            <% } else if (r.override_note || r.override_by) { %>
+              <%= r.override_note || 'Diubah manual' %> (<%= r.override_by || '-' %>)
+            <% } else { %>
+              <span style="color:#94a3b8;">-</span>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+
+  <div class="foot">
+    <span>KOV Group Portal Internal — Dokumen Rekap Absensi Otomatis</span>
+    <span>Menampilkan <%= rows.length %> dari <%= recap.totalMatched || rows.length %> total baris cocok</span>
+  </div>
+</body>
+</html>

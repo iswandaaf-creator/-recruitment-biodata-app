@@ -43,7 +43,14 @@ const fs = require('fs');
 const multer = require('multer');
 const { scanInvoiceDocument } = require('./services/invoiceScannerService');
 const { startAutoSyncLoop, syncAllFromAttendApp } = require('./services/attendAppSyncService');
-const { buildAutoAttendanceRecap } = require('./services/attendanceRecapService');
+const {
+  ALLOWED_OVERRIDE_REMARKS,
+  emitAttendanceChange,
+  listAttendancePermissions,
+  getUnifiedAutoAttendanceRecap,
+  buildRecapExcelBuffer
+} = require('./services/attendanceLeaveService');
+const { canManageAttendanceRemarks } = require('./middleware/auth');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { getGeminiApiKey, saveGeminiApiKey, parseInvoiceWithGemini } = require('./services/geminiInvoiceService');
@@ -441,13 +448,14 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // Multipart form pada /admin/companies/* dan /admin/operasional/surat-tugas/* memvalidasi CSRF setelah multer memparsing req.body._csrf
+  // Multipart form pada /admin/companies/*, /admin/operasional/surat-tugas/*, dan /api/absensi/izin memvalidasi CSRF setelah multer memparsing req.body._csrf
   if (
     req.is('multipart/form-data') && (
       req.path === '/admin/companies/create' ||
       req.path.startsWith('/admin/companies/edit/') ||
       req.path.startsWith('/admin/operasional/surat-tugas/lpj/add/') ||
-      req.path.startsWith('/admin/operasional/surat-tugas/update/')
+      req.path.startsWith('/admin/operasional/surat-tugas/update/') ||
+      req.path === '/api/absensi/izin'
     )
   ) {
     return next();
@@ -586,6 +594,8 @@ app.use((req, res, next) => {
     req.path.startsWith('/downloads/') ||
     req.path === '/api/absensi/hikvision/push' ||
     req.path.startsWith('/api/absensi/hikvision/push/') ||
+    ((req.path === '/api/absensi/stream' || req.path.startsWith('/api/absensi/izin/photo/')) &&
+      Boolean(req.headers.authorization && req.headers.authorization.startsWith('Bearer '))) ||
     req.path.startsWith('/api/mobile/') ||
     req.path.startsWith('/api/operasional/export/pdf/') ||
     req.path.startsWith('/api/operasional/surat-tugas/export/pdf/')
@@ -1222,6 +1232,8 @@ app.use('/', require('./routes/mobileHr')());
 app.use('/', require('./routes/tickets')());
 // Mail Server Integration (routes/mail.js)
 app.use('/', require('./routes/mail')());
+// Attendance Permissions (Izin / Terlambat), Realtime Recap & PDF/Excel Export
+app.use('/', require('./routes/attendanceLeave')({ requireAttendanceAuth, verifyCsrfMiddleware, pdfExportLimiter }));
 // DIVISI OPERASIONAL: BERITA ACARA PENGAJUAN BARANG ROUTES
 // =========================================================================
 
@@ -2241,7 +2253,7 @@ app.use(require('./routes/hrMemos')({ createCandidateInviteToken }));
 function requireAttendanceAuth(req, res, next) {
   if (req.session && req.session.user) {
     const role = (req.session.user.role || '').toLowerCase().trim();
-    if (['superadmin', 'admin', 'hr', 'operasional', 'admin_operasional', 'it'].includes(role)) {
+    if (['superadmin', 'admin', 'hr', 'manager', 'manager_me', 'general_manager', 'admin_lv2', 'operasional', 'admin_operasional', 'it'].includes(role)) {
       return next();
     }
     return res.status(403).send('Forbidden: Anda tidak memiliki akses ke modul Alat & Data Absensi.');
@@ -2285,41 +2297,38 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
            ORDER BY tap_terakhir DESC, total_tap DESC, nama_outlet ASC`,
           [],
           (sumErr, outletSummary) => {
-            let dailyRecap = [];
+            let recapData = {
+              startDate: '',
+              endDate: '',
+              summary: {},
+              rows: [],
+              employees: [],
+              outlets: [],
+              divisions: []
+            };
+            let permissionsList = [];
             try {
-              const allEmps = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, nama_outlet, divisi, jabatan, company_id FROM attendance_employees').all();
-              const allScheds = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
-              const allWh = db.sqlite.prepare('SELECT * FROM working_hours ORDER BY id ASC').all();
-              const allPins = db.sqlite.prepare('SELECT device_id, device_pin, employee_id FROM attendance_device_pins').all();
-              const recentRawLogs = db.sqlite.prepare(
-                `SELECT l.id, l.device_id,
-                        COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
-                        COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
-                        l.employee_no, l.employee_id, l.nama_karyawan, l.waktu_absen, l.status_absen, l.verify_mode
-                 FROM attendance_logs l
-                 LEFT JOIN attendance_devices d ON d.id = l.device_id
-                 WHERE l.waktu_absen >= datetime('now', '+7 hours', '-14 days')
-                 ORDER BY l.waktu_absen ASC, l.id ASC`
-              ).all();
-              const recapRes = buildAutoAttendanceRecap({
-                rawLogs: recentRawLogs,
-                employees: allEmps,
-                schedules: allScheds,
-                workingHours: allWh,
-                devicePins: allPins,
-                toleranceMinutes: 3
+              recapData = getUnifiedAutoAttendanceRecap({
+                startDate: req.query.start_date || '',
+                endDate: req.query.end_date || '',
+                outlet: req.query.outlet || '',
+                divisi: req.query.divisi || '',
+                employeeId: req.query.employee_id || '',
+                status: req.query.status || '',
+                search: req.query.search || '',
+                limit: 500
               });
-              dailyRecap = recapRes.rows.slice(0, 250).map((r) => ({
-                ...r,
-                raw_name: r.nama_resmi,
-                nama_resmi: r.has_employee_link ? r.nama_resmi : '',
-                jam_masuk: r.jam_masuk_aktual !== '—' ? r.jam_masuk_aktual : '',
-                jam_pulang: r.jam_pulang_aktual !== '—' ? r.jam_pulang_aktual : '',
-                jumlah_tap: r.unique_tap_count
-              }));
+              permissionsList = listAttendancePermissions({
+                actorUser: req.session.user,
+                limit: 200
+              });
             } catch (recErr) {
               console.error('[ABSENSI DAILY RECAP ERROR]', recErr.message);
             }
+            const dailyRecap = (recapData.rows || []).map((r) => ({
+              ...r,
+              nama_resmi: r.has_employee_link ? r.nama_resmi : ''
+            }));
             db.all(
               `SELECT l.*,
                       COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
@@ -2345,16 +2354,25 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                   [],
                   (mapErr, employeeMappings) => {
                     db.all('SELECT id, nama_lengkap, divisi, posisi_dilamar FROM candidates ORDER BY id DESC LIMIT 200', [], (candErr, candidatesList) => {
+                      const canManageRemarks = canManageAttendanceRemarks(req.session.user);
                       res.render('absensi_admin', {
                         user: req.session.user,
                         devices: devices || [],
                         logs: logs || [],
                         outletSummary: outletSummary || [],
-                        dailyRecap: dailyRecap || [],
+                        dailyRecap,
+                        recapSummary: recapData.summary || {},
+                        recapStartDate: recapData.startDate || '',
+                        recapEndDate: recapData.endDate || '',
+                        recapEmployees: recapData.employees || [],
+                        recapDivisions: recapData.divisions || [],
+                        permissionsList,
+                        canManageRemarks,
+                        remarkOptions: [...ALLOWED_OVERRIDE_REMARKS],
                         employeeMappings: employeeMappings || [],
                         candidatesList: candidatesList || [],
                         outlets: (companies || []).map(c => c.nama_outlet),
-                        activeTab: req.query.tab || 'tabOutlet',
+                        activeTab: req.query.tab || 'tabDaily',
                         autoSyncMinutes: 1,
                         success: req.query.success || null,
                         error: req.query.error || null
@@ -2647,6 +2665,9 @@ async function insertDeviceLogsBatch(device, logs) {
   if (device && device.id) {
     db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?", [device.id], () => {});
   }
+  if (inserted > 0) {
+    emitAttendanceChange({ type: 'device_push', outlet: device?.nama_outlet || '', inserted });
+  }
   return inserted;
 }
 
@@ -2801,97 +2822,68 @@ app.post('/api/absensi/sync-all', requireAttendanceAuth, async (req, res) => {
   }
 });
 
-app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
-  db.all(
-    `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
-            COALESCE(NULLIF(TRIM(MAX(l.merk)), ''), MAX(d.merk), '') AS merk,
-            COUNT(*) AS total_tap,
-            COUNT(DISTINCT l.employee_no) AS total_karyawan,
-            SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) NOT LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkin,
-            SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkout,
-            MAX(l.waktu_absen) AS tap_terakhir
-     FROM attendance_logs l
-     LEFT JOIN attendance_devices d ON d.id = l.device_id
-     GROUP BY COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '')
-     ORDER BY tap_terakhir DESC, nama_outlet ASC`,
-    [],
-    (sumErr, outletRows) => {
-      db.all(
-        `SELECT l.*,
-                COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
-                COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
-                ae.nama_resmi, ae.divisi
-         FROM attendance_logs l
-         LEFT JOIN attendance_devices d ON d.id = l.device_id
-         LEFT JOIN attendance_device_pins adp ON adp.device_id = l.device_id AND adp.device_pin = l.employee_no
-         LEFT JOIN attendance_employees ae ON ae.id = COALESCE(l.employee_id, adp.employee_id)
-         ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 5000`,
-        [],
-        async (err, rows) => {
-          if (err) return res.status(500).send('Terjadi kesalahan pada server.');
-          try {
-            const ExcelJS = require('exceljs');
-            const workbook = new ExcelJS.Workbook();
-
-            const recapSheet = workbook.addWorksheet('Rekap Per Outlet');
-            recapSheet.columns = [
-              { header: 'Outlet', key: 'nama_outlet', width: 26 },
-              { header: 'Merk Mesin', key: 'merk', width: 14 },
-              { header: 'Karyawan Unik', key: 'total_karyawan', width: 16 },
-              { header: 'Total Check-In', key: 'total_checkin', width: 16 },
-              { header: 'Total Check-Out', key: 'total_checkout', width: 16 },
-              { header: 'Total Tap', key: 'total_tap', width: 14 },
-              { header: 'Tap Terakhir', key: 'tap_terakhir', width: 22 }
-            ];
-            recapSheet.getRow(1).font = { bold: true };
-            (outletRows || []).forEach((o) => {
-              recapSheet.addRow(safeExcelRow({
-                nama_outlet: o.nama_outlet || '-',
-                merk: o.merk || '-',
-                total_karyawan: Number(o.total_karyawan || 0),
-                total_checkin: Number(o.total_checkin || 0),
-                total_checkout: Number(o.total_checkout || 0),
-                total_tap: Number(o.total_tap || 0),
-                tap_terakhir: o.tap_terakhir || '-'
-              }));
-            });
-
-            const sheet = workbook.addWorksheet('Log Absensi');
-            sheet.columns = [
-              { header: 'Outlet', key: 'nama_outlet', width: 24 },
-              { header: 'Merk Mesin', key: 'merk', width: 14 },
-              { header: 'ID / PIN Karyawan', key: 'employee_no', width: 18 },
-              { header: 'Nama Resmi', key: 'nama_resmi', width: 24 },
-              { header: 'Nama Raw Mesin', key: 'nama_raw', width: 26 },
-              { header: 'Divisi', key: 'divisi', width: 16 },
-              { header: 'Waktu Absen', key: 'waktu_absen', width: 22 },
-              { header: 'Status', key: 'status_absen', width: 14 },
-              { header: 'Metode Verifikasi', key: 'verify_mode', width: 18 }
-            ];
-            sheet.getRow(1).font = { bold: true };
-            (rows || []).forEach((r) => {
-              sheet.addRow(safeExcelRow({
-                nama_outlet: r.nama_outlet || '-',
-                merk: r.merk || '-',
-                employee_no: r.employee_no || '-',
-                nama_resmi: r.nama_resmi || r.nama_karyawan || '-',
-                nama_raw: r.nama_karyawan || '-',
-                divisi: r.divisi || 'Belum Terrelasi',
-                waktu_absen: r.waktu_absen || '-',
-                status_absen: r.status_absen || 'Check-In',
-                verify_mode: r.verify_mode || 'Fingerprint'
-              }));
-            });
-          const buf = await workbook.xlsx.writeBuffer();
-          res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-          res.setHeader('Content-Disposition', 'attachment; filename="Rekap_Log_Absensi_Outlet.xlsx"');
-          res.send(buf);
-        } catch (exErr) {
-          res.status(500).send('Terjadi kesalahan pada server.');
-        }
-      });
-    }
-  );
+app.get('/api/absensi/export/excel', requireAttendanceAuth, async (req, res) => {
+  try {
+    const filters = {
+      startDate: req.query.start_date || req.query.startDate || '',
+      endDate: req.query.end_date || req.query.endDate || '',
+      outlet: req.query.outlet || '',
+      divisi: req.query.divisi || '',
+      employeeId: req.query.employee_id || req.query.employeeId || '',
+      merk: req.query.merk || '',
+      status: req.query.status || '',
+      search: req.query.search || '',
+      limit: 2000
+    };
+    const recapData = getUnifiedAutoAttendanceRecap(filters);
+    const permissions = listAttendancePermissions({
+      actorUser: req.session.user,
+      outlet: filters.outlet,
+      divisi: filters.divisi,
+      employeeId: filters.employeeId,
+      startDate: recapData.startDate,
+      endDate: recapData.endDate,
+      limit: 500
+    });
+    const outletSummary = db.sqlite.prepare(
+      `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+              COALESCE(NULLIF(TRIM(MAX(l.merk)), ''), MAX(d.merk), '') AS merk,
+              COUNT(*) AS total_tap,
+              COUNT(DISTINCT COALESCE('emp:' || l.employee_id, l.nama_outlet || '::' || l.employee_no)) AS total_karyawan,
+              SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) NOT LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkin,
+              SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkout,
+              MAX(l.waktu_absen) AS tap_terakhir
+       FROM attendance_logs l
+       LEFT JOIN attendance_devices d ON d.id = l.device_id
+       GROUP BY COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '')
+       ORDER BY tap_terakhir DESC, nama_outlet ASC`
+    ).all();
+    const rawLogs = db.sqlite.prepare(
+      `SELECT l.*,
+              COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+              COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
+              ae.nama_resmi, ae.divisi
+       FROM attendance_logs l
+       LEFT JOIN attendance_devices d ON d.id = l.device_id
+       LEFT JOIN attendance_device_pins adp ON adp.device_id = l.device_id AND adp.device_pin = l.employee_no
+       LEFT JOIN attendance_employees ae ON ae.id = COALESCE(l.employee_id, adp.employee_id)
+       ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 2000`
+    ).all();
+    const buf = await buildRecapExcelBuffer({
+      recapData,
+      permissions,
+      outletSummary,
+      rawLogs,
+      filters
+    });
+    const dateTag = `${recapData.startDate}_${recapData.endDate}`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Rekap_Absensi_KOV_${dateTag}.xlsx"`);
+    res.send(buf);
+  } catch (exErr) {
+    console.error('[ABSENSI EXCEL EXPORT ERROR]', exErr);
+    res.status(500).send('Terjadi kesalahan pada server.');
+  }
 });
 
 app.listen(PORT, '0.0.0.0', () => {

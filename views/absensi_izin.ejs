@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pengajuan Ijin &amp; Izin Terlambat — KOV Portal</title>
+  <link rel="icon" type="image/jpeg" href="/logo_kov_2.jpg">
+  <link href="/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/assets/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/assets/css/kov-tailwind.css?v=20261130_tw_v1" rel="stylesheet">
+  <link href="/assets/css/kov-portal.css?v=20261221_linen_v14" rel="stylesheet">
+  <style>
+    .izin-type-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 575.98px) {
+      .izin-type-grid { grid-template-columns: 1fr; }
+    }
+    .izin-type-option {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+    .izin-type-option.active {
+      border-color: #166534;
+      background: #f0fdf4;
+    }
+    .izin-doc-preview {
+      max-height: 220px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      object-fit: contain;
+      background: #f8fafc;
+    }
+    .izin-thumb {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <a href="#mainWorkspace" class="kov-skip-link">Langsung ke konten utama</a>
+  <div class="atelier-shell dd-layout-root kov-app-shell">
+    <%- include('partials/sidebar', { active: 'absensi_izin', user: typeof user !== 'undefined' ? user : null }) %>
+
+    <main class="atelier-main dd-main-canvas kov-main-content dd-theme" id="mainWorkspace">
+      <header class="atelier-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button type="button" class="kov-mobile-toggle-btn d-lg-none" onclick="toggleKovSidebar()" aria-label="Buka Menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+          </button>
+          <span class="d-none d-sm-inline" style="color: #64748b; font-size: 12px; font-weight: 600;">Absensi</span>
+          <span class="d-none d-sm-inline" style="color: #94a3b8; font-size: 12px;">·</span>
+          <span class="text-truncate" style="color: #1e293b; font-size: 13px; font-weight: 600;">Pengajuan Ijin &amp; Terlambat</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <% if (typeof canManageRemarks !== 'undefined' && canManageRemarks) { %>
+            <a href="/admin/absensi?tab=tabIzin" class="btn-kov-outline btn-kov-sm text-decoration-none">
+              <i class="fas fa-check-double" style="color: #166534;" aria-hidden="true"></i>
+              <span>Kelola Approval &amp; Rekap</span>
+            </a>
+          <% } %>
+          <a href="/absen-selfie" class="btn-kov-outline btn-kov-sm text-decoration-none">
+            <i class="fas fa-camera" aria-hidden="true"></i>
+            <span>Absen Selfie</span>
+          </a>
+        </div>
+      </header>
+
+      <div class="kov-portal-body">
+        <div class="mb-3 d-flex flex-wrap align-items-end justify-content-between gap-2">
+          <div>
+            <h1 class="kov-page-title">Pengajuan Ijin &amp; Keterangan Terlambat</h1>
+            <p class="kov-page-sub mb-0">
+              Terhubung langsung ke rekap absensi outlet &bull; Wajib melampirkan foto dokumen pendukung (surat dokter, bukti acara keluarga, atau bukti kendala terlambat)
+            </p>
+          </div>
+          <% if (currentEmp) { %>
+            <div class="small text-muted">
+              <strong style="color:#166534;"><%= currentEmp.nama_resmi %></strong> &bull; <%= currentEmp.nama_outlet %> (<%= currentEmp.divisi || '-' %>)
+            </div>
+          <% } %>
+        </div>
+
+        <div id="izinAlertBox" class="d-none mb-3"></div>
+
+        <div class="row g-3 align-items-start">
+          <!-- Form Pengajuan Ijin -->
+          <div class="col-lg-5">
+            <div class="kov-card">
+              <div class="kov-card-header">
+                <h5 class="kov-card-title m-0">Buat Pengajuan Baru</h5>
+              </div>
+              <form id="izinSubmitForm" class="p-3" enctype="multipart/form-data">
+                <input type="hidden" name="jenis_ijin" id="jenisIjinInput" value="Sakit">
+
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-dark mb-1">Jenis Ijin / Keterangan <span class="text-danger">*</span></label>
+                  <div class="izin-type-grid" id="jenisIjinGrid">
+                    <button type="button" class="izin-type-option text-start active" data-jenis="Sakit" onclick="selectJenisIjin(this)">
+                      <i class="fas fa-notes-medical mt-1" style="color:#166534;" aria-hidden="true"></i>
+                      <div>
+                        <div class="fw-bold small text-dark">Sakit</div>
+                        <div class="text-muted" style="font-size:11px;">Wajib foto surat dokter</div>
+                      </div>
+                    </button>
+                    <button type="button" class="izin-type-option text-start" data-jenis="Terlambat" onclick="selectJenisIjin(this)">
+                      <i class="fas fa-clock mt-1" style="color:#b45309;" aria-hidden="true"></i>
+                      <div>
+                        <div class="fw-bold small text-dark">Izin Terlambat</div>
+                        <div class="text-muted" style="font-size:11px;">Datang terlambat + foto bukti</div>
+                      </div>
+                    </button>
+                    <button type="button" class="izin-type-option text-start" data-jenis="Acara Keluarga" onclick="selectJenisIjin(this)">
+                      <i class="fas fa-users mt-1" style="color:#1e40af;" aria-hidden="true"></i>
+                      <div>
+                        <div class="fw-bold small text-dark">Acara Keluarga</div>
+                        <div class="text-muted" style="font-size:11px;">Wajib foto undangan/bukti</div>
+                      </div>
+                    </button>
+                    <button type="button" class="izin-type-option text-start" data-jenis="Keperluan Lain" onclick="selectJenisIjin(this)">
+                      <i class="fas fa-file-lines mt-1" style="color:#475569;" aria-hidden="true"></i>
+                      <div>
+                        <div class="fw-bold small text-dark">Keperluan Lain</div>
+                        <div class="text-muted" style="font-size:11px;">Urusan mendesak + foto</div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label for="izinTglMulai" class="form-label small fw-bold text-dark mb-1">Tanggal Mulai <span class="text-danger">*</span></label>
+                    <input type="date" name="tanggal_mulai" id="izinTglMulai" class="form-control form-control-sm" value="<%= todayWib %>" required>
+                  </div>
+                  <div class="col-6" id="tglSelesaiCol">
+                    <label for="izinTglSelesai" class="form-label small fw-bold text-dark mb-1">Tanggal Selesai</label>
+                    <input type="date" name="tanggal_selesai" id="izinTglSelesai" class="form-control form-control-sm" value="<%= todayWib %>">
+                  </div>
+                  <div class="col-6 d-none" id="jamPerkiraanCol">
+                    <label for="izinJamPerkiraan" class="form-label small fw-bold text-dark mb-1">Perkiraan Jam Tiba</label>
+                    <input type="time" name="jam_perkiraan" id="izinJamPerkiraan" class="form-control form-control-sm">
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label for="izinAlasan" class="form-label small fw-bold text-dark mb-1">Keterangan / Alasan Lengkap <span class="text-danger">*</span></label>
+                  <textarea name="alasan" id="izinAlasan" rows="3" class="form-control form-control-sm" required placeholder="Jelaskan alasan sakit, acara keluarga, atau kendala keterlambatan..."></textarea>
+                </div>
+
+                <div class="mb-3">
+                  <label for="izinDocInput" class="form-label small fw-bold text-dark mb-1">
+                    Foto Dokumen Pendukung (Wajib) <span class="text-danger">*</span>
+                  </label>
+                  <input type="file" name="dokumen_foto" id="izinDocInput" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp,application/pdf" required onchange="previewIzinFile(this)">
+                  <div class="form-text" style="font-size: 11.5px;">
+                    Wajib foto surat dokter, undangan acara keluarga, atau foto kendala terlambat (JPG/PNG/WEBP/PDF, maks. 8 MB).
+                  </div>
+                  <div id="izinPreviewWrap" class="mt-2 d-none">
+                    <img id="izinDocPreviewImg" class="izin-doc-preview w-100" alt="Pratinjau dokumen pendukung">
+                    <div id="izinDocPdfLabel" class="small fw-semibold text-success d-none mt-1"></div>
+                  </div>
+                </div>
+
+                <button type="submit" id="izinSubmitBtn" class="btn-kov-primary w-100 justify-content-center">
+                  <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                  <span>Kirim Pengajuan ke Rekap Absensi</span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Riwayat Pengajuan -->
+          <div class="col-lg-7">
+            <div class="kov-card">
+              <div class="kov-card-header d-flex align-items-center justify-content-between">
+                <h5 class="kov-card-title m-0">Riwayat Pengajuan Anda</h5>
+                <span class="small text-muted" id="myIzinCountLabel"><%= (myPermissions || []).length %> pengajuan</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table kov-table align-middle mb-0" id="myIzinTable">
+                  <thead>
+                    <tr>
+                      <th class="ps-3">Tanggal</th>
+                      <th>Jenis</th>
+                      <th>Alasan</th>
+                      <th>Bukti</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="myIzinTbody">
+                    <% if (!myPermissions || !myPermissions.length) { %>
+                      <tr><td colspan="5" class="text-center py-4 text-muted">Belum ada pengajuan ijin atau keterlambatan.</td></tr>
+                    <% } %>
+                    <% (myPermissions || []).forEach(p => { %>
+                      <%
+                        const badgeCls = p.status === 'Disetujui'
+                          ? 'bg-success-subtle text-success border border-success-subtle'
+                          : (p.status === 'Ditolak' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+                      %>
+                      <tr>
+                        <td class="ps-3 font-monospace small">
+                          <div><%= p.tanggal_mulai %><% if (p.tanggal_selesai && p.tanggal_selesai !== p.tanggal_mulai) { %> s/d <%= p.tanggal_selesai %><% } %></div>
+                          <% if (p.jam_perkiraan) { %><div class="text-muted" style="font-size:11px;">Tiba ~<%= p.jam_perkiraan %></div><% } %>
+                        </td>
+                        <td>
+                          <span class="fw-semibold text-dark"><%= p.jenis_ijin %></span>
+                          <% if (p.approved_keterangan) { %><div class="text-success" style="font-size:11px;">Keterangan: <%= p.approved_keterangan %></div><% } %>
+                        </td>
+                        <td class="small" style="max-width:240px;">
+                          <div><%= p.alasan %></div>
+                          <% if (p.catatan_reviewer) { %>
+                            <div class="text-muted mt-1" style="font-size:11px;">Catatan HRD/Mgr: <%= p.catatan_reviewer %></div>
+                          <% } %>
+                        </td>
+                        <td>
+                          <% if (p.dokumen_foto && !p.dokumen_foto.endsWith('.pdf')) { %>
+                            <img src="<%= p.dokumen_url %>" class="izin-thumb" alt="Bukti <%= p.jenis_ijin %>" onclick="openDocLightbox('<%= p.dokumen_url %>', '<%= p.jenis_ijin %> — <%= p.tanggal_mulai %>')">
+                          <% } else if (p.dokumen_url) { %>
+                            <a href="<%= p.dokumen_url %>" target="_blank" class="btn-kov-outline btn-sm py-1 px-2">Lihat File</a>
+                          <% } %>
+                        </td>
+                        <td>
+                          <span class="badge <%= badgeCls %>"><%= p.status %></span>
+                          <% if (p.reviewed_by_nama) { %>
+                            <div class="text-muted" style="font-size:10.5px;"><%= p.reviewed_by_nama %></div>
+                          <% } %>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Lightbox Modal Bukti Foto -->
+  <div class="modal fade" id="docLightboxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold" id="docLightboxTitle">Dokumen Pendukung</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body text-center bg-light">
+          <img id="docLightboxImg" src="" alt="Bukti Foto" class="img-fluid rounded border" style="max-height:70vh;">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const CSRF_TOKEN = '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>';
+
+    function selectJenisIjin(btn) {
+      document.querySelectorAll('#jenisIjinGrid .izin-type-option').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const jenis = btn.dataset.jenis;
+      document.getElementById('jenisIjinInput').value = jenis;
+      const isLate = jenis === 'Terlambat';
+      document.getElementById('tglSelesaiCol').classList.toggle('d-none', isLate);
+      document.getElementById('jamPerkiraanCol').classList.toggle('d-none', !isLate);
+      if (isLate) {
+        document.getElementById('izinTglSelesai').value = document.getElementById('izinTglMulai').value;
+      }
+    }
+
+    function previewIzinFile(input) {
+      const wrap = document.getElementById('izinPreviewWrap');
+      const img = document.getElementById('izinDocPreviewImg');
+      const pdfLbl = document.getElementById('izinDocPdfLabel');
+      const file = input.files && input.files[0];
+      if (!file) {
+        wrap.classList.add('d-none');
+        return;
+      }
+      wrap.classList.remove('d-none');
+      if (file.type === 'application/pdf') {
+        img.classList.add('d-none');
+        pdfLbl.classList.remove('d-none');
+        pdfLbl.textContent = `Dokumen PDF siap dikirim: ${file.name}`;
+      } else {
+        pdfLbl.classList.add('d-none');
+        img.classList.remove('d-none');
+        img.src = URL.createObjectURL(file);
+      }
+    }
+
+    function openDocLightbox(url, title) {
+      document.getElementById('docLightboxImg').src = url;
+      document.getElementById('docLightboxTitle').textContent = title || 'Dokumen Pendukung';
+      new bootstrap.Modal(document.getElementById('docLightboxModal')).show();
+    }
+
+    function showIzinAlert(ok, msg) {
+      const box = document.getElementById('izinAlertBox');
+      box.className = ok ? 'alert alert-success mb-3 rounded-3' : 'alert alert-danger mb-3 rounded-3';
+      box.textContent = msg;
+      box.classList.remove('d-none');
+    }
+
+    async function refreshMyPermissions() {
+      try {
+        const res = await fetch('/api/absensi/izin?mine=1');
+        const data = await res.json();
+        if (!data.success) return;
+        const rows = data.permissions || [];
+        document.getElementById('myIzinCountLabel').textContent = `${rows.length} pengajuan`;
+        const tbody = document.getElementById('myIzinTbody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Belum ada pengajuan ijin atau keterlambatan.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(p => {
+          const badgeCls = p.status === 'Disetujui'
+            ? 'bg-success-subtle text-success border border-success-subtle'
+            : (p.status === 'Ditolak' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+          const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+          const period = p.tanggal_selesai && p.tanggal_selesai !== p.tanggal_mulai ? `${esc(p.tanggal_mulai)} s/d ${esc(p.tanggal_selesai)}` : esc(p.tanggal_mulai);
+          const docHtml = p.dokumen_foto && !p.dokumen_foto.endsWith('.pdf')
+            ? `<img src="${esc(p.dokumen_url)}" class="izin-thumb" alt="Bukti" onclick="openDocLightbox('${esc(p.dokumen_url)}', '${esc(p.jenis_ijin)} — ${esc(p.tanggal_mulai)}')">`
+            : (p.dokumen_url ? `<a href="${esc(p.dokumen_url)}" target="_blank" class="btn-kov-outline btn-sm py-1 px-2">Lihat File</a>` : '-');
+          return `<tr>
+            <td class="ps-3 font-monospace small"><div>${period}</div>${p.jam_perkiraan ? `<div class="text-muted" style="font-size:11px;">Tiba ~${esc(p.jam_perkiraan)}</div>` : ''}</td>
+            <td><span class="fw-semibold text-dark">${esc(p.jenis_ijin)}</span>${p.approved_keterangan ? `<div class="text-success" style="font-size:11px;">Keterangan: ${esc(p.approved_keterangan)}</div>` : ''}</td>
+            <td class="small" style="max-width:240px;"><div>${esc(p.alasan)}</div>${p.catatan_reviewer ? `<div class="text-muted mt-1" style="font-size:11px;">Catatan HRD/Mgr: ${esc(p.catatan_reviewer)}</div>` : ''}</td>
+            <td>${docHtml}</td>
+            <td><span class="badge ${badgeCls}">${esc(p.status)}</span>${p.reviewed_by_nama ? `<div class="text-muted" style="font-size:10.5px;">${esc(p.reviewed_by_nama)}</div>` : ''}</td>
+          </tr>`;
+        }).join('');
+      } catch {}
+    }
+
+    document.getElementById('izinSubmitForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('izinSubmitBtn');
+      const formData = new FormData(e.target);
+      if (document.getElementById('jenisIjinInput').value === 'Terlambat') {
+        formData.set('tanggal_selesai', document.getElementById('izinTglMulai').value);
+      }
+      btn.disabled = true;
+      btn.innerHTML = '<span>Mengirim...</span>';
+      try {
+        const res = await fetch('/api/absensi/izin', {
+          method: 'POST',
+          headers: { 'X-CSRF-Token': CSRF_TOKEN },
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          showIzinAlert(false, data.error || 'Gagal mengirim pengajuan ijin.');
+        } else {
+          showIzinAlert(true, data.message || 'Pengajuan berhasil dikirim!');
+          e.target.reset();
+          document.getElementById('izinTglMulai').value = '<%= todayWib %>';
+          document.getElementById('izinTglSelesai').value = '<%= todayWib %>';
+          document.getElementById('izinPreviewWrap').classList.add('d-none');
+          selectJenisIjin(document.querySelector('[data-jenis="Sakit"]'));
+          await refreshMyPermissions();
+        }
+      } catch (err) {
+        showIzinAlert(false, err.message || 'Koneksi gagal.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane" aria-hidden="true"></i><span>Kirim Pengajuan ke Rekap Absensi</span>';
+      }
+    });
+
+    if (window.EventSource) {
+      try {
+        const es = new EventSource('/api/absensi/stream');
+        es.addEventListener('absensi_update', () => refreshMyPermissions());
+      } catch {}
+    }
+  </script>
+  <script src="/idle-timer.js"></script>
+</body>
+</html>

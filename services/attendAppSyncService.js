@@ -954,6 +954,11 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
     const devResult = syncDevicesAndEvents(alatHtml, eventRows, alatRows);
     reconcileRelations();
     syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows);
+    if ((devResult.logsInserted || 0) > 0 || (devResult.logsUpdated || 0) > 0) {
+      try {
+        require('./attendanceLeaveService').emitAttendanceChange({ type: 'attendapp_sync', logsInserted: devResult.logsInserted });
+      } catch {}
+    }
     const summary = `Karyawan: ${empRows.length} (+${empResult.inserted}/${empResult.updated} upd), Alat: ${devResult.devices}, Log Baru: ${devResult.logsInserted}, Diperbaiki: ${devResult.logsUpdated || 0}`;
 
     db.sqlite.prepare('INSERT INTO attendapp_sync_log (trigger_type, status, summary) VALUES (?, ?, ?)').run(trigger, 'success', summary);

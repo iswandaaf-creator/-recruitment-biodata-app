@@ -67,7 +67,7 @@ test('Mobile HR Hub API: RBAC, team monitor, employees core, account requests & 
 
   try {
     let ready = false;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 100; i++) {
       await new Promise((r) => setTimeout(r, 250));
       try {
         const h = await httpJson({ port, reqPath: '/health' });

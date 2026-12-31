@@ -133,6 +133,7 @@
                   <option value="general_manager">General Manager (Atur JO Ticket)</option>
                   <option value="fat">FAT (Buka Ticket &amp; Absen)</option>
                   <option value="admin">Admin HR (Kelola Pelamar &amp; Karyawan)</option>
+                  <option value="manager">Manager (Kelola Rekap, Ijin &amp; Keterangan Absensi)</option>
                   <option value="operasional">Operasional (BA, PO, Surat Tugas, Ticket)</option>
                   <option value="it">Khusus IT (Rekap IT &amp; Terima JO Ticket)</option>
                   <option value="admin_lv2">Admin Lv 2 (ACC Akun &amp; Atur Ticket)</option>
@@ -382,6 +383,7 @@
                                 <option value="general_manager" <%= u.role === 'general_manager' ? 'selected' : '' %>>General Manager</option>
                                 <option value="fat" <%= u.role === 'fat' ? 'selected' : '' %>>FAT</option>
                                 <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>Admin HR</option>
+                                <option value="manager" <%= u.role === 'manager' ? 'selected' : '' %>>Manager</option>
                                 <option value="operasional" <%= (u.role === 'operasional' || u.role === 'admin_operasional') ? 'selected' : '' %>>Operasional</option>
                                 <option value="it" <%= u.role === 'it' ? 'selected' : '' %>>Khusus IT</option>
                                 <option value="admin_lv2" <%= u.role === 'admin_lv2' ? 'selected' : '' %>>Admin Lv 2</option>

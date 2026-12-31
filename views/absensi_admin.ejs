@@ -32,18 +32,26 @@
             <i class="fas fa-magnifying-glass text-muted" style="font-size: 12.5px;" aria-hidden="true"></i>
             <input type="text" class="atelier-search-input" id="absenSearchInput" placeholder="Cari outlet, PIN, karyawan..." aria-label="Cari Log Absensi" oninput="syncSearchBox(this.value)">
           </div>
+          <a href="/absensi/izin" class="btn-kov-outline d-none d-md-inline-flex" title="Ajukan Ijin atau Keterangan Terlambat">
+            <i class="fas fa-file-medical" style="color: #166534;" aria-hidden="true"></i>
+            <span>Ajukan Ijin</span>
+          </a>
           <button type="button" class="btn-kov-outline d-none d-sm-inline-flex" onclick="syncAllDevices(this)" title="Sinkronkan semua mesin absen sekarang">
             <i class="fas fa-rotate" style="color: #166534;" aria-hidden="true"></i>
-            <span>Sinkron Semua</span>
+            <span>Sinkron</span>
           </button>
-          <button type="button" class="btn-kov-outline d-none d-md-inline-flex" data-bs-toggle="modal" data-bs-target="#modalPanduanAbsen" title="Cara Koneksi Mesin Outlet">
-            <i class="fas fa-book-open" aria-hidden="true"></i>
-            <span class="d-none d-xl-inline">Panduan</span>
-          </button>
-          <a href="/api/absensi/export/excel" class="btn-kov-outline d-none d-sm-inline-flex" title="Export Log Absensi ke Excel">
+          <a href="/api/absensi/export/excel" id="btnExportExcel" class="btn-kov-outline d-none d-sm-inline-flex" title="Export Rekap Absensi ke Excel">
             <i class="fas fa-file-excel" style="color: #166534;" aria-hidden="true"></i>
             <span>Excel</span>
           </a>
+          <a href="/api/absensi/export/pdf" id="btnExportPdf" class="btn-kov-outline d-none d-sm-inline-flex" title="Export Rekap Absensi ke PDF">
+            <i class="fas fa-file-pdf" style="color: #b91c1c;" aria-hidden="true"></i>
+            <span>PDF</span>
+          </a>
+          <button type="button" class="btn-kov-outline d-none d-xl-inline-flex" data-bs-toggle="modal" data-bs-target="#modalPanduanAbsen" title="Cara Koneksi Mesin Outlet">
+            <i class="fas fa-book-open" aria-hidden="true"></i>
+            <span>Panduan</span>
+          </button>
           <button type="button" class="btn-kov-primary" data-bs-toggle="modal" data-bs-target="#modalAddDevice" title="Tambah Mesin Hikvision atau ZKTeco">
             <i class="fas fa-plus" aria-hidden="true"></i>
             <span>Tambah Alat</span>
@@ -65,55 +73,68 @@
           </div>
         <% } %>
 
+        <%
+          const sumList = (typeof outletSummary !== 'undefined' && Array.isArray(outletSummary)) ? outletSummary : [];
+          const recapList = (typeof dailyRecap !== 'undefined' && Array.isArray(dailyRecap)) ? dailyRecap : [];
+          const rSum = (typeof recapSummary !== 'undefined' && recapSummary) ? recapSummary : {};
+          const permsData = (typeof permissionsList !== 'undefined' && Array.isArray(permissionsList)) ? permissionsList : [];
+          const pendingIzinCount = permsData.filter(p => p.status === 'Pending').length;
+          const canEditRemarks = Boolean(typeof canManageRemarks !== 'undefined' && canManageRemarks);
+          const empOpts = (typeof recapEmployees !== 'undefined' && Array.isArray(recapEmployees)) ? recapEmployees : [];
+          const divOpts = (typeof recapDivisions !== 'undefined' && Array.isArray(recapDivisions)) ? recapDivisions : ['Kitchen', 'Bar', 'FAT', 'Pastry', 'GRO', 'OB', 'OPS', 'Security', 'HRD'];
+        %>
         <div class="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div>
-            <h1 class="kov-page-title">Alat &amp; Rekap Absensi Outlet</h1>
-            <p class="kov-page-sub mb-0">Sumber Data: <strong>Hikvision ISAPI</strong>, <strong>ZKTeco TCP / ADMS</strong> &amp; <strong>Direct Outlet Connector</strong> &bull; Auto-Sync setiap <strong><%= typeof autoSyncMinutes !== 'undefined' ? autoSyncMinutes : 1 %> menit</strong></p>
+            <h1 class="kov-page-title">Rekap Otomatis &amp; Alat Absensi Outlet</h1>
+            <p class="kov-page-sub mb-0">
+              Terintegrasi <strong>Hikvision</strong>, <strong>ZKTeco</strong>, <strong>Selfie GPS</strong>, &amp; <strong>Pengajuan Ijin/Terlambat</strong>
+              &bull; Hak ubah keterangan: <strong><%= canEditRemarks ? 'Aktif (HRD / Manager / Superadmin)' : 'Lihat Saja (Read-Only)' %></strong>
+            </p>
           </div>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-            Auto-Sync <%= typeof autoSyncMinutes !== 'undefined' ? autoSyncMinutes : 1 %> Menit Aktif
-          </span>
+          <div class="d-flex align-items-center gap-2">
+            <span id="liveStreamBadge" class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+              <i class="fas fa-circle me-1" style="font-size: 7px;" aria-hidden="true"></i> Realtime Aktif
+            </span>
+          </div>
         </div>
 
         <!-- KPI Strip -->
-        <% const sumList = (typeof outletSummary !== 'undefined' && Array.isArray(outletSummary)) ? outletSummary : []; %>
-        <% const recapList = (typeof dailyRecap !== 'undefined' && Array.isArray(dailyRecap)) ? dailyRecap : []; %>
         <div class="kov-kpi-strip mb-3">
-          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabDevices')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Mesin outlet</div>
-            <div class="kov-kpi-cell-val"><%= devices.length %></div>
-            <div class="kov-kpi-cell-sub"><%= devices.filter(d => d.status_koneksi === 'Online').length %> online</div>
-          </div>
-          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabOutlet')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Outlet aktif</div>
-            <div class="kov-kpi-cell-val" style="color: #166534 !important;"><%= sumList.length %></div>
-            <div class="kov-kpi-cell-sub">Rekap per lokasi</div>
-          </div>
           <div class="kov-kpi-cell" onclick="switchAbsenTab('tabDaily')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Rekap harian</div>
-            <div class="kov-kpi-cell-val"><%= recapList.length %></div>
-            <div class="kov-kpi-cell-sub">Jam masuk &amp; pulang</div>
+            <div class="kov-kpi-cell-label">Total rekap harian</div>
+            <div class="kov-kpi-cell-val" id="kpiTotalRekap"><%= rSum.total_rekap || recapList.length %></div>
+            <div class="kov-kpi-cell-sub" id="kpiRangeSub"><%= typeof recapStartDate !== 'undefined' ? recapStartDate : '' %> s/d <%= typeof recapEndDate !== 'undefined' ? recapEndDate : '' %></div>
           </div>
-          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabLogs')" role="button" tabindex="0">
-            <div class="kov-kpi-cell-label">Log tap</div>
-            <div class="kov-kpi-cell-val"><%= logs.length %></div>
-            <div class="kov-kpi-cell-sub">Event mentah terbaru</div>
+          <div class="kov-kpi-cell" onclick="quickStatusFilter('Tepat Waktu')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Tepat waktu / Toleransi</div>
+            <div class="kov-kpi-cell-val" style="color: #166534 !important;" id="kpiOnTime"><%= (rSum.tepat_waktu || 0) + (rSum.toleransi || 0) %></div>
+            <div class="kov-kpi-cell-sub" id="kpiOnTimeSub"><%= rSum.tepat_waktu || 0 %> tepat · <%= rSum.toleransi || 0 %> toleransi</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="quickStatusFilter('Terlambat')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Terlambat / Ijin</div>
+            <div class="kov-kpi-cell-val" style="color: #b45309 !important;" id="kpiLateIzin"><%= (rSum.terlambat || 0) + (rSum.izin_terlambat || 0) + (rSum.izin || 0) + (rSum.sakit || 0) %></div>
+            <div class="kov-kpi-cell-sub" id="kpiLateSub"><%= rSum.terlambat || 0 %> telat · <%= (rSum.izin_terlambat || 0) + (rSum.izin || 0) + (rSum.sakit || 0) %> ijin/sakit</div>
+          </div>
+          <div class="kov-kpi-cell" onclick="switchAbsenTab('tabIzin')" role="button" tabindex="0">
+            <div class="kov-kpi-cell-label">Pengajuan Ijin Pending</div>
+            <div class="kov-kpi-cell-val" style="color: #1e40af !important;" id="kpiPendingIzin"><%= pendingIzinCount %></div>
+            <div class="kov-kpi-cell-sub" id="kpiPendingSub"><%= permsData.length %> total pengajuan</div>
           </div>
         </div>
 
-        <!-- Compact Multi-Filter Bar -->
+        <!-- Compact Multi-Filter Bar (Per Karyawan, Per Outlet, Per Divisi, Status, Rentang Tanggal) -->
         <div class="kov-card mb-3">
           <div class="p-3 d-flex flex-wrap align-items-end gap-2">
-            <div style="min-width: 210px; flex: 1.2;">
-              <label for="filterNamaKaryawan" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Cari Karyawan / PIN</label>
+            <div style="min-width: 175px; flex: 1;">
+              <label for="filterNamaKaryawan" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Cari Nama / PIN</label>
               <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white text-muted"><i class="fas fa-magnifying-glass" aria-hidden="true"></i></span>
-                <input type="text" id="filterNamaKaryawan" class="form-control form-control-sm" placeholder="Ketik nama karyawan atau PIN..." aria-label="Cari Nama Karyawan" oninput="syncSearchBox(this.value)">
+                <input type="text" id="filterNamaKaryawan" class="form-control form-control-sm" placeholder="Ketik nama atau PIN..." aria-label="Cari Nama Karyawan" oninput="syncSearchBox(this.value)">
               </div>
             </div>
-            <div style="min-width: 175px; flex: 1;">
-              <label for="filterOutletLog" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Outlet</label>
-              <select id="filterOutletLog" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+            <div style="min-width: 165px; flex: 1;">
+              <label for="filterOutletLog" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Per Outlet</label>
+              <select id="filterOutletLog" class="form-select form-select-sm" onchange="onOutletOrDivChanged()">
                 <option value="">Semua Outlet</option>
                 <% const outletOpts = [...new Set([...(outlets || []), ...sumList.map(s => s.nama_outlet)])].filter(Boolean); %>
                 <% outletOpts.forEach(o => { %>
@@ -121,48 +142,69 @@
                 <% }); %>
               </select>
             </div>
-            <div style="min-width: 145px;">
-              <label for="filterDivisiAbsen" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Divisi</label>
-              <select id="filterDivisiAbsen" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+            <div style="min-width: 135px;">
+              <label for="filterDivisiAbsen" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Per Divisi</label>
+              <select id="filterDivisiAbsen" class="form-select form-select-sm" onchange="onOutletOrDivChanged()">
                 <option value="">Semua Divisi</option>
                 <option value="__unlinked__">Belum Terrelasi</option>
-                <option value="kitchen">Kitchen</option>
-                <option value="barista">Barista</option>
-                <option value="operasional">Operasional</option>
-                <option value="hr">HR</option>
-                <option value="teknisi">Teknisi</option>
-                <option value="fat">FAT</option>
-                <option value="it">IT</option>
+                <% divOpts.forEach(d => { %>
+                  <option value="<%= d.toLowerCase() %>"><%= d %></option>
+                <% }); %>
               </select>
             </div>
-            <div style="min-width: 130px;">
-              <label for="filterMerk" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Merk Mesin</label>
+            <div style="min-width: 190px; flex: 1.1;">
+              <label for="filterEmployeeAbsen" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Per Karyawan</label>
+              <select id="filterEmployeeAbsen" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+                <option value="">Semua Karyawan (<%= empOpts.length %>)</option>
+                <% empOpts.forEach(e => { %>
+                  <option value="<%= e.id %>" data-outlet="<%= (e.nama_outlet || '').toLowerCase() %>" data-divisi="<%= (e.divisi || '').toLowerCase() %>">
+                    <%= e.nama_resmi %> — <%= e.nama_outlet %> (<%= e.divisi || '-' %>)
+                  </option>
+                <% }); %>
+              </select>
+            </div>
+            <div style="min-width: 145px;">
+              <label for="filterRecapStatus" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Keterangan</label>
+              <select id="filterRecapStatus" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
+                <option value="">Semua Keterangan</option>
+                <option value="tepat waktu">Tepat Waktu</option>
+                <option value="toleransi">Toleransi</option>
+                <option value="terlambat">Terlambat</option>
+                <option value="izin terlambat">Izin Terlambat</option>
+                <option value="izin">Izin</option>
+                <option value="sakit">Sakit</option>
+                <option value="cuti">Cuti</option>
+                <option value="dinas luar">Dinas Luar</option>
+                <option value="alpa">Alpa</option>
+                <option value="hadir (hari libur)">Hadir (Hari Libur)</option>
+                <option value="tanpa jadwal">Tanpa Jadwal</option>
+                <option value="pending">Pending Approval</option>
+              </select>
+            </div>
+            <div style="min-width: 115px;">
+              <label for="filterMerk" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Sumber</label>
               <select id="filterMerk" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
-                <option value="">Semua Merk</option>
+                <option value="">Semua</option>
                 <option value="hikvision">Hikvision</option>
                 <option value="zkteco">ZKTeco</option>
+                <option value="selfie gps">Selfie GPS</option>
               </select>
             </div>
-            <div style="min-width: 135px;">
-              <label for="filterStatusAbsen" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Status Tap</label>
-              <select id="filterStatusAbsen" class="form-select form-select-sm" onchange="applyAttendanceFilters()">
-                <option value="">Semua Status</option>
-                <option value="check-in">Check-In</option>
-                <option value="check-out">Check-Out</option>
-              </select>
+            <div class="d-none">
+              <select id="filterStatusAbsen" onchange="applyAttendanceFilters()"><option value="">Semua</option></select>
             </div>
             <div>
               <label for="filterStartDate" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Dari Tanggal</label>
-              <input type="date" id="filterStartDate" class="form-control form-control-sm" onchange="applyAttendanceFilters()">
+              <input type="date" id="filterStartDate" class="form-control form-control-sm" value="<%= typeof recapStartDate !== 'undefined' ? recapStartDate : '' %>" onchange="refreshRecapFromServer()">
             </div>
             <div>
               <label for="filterEndDate" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: #64748b;">Sampai Tanggal</label>
-              <input type="date" id="filterEndDate" class="form-control form-control-sm" onchange="applyAttendanceFilters()">
+              <input type="date" id="filterEndDate" class="form-control form-control-sm" value="<%= typeof recapEndDate !== 'undefined' ? recapEndDate : '' %>" onchange="refreshRecapFromServer()">
             </div>
-            <div>
-              <button type="button" class="btn-kov-outline btn-sm" onclick="resetAttendanceFilters()">
-                <i class="fas fa-rotate-left" aria-hidden="true"></i> Reset
-              </button>
+            <div class="d-flex gap-1">
+              <button type="button" class="btn-kov-outline btn-sm" onclick="setQuickDatePreset(0)" title="Tampilkan hari ini">Hari Ini</button>
+              <button type="button" class="btn-kov-outline btn-sm" onclick="setQuickDatePreset(6)" title="7 hari terakhir">7H</button>
+              <button type="button" class="btn-kov-outline btn-sm" onclick="resetAttendanceFilters()">Reset</button>
             </div>
           </div>
         </div>
@@ -170,17 +212,20 @@
         <% const candList = typeof candidatesList !== 'undefined' ? candidatesList : []; %>
         <!-- Clean Tabbed Workspace (No Long Page Scroll) -->
         <nav class="kov-subnav-tabs" aria-label="Tab Data Absensi">
-          <button type="button" class="nav-link-modern active" data-tab="tabOutlet" onclick="switchAbsenTab('tabOutlet')">
-            Rekap Per Outlet (<%= sumList.length %>)
-          </button>
           <button type="button" class="nav-link-modern" data-tab="tabDaily" onclick="switchAbsenTab('tabDaily')">
-            Rekap Harian Karyawan (<%= recapList.length %>)
+            Rekap Otomatis (<span id="tabDailyCount"><%= recapList.length %></span>)
+          </button>
+          <button type="button" class="nav-link-modern" data-tab="tabIzin" onclick="switchAbsenTab('tabIzin')">
+            Ijin &amp; Terlambat (<span id="tabIzinCount"><%= permsData.length %></span>)<% if (pendingIzinCount > 0) { %> <span class="badge bg-warning text-dark ms-1" id="tabIzinPendingPill"><%= pendingIzinCount %></span><% } %>
+          </button>
+          <button type="button" class="nav-link-modern" data-tab="tabOutlet" onclick="switchAbsenTab('tabOutlet')">
+            Per Outlet (<%= sumList.length %>)
           </button>
           <button type="button" class="nav-link-modern" data-tab="tabLogs" onclick="switchAbsenTab('tabLogs')">
             Log Tap Mentah (<%= logs.length %>)
           </button>
           <button type="button" class="nav-link-modern" data-tab="tabDevices" onclick="switchAbsenTab('tabDevices')">
-            Daftar Mesin (<%= devices.length %>)
+            Mesin (<%= devices.length %>)
           </button>
         </nav>
 
@@ -225,12 +270,19 @@
           </div>
         </section>
 
-        <!-- TAB 2: Rekap Harian Karyawan (Paginated 20 rows/page) -->
-        <section id="tabDaily" class="absen-tab-pane d-none">
+        <!-- TAB 2: Rekap Harian Karyawan (Auto-Recap + Ubah Keterangan HRD/Manager/Superadmin) -->
+        <section id="tabDaily" class="absen-tab-pane">
           <div class="kov-card">
             <div class="kov-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <span class="fw-bold small text-dark">Rekap Jam Masuk &amp; Pulang Karyawan</span>
-              <span class="text-muted small" id="dailyPageInfo"></span>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-bold small text-dark">Rekap Otomatis Kehadiran, Ijin &amp; Keterlambatan</span>
+                <span class="text-muted small" id="dailyPageInfo"></span>
+              </div>
+              <% if (canEditRemarks) { %>
+                <button type="button" class="btn-kov-outline btn-sm" onclick="openBlankOverrideModal()">
+                  <i class="fas fa-pen-to-square me-1" aria-hidden="true"></i> Input Keterangan Manual
+                </button>
+              <% } %>
             </div>
             <div class="table-responsive">
               <table class="table mb-0">
@@ -238,17 +290,17 @@
                   <tr>
                     <th>Tanggal</th>
                     <th>Outlet</th>
-                    <th>PIN</th>
-                    <th>Nama Karyawan</th>
+                    <th>Karyawan</th>
                     <th>Divisi</th>
-                    <th>Jam Masuk</th>
-                    <th>Jam Pulang</th>
-                    <th>Status</th>
-                    <th>Tap</th>
+                    <th>Shift</th>
+                    <th>Masuk</th>
+                    <th>Pulang</th>
+                    <th>Status / Keterangan</th>
+                    <th>Ijin / Bukti / Catatan</th>
                     <th class="text-end">Aksi</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody id="dailyRecapTbody">
                   <% if (recapList.length === 0) { %>
                     <tr><td colspan="10" class="text-center py-4 text-muted">Belum ada rekap harian karyawan.</td></tr>
                   <% } %>
@@ -256,21 +308,26 @@
                     <% const displayRaw = r.raw_name || r.nama_karyawan || ''; %>
                     <% const hasLinkedEmp = (r.has_employee_link !== undefined) ? Boolean(r.has_employee_link) : Boolean(r.nama_resmi); %>
                     <% const statusMasuk = r.status_masuk || 'Tanpa Jadwal'; %>
-                    <% const stBadgeCls = statusMasuk === 'Tepat Waktu' ? 'bg-success-subtle text-success border border-success-subtle' : (statusMasuk === 'Toleransi' ? 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' : (statusMasuk === 'Terlambat' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-light text-muted border')); %>
+                    <% const stLow = statusMasuk.toLowerCase(); %>
+                    <% const stBadgeCls = statusMasuk === 'Tepat Waktu' ? 'bg-success-subtle text-success border border-success-subtle' : (statusMasuk === 'Toleransi' || stLow.includes('pending') ? 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' : (statusMasuk === 'Terlambat' || statusMasuk === 'Alpa' ? 'bg-danger-subtle text-danger border border-danger-subtle' : (stLow.includes('sakit') ? 'bg-danger-subtle text-danger border border-danger-subtle' : (stLow.includes('izin') || statusMasuk === 'Cuti' || statusMasuk === 'Dinas Luar' ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-light text-muted border')))); %>
                     <tr class="daily-recap-row"
+                        data-empid="<%= r.employee_id || '' %>"
                         data-outlet="<%= (r.nama_outlet || '').toLowerCase() %>"
                         data-divisi="<%= (r.divisi || '__unlinked__').toLowerCase() %>"
+                        data-merk="<%= (r.merk || '').toLowerCase() %>"
+                        data-status="<%= stLow %>"
+                        data-izinpending="<%= (stLow.includes('pending') || r.izin_status === 'Pending') ? '1' : '0' %>"
                         data-date="<%= r.tanggal %>"
-                        data-search="<%= `${r.nama_outlet} ${r.employee_no} ${displayRaw} ${r.nama_resmi || ''} ${r.divisi || ''} ${statusMasuk} ${r.tanggal}`.toLowerCase() %>">
+                        data-search="<%= `${r.nama_outlet} ${r.employee_no} ${displayRaw} ${r.nama_resmi || ''} ${r.divisi || ''} ${statusMasuk} ${r.izin_jenis || ''} ${r.izin_alasan || ''} ${r.tanggal}`.toLowerCase() %>">
                       <td class="font-monospace small"><%= r.tanggal %></td>
-                      <td class="fw-semibold"><%= r.nama_outlet %></td>
-                      <td class="font-monospace"><%= r.employee_no %></td>
+                      <td class="fw-semibold small"><%= r.nama_outlet %></td>
                       <td>
                         <% if (hasLinkedEmp && r.nama_resmi) { %>
-                          <span class="fw-semibold" style="color: #166534;"><%= r.nama_resmi %></span>
+                          <div class="fw-semibold small" style="color: #166534;"><%= r.nama_resmi %></div>
                         <% } else { %>
-                          <span class="fw-medium" style="color: #64748b;"><%= displayRaw || ('PIN #' + r.employee_no) %></span>
+                          <div class="fw-medium small" style="color: #64748b;"><%= displayRaw || ('PIN #' + r.employee_no) %></div>
                         <% } %>
+                        <div class="text-muted font-monospace" style="font-size: 11px;">PIN <%= r.employee_no %><% if (r.jabatan && r.jabatan !== '-') { %> · <%= r.jabatan %><% } %></div>
                       </td>
                       <td>
                         <% if (r.divisi) { %>
@@ -279,28 +336,69 @@
                           <span class="text-muted small">-</span>
                         <% } %>
                       </td>
-                      <% const showMasuk = r.jam_masuk || (!r.jam_pulang ? r.tap_awal : null) || '-'; %>
-                      <% const showPulang = r.jam_pulang || (r.jumlah_tap > 1 && r.tap_akhir && r.tap_akhir !== showMasuk ? r.tap_akhir : '-'); %>
-                      <td class="font-monospace" style="color: #166534; font-weight: 600;"><%= showMasuk %></td>
-                      <td class="font-monospace" style="color: #b45309; font-weight: 600;"><%= showPulang %><% if (r.pulang_lintas_hari) { %> <span class="badge bg-light text-dark border" title="Pulang shift lewat tengah malam (hari berikutnya)">+1</span><% } %></td>
+                      <td class="small">
+                        <div class="fw-medium"><%= r.shift_nama || '—' %></div>
+                        <% if (r.shift_jam_masuk && r.shift_jam_masuk !== '—') { %>
+                          <div class="text-muted font-monospace" style="font-size: 11px;"><%= r.shift_jam_masuk %>–<%= r.shift_jam_pulang %></div>
+                        <% } %>
+                      </td>
+                      <% const showMasuk = r.jam_masuk || (!r.jam_pulang ? r.tap_awal : null) || '—'; %>
+                      <% const showPulang = r.jam_pulang || (r.jumlah_tap > 1 && r.tap_akhir && r.tap_akhir !== showMasuk ? r.tap_akhir : '—'); %>
+                      <td class="font-monospace small" style="color: #166534; font-weight: 600;"><%= showMasuk %></td>
+                      <td class="font-monospace small" style="color: #b45309; font-weight: 600;"><%= showPulang %><% if (r.pulang_lintas_hari) { %> <span class="badge bg-light text-dark border" title="Pulang shift lewat tengah malam (hari berikutnya)">+1</span><% } %></td>
                       <td>
                         <span class="badge <%= stBadgeCls %>" style="font-size: 11px;"><%= statusMasuk %><%= r.terlambat_menit ? ` (${r.terlambat_menit}m)` : '' %></span>
-                      </td>
-                      <td class="font-monospace small"><%= r.jumlah_tap %></td>
-                      <td class="text-end">
-                        <% if (!hasLinkedEmp) { %>
-                          <button type="button" class="btn-kov-outline btn-sm py-1 px-2"
-                                  data-outlet="<%= r.nama_outlet %>"
-                                  data-pin="<%= r.employee_no %>"
-                                  data-raw="<%= displayRaw %>"
-                                  data-resmi=""
-                                  data-divisi="<%= r.divisi || '' %>"
-                                  data-jabatan="<%= r.jabatan || '' %>"
-                                  data-candidate=""
-                                  onclick="openLinkEmployeeModal(this)">
-                            Relasikan
-                          </button>
+                        <% if (r.is_manual_override) { %>
+                          <div class="text-muted mt-1" style="font-size: 10.5px;">Diubah: <%= r.override_by || 'HRD' %></div>
                         <% } %>
+                      </td>
+                      <td class="small" style="max-width: 210px;">
+                        <% if (r.izin_jenis) { %>
+                          <div><strong><%= r.izin_jenis %></strong> <span class="text-muted">(<%= r.izin_status %>)</span></div>
+                          <% if (r.izin_alasan) { %><div class="text-muted text-truncate" title="<%= r.izin_alasan %>" style="font-size: 11px;"><%= r.izin_alasan %></div><% } %>
+                          <% if (r.izin_dokumen_url) { %>
+                            <button type="button" class="btn btn-link p-0 small text-success fw-semibold" style="font-size: 11px;" onclick="openDocLightbox('<%= r.izin_dokumen_url %>', '<%= r.nama_resmi || displayRaw %> — <%= r.izin_jenis %>')">
+                              <i class="fas fa-image me-1" aria-hidden="true"></i>Lihat Bukti
+                            </button>
+                          <% } %>
+                        <% } else if (r.override_note) { %>
+                          <div class="text-muted" style="font-size: 11px;"><%= r.override_note %></div>
+                        <% } else { %>
+                          <span class="text-muted font-monospace" style="font-size: 11px;"><%= r.verify_mode || '-' %></span>
+                        <% } %>
+                      </td>
+                      <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                          <% if (canEditRemarks) { %>
+                            <button type="button" class="btn-kov-outline btn-sm py-1 px-2"
+                                    data-identity="<%= r.identity_key || '' %>"
+                                    data-empid="<%= r.employee_id || '' %>"
+                                    data-empno="<%= r.employee_no || '' %>"
+                                    data-nama="<%= r.nama_resmi || displayRaw %>"
+                                    data-outlet="<%= r.nama_outlet %>"
+                                    data-divisi="<%= r.divisi || '' %>"
+                                    data-date="<%= r.tanggal %>"
+                                    data-status="<%= statusMasuk %>"
+                                    data-note="<%= r.override_note || '' %>"
+                                    data-permid="<%= r.izin_id || '' %>"
+                                    onclick="openOverrideModal(this)">
+                              Ubah
+                            </button>
+                          <% } %>
+                          <% if (!hasLinkedEmp) { %>
+                            <button type="button" class="btn-kov-outline btn-sm py-1 px-2"
+                                    data-outlet="<%= r.nama_outlet %>"
+                                    data-pin="<%= r.employee_no %>"
+                                    data-raw="<%= displayRaw %>"
+                                    data-resmi=""
+                                    data-divisi="<%= r.divisi || '' %>"
+                                    data-jabatan="<%= r.jabatan || '' %>"
+                                    data-candidate=""
+                                    onclick="openLinkEmployeeModal(this)">
+                              Relasikan
+                            </button>
+                          <% } %>
+                        </div>
                       </td>
                     </tr>
                   <% }); %>
@@ -311,6 +409,95 @@
               <button type="button" class="btn-kov-outline btn-sm" id="dailyPrevBtn" onclick="changePage('daily', -1)">&lsaquo; Sebelumnya</button>
               <span class="small text-muted font-monospace" id="dailyPageNum">Hal 1</span>
               <button type="button" class="btn-kov-outline btn-sm" id="dailyNextBtn" onclick="changePage('daily', 1)">Berikutnya &rsaquo;</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB IJIN & TERLAMBAT: Daftar Pengajuan + Foto Surat Dokter / Acara Keluarga / Terlambat -->
+        <section id="tabIzin" class="absen-tab-pane d-none">
+          <div class="kov-card">
+            <div class="kov-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <div>
+                <span class="fw-bold small text-dark">Daftar Pengajuan Ijin &amp; Keterangan Terlambat</span>
+                <span class="text-muted small ms-2">Klik foto dokumen untuk memperbesar bukti surat dokter / acara keluarga / kendala terlambat</span>
+              </div>
+              <a href="/absensi/izin" class="btn-kov-outline btn-sm text-decoration-none">+ Buat Pengajuan</a>
+            </div>
+            <div class="table-responsive">
+              <table class="table mb-0">
+                <thead>
+                  <tr>
+                    <th>Tgl Ijin</th>
+                    <th>Karyawan &amp; Outlet</th>
+                    <th>Jenis Ijin</th>
+                    <th>Alasan &amp; Perkiraan Jam</th>
+                    <th>Foto Dokumen</th>
+                    <th>Status &amp; Reviewer</th>
+                    <% if (canEditRemarks) { %><th class="text-end">Persetujuan (HRD/Mgr)</th><% } %>
+                  </tr>
+                </thead>
+                <tbody id="izinTableTbody">
+                  <% if (permsData.length === 0) { %>
+                    <tr><td colspan="<%= canEditRemarks ? 7 : 6 %>" class="text-center py-4 text-muted">Belum ada pengajuan ijin atau keterlambatan.</td></tr>
+                  <% } %>
+                  <% permsData.forEach(p => { %>
+                    <% const pCls = p.status === 'Disetujui' ? 'bg-success-subtle text-success border border-success-subtle' : (p.status === 'Ditolak' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'); %>
+                    <tr class="izin-item-row"
+                        data-empid="<%= p.employee_id || '' %>"
+                        data-outlet="<%= (p.nama_outlet || '').toLowerCase() %>"
+                        data-divisi="<%= (p.divisi || '__unlinked__').toLowerCase() %>"
+                        data-search="<%= `${p.nama_karyawan} ${p.nama_outlet} ${p.divisi} ${p.jenis_ijin} ${p.alasan} ${p.status}`.toLowerCase() %>">
+                      <td class="font-monospace small">
+                        <div><%= p.tanggal_mulai %><% if (p.tanggal_selesai && p.tanggal_selesai !== p.tanggal_mulai) { %> s/d <%= p.tanggal_selesai %><% } %></div>
+                        <% if (p.jam_perkiraan) { %><div class="text-muted" style="font-size:11px;">Tiba ~<%= p.jam_perkiraan %></div><% } %>
+                      </td>
+                      <td>
+                        <div class="fw-semibold small" style="color:#166534;"><%= p.nama_karyawan %></div>
+                        <div class="text-muted" style="font-size:11px;"><%= p.nama_outlet %> · <%= p.divisi || '-' %></div>
+                      </td>
+                      <td>
+                        <span class="badge bg-light text-dark border"><%= p.jenis_ijin %></span>
+                        <% if (p.approved_keterangan) { %><div class="text-success mt-1" style="font-size:11px;"><%= p.approved_keterangan %></div><% } %>
+                      </td>
+                      <td class="small" style="max-width:250px;">
+                        <div><%= p.alasan %></div>
+                        <% if (p.catatan_reviewer) { %><div class="text-muted mt-1" style="font-size:11px;">Catatan: <%= p.catatan_reviewer %></div><% } %>
+                      </td>
+                      <td>
+                        <% if (p.dokumen_url) { %>
+                          <% if (!p.dokumen_foto.endsWith('.pdf')) { %>
+                            <img src="<%= p.dokumen_url %>" alt="Bukti" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;cursor:pointer;" onclick="openDocLightbox('<%= p.dokumen_url %>', '<%= p.nama_karyawan %> — <%= p.jenis_ijin %>')">
+                          <% } else { %>
+                            <a href="<%= p.dokumen_url %>" target="_blank" class="btn-kov-outline btn-sm py-1 px-2">PDF</a>
+                          <% } %>
+                        <% } %>
+                      </td>
+                      <td>
+                        <span class="badge <%= pCls %>"><%= p.status %></span>
+                        <% if (p.reviewed_by_nama) { %><div class="text-muted mt-1" style="font-size:10.5px;"><%= p.reviewed_by_nama %> (<%= p.reviewed_by_role %>)</div><% } %>
+                      </td>
+                      <% if (canEditRemarks) { %>
+                        <td class="text-end">
+                          <div class="d-inline-flex gap-1">
+                            <button type="button" class="btn-kov-primary btn-sm py-1 px-2"
+                                    data-id="<%= p.id %>"
+                                    data-nama="<%= p.nama_karyawan %>"
+                                    data-jenis="<%= p.jenis_ijin %>"
+                                    data-tanggal="<%= p.tanggal_mulai %><%= p.tanggal_selesai !== p.tanggal_mulai ? ' s/d ' + p.tanggal_selesai : '' %>"
+                                    data-alasan="<%= p.alasan %>"
+                                    data-doc="<%= p.dokumen_url %>"
+                                    data-ispdf="<%= p.dokumen_foto && p.dokumen_foto.endsWith('.pdf') ? '1' : '0' %>"
+                                    data-note="<%= p.catatan_reviewer || '' %>"
+                                    onclick="openReviewIzinModal(this)">
+                              Tinjau
+                            </button>
+                          </div>
+                        </td>
+                      <% } %>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -712,11 +899,149 @@
     </div>
   </div>
 
+  <!-- Modal Lightbox Foto Dokumen Ijin -->
+  <div class="modal fade" id="modalDocPreview" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold" id="docPreviewTitle">Bukti Dokumen</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body text-center bg-light">
+          <img id="docPreviewImg" src="" alt="Bukti Foto" class="img-fluid rounded border" style="max-height: 70vh;">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <% if (canEditRemarks) { %>
+  <!-- Modal Ubah Keterangan Rekap Absensi (Khusus HRD / Manager / Superadmin) -->
+  <div class="modal fade" id="modalOverrideKeterangan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="overrideKeteranganForm">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">Ubah Keterangan Absensi</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="ovIdentityInput">
+            <input type="hidden" id="ovEmpNoInput">
+            <input type="hidden" id="ovOutletInput">
+            <input type="hidden" id="ovDivisiInput">
+            <input type="hidden" id="ovPermIdInput">
+            <div class="mb-3" id="ovEmpSelectWrap">
+              <label for="ovEmpSelect" class="form-label small fw-bold">Karyawan <span class="text-danger">*</span></label>
+              <select id="ovEmpSelect" class="form-select form-select-sm" onchange="onOverrideEmpChange(this)">
+                <option value="">-- Pilih Karyawan --</option>
+                <% empOpts.forEach(e => { %>
+                  <option value="<%= e.id %>" data-outlet="<%= e.nama_outlet %>" data-divisi="<%= e.divisi %>" data-empno="<%= e.employee_no %>">
+                    <%= e.nama_resmi %> — <%= e.nama_outlet %> (<%= e.divisi || '-' %>)
+                  </option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="mb-3 d-none" id="ovEmpReadonlyWrap">
+              <div class="small text-muted">Karyawan</div>
+              <div class="fw-bold text-dark" id="ovEmpReadonlyLabel"></div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label for="ovDateInput" class="form-label small fw-bold">Tanggal <span class="text-danger">*</span></label>
+                <input type="date" id="ovDateInput" class="form-control form-control-sm" required>
+              </div>
+              <div class="col-6">
+                <label for="ovKeteranganSelect" class="form-label small fw-bold">Keterangan <span class="text-danger">*</span></label>
+                <select id="ovKeteranganSelect" class="form-select form-select-sm" required>
+                  <% (typeof remarkOptions !== 'undefined' ? remarkOptions : ['Tepat Waktu','Toleransi','Terlambat','Izin Terlambat','Izin','Sakit','Cuti','Dinas Luar','Alpa']).forEach(opt => { %>
+                    <option value="<%= opt %>"><%= opt %></option>
+                  <% }); %>
+                  <option value="__AUTO__">Kembalikan ke Otomatis</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label for="ovNoteInput" class="form-label small fw-bold">Catatan HRD / Manager (Opsional)</label>
+              <textarea id="ovNoteInput" rows="2" class="form-control form-control-sm" placeholder="Contoh: Sudah melampirkan surat dokter / disetujui keterlambatan karena urusan operasional"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-kov-outline btn-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" id="ovSaveBtn" class="btn-kov-primary btn-sm">Simpan Keterangan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tinjau & Approval Ijin / Terlambat -->
+  <div class="modal fade" id="modalReviewIzin" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Tinjau Pengajuan Ijin / Keterlambatan</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="revIzinIdInput">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="mb-2"><span class="text-muted small">Karyawan:</span> <strong id="revNamaLabel"></strong></div>
+              <div class="mb-2"><span class="text-muted small">Jenis &amp; Tanggal:</span> <strong id="revJenisLabel"></strong></div>
+              <div class="p-2 bg-light border rounded small mb-3" id="revAlasanBox"></div>
+              <div class="mb-3">
+                <label for="revApprovedKet" class="form-label small fw-bold">Keterangan di Rekap Jika Disetujui</label>
+                <select id="revApprovedKet" class="form-select form-select-sm">
+                  <option value="">Otomatis sesuai jenis (Izin / Izin Terlambat / Sakit)</option>
+                  <option value="Izin Terlambat">Izin Terlambat</option>
+                  <option value="Izin">Izin</option>
+                  <option value="Sakit">Sakit</option>
+                  <option value="Cuti">Cuti</option>
+                  <option value="Tepat Waktu">Dispensasi Tepat Waktu</option>
+                </select>
+              </div>
+              <div>
+                <label for="revCatatanInput" class="form-label small fw-bold">Catatan Reviewer (Opsional)</label>
+                <textarea id="revCatatanInput" rows="2" class="form-control form-control-sm" placeholder="Tambahkan catatan untuk karyawan..."></textarea>
+              </div>
+            </div>
+            <div class="col-md-6 text-center">
+              <div class="small fw-bold text-muted mb-1">Foto Dokumen Pendukung</div>
+              <div class="border rounded bg-light p-2">
+                <img id="revDocImg" src="" alt="Bukti Foto" class="img-fluid rounded d-none" style="max-height: 280px;">
+                <a id="revDocPdfLink" href="#" target="_blank" class="btn-kov-outline btn-sm d-none my-4">Buka Dokumen PDF</a>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <button type="button" class="btn-kov-outline btn-sm text-danger" onclick="submitReviewIzin('reject')">Tolak Pengajuan</button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn-kov-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
+            <button type="button" class="btn-kov-primary btn-sm" onclick="submitReviewIzin('approve')">Setujui &amp; Rekap Otomatis</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <% } %>
+
   <script src="/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script>
     const CSRF_TOKEN = '<%= csrfToken %>';
+    const CAN_MANAGE_REMARKS = <%= canEditRemarks ? 'true' : 'false' %>;
     const PAGE_SIZE = 20;
     const pageState = { daily: 1, logs: 1 };
+    const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    function notifyUser(ok, msg, title) {
+      if (window.KovToast) {
+        if (ok) KovToast.success(msg, title || 'Berhasil');
+        else KovToast.error(msg, title || 'Gagal');
+        return;
+      }
+      if (!ok) alert(msg);
+    }
 
     function switchAbsenTab(tabId) {
       document.querySelectorAll('.absen-tab-pane').forEach(p => p.classList.add('d-none'));
@@ -733,9 +1058,15 @@
       if (sel) sel.value = outletName;
       pageState.daily = 1;
       pageState.logs = 1;
-      pageState.mapping = 1;
-      applyAttendanceFilters();
+      onOutletOrDivChanged();
       switchAbsenTab('tabDaily');
+    }
+
+    function quickStatusFilter(st) {
+      const sel = document.getElementById('filterRecapStatus');
+      if (sel) sel.value = String(st || '').toLowerCase();
+      switchAbsenTab('tabDaily');
+      applyAttendanceFilters();
     }
 
     function syncSearchBox(val) {
@@ -746,6 +1077,35 @@
       applyAttendanceFilters();
     }
 
+    function onOutletOrDivChanged() {
+      const outlet = (document.getElementById('filterOutletLog')?.value || '').toLowerCase().trim();
+      const divisi = (document.getElementById('filterDivisiAbsen')?.value || '').toLowerCase().trim();
+      const empSel = document.getElementById('filterEmployeeAbsen');
+      if (empSel) {
+        const curVal = empSel.value;
+        Array.from(empSel.options).forEach((opt, idx) => {
+          if (idx === 0) return;
+          const okO = !outlet || (opt.dataset.outlet || '') === outlet;
+          const okD = !divisi || (opt.dataset.divisi || '__unlinked__') === divisi;
+          opt.hidden = !(okO && okD);
+        });
+        if (curVal) {
+          const selOpt = empSel.options[empSel.selectedIndex];
+          if (selOpt && selOpt.hidden) empSel.value = '';
+        }
+      }
+      applyAttendanceFilters();
+    }
+
+    function setQuickDatePreset(daysBack) {
+      const nowWib = new Date(Date.now() + 7 * 3600 * 1000);
+      const endStr = nowWib.toISOString().slice(0, 10);
+      const startStr = new Date(nowWib.getTime() - daysBack * 86400000).toISOString().slice(0, 10);
+      document.getElementById('filterStartDate').value = startStr;
+      document.getElementById('filterEndDate').value = endStr;
+      refreshRecapFromServer();
+    }
+
     function resetAttendanceFilters() {
       const topEl = document.getElementById('absenSearchInput');
       const barEl = document.getElementById('filterNamaKaryawan');
@@ -754,14 +1114,42 @@
       document.getElementById('filterOutletLog').value = '';
       const divSel = document.getElementById('filterDivisiAbsen');
       if (divSel) divSel.value = '';
+      const empSel = document.getElementById('filterEmployeeAbsen');
+      if (empSel) {
+        empSel.value = '';
+        Array.from(empSel.options).forEach(opt => { opt.hidden = false; });
+      }
+      const stSel = document.getElementById('filterRecapStatus');
+      if (stSel) stSel.value = '';
       document.getElementById('filterMerk').value = '';
-      document.getElementById('filterStatusAbsen').value = '';
-      document.getElementById('filterStartDate').value = '';
-      document.getElementById('filterEndDate').value = '';
-      pageState.daily = 1;
-      pageState.logs = 1;
-      pageState.mapping = 1;
-      applyAttendanceFilters();
+      document.getElementById('filterStartDate').value = '<%= typeof recapStartDate !== "undefined" ? recapStartDate : "" %>';
+      document.getElementById('filterEndDate').value = '<%= typeof recapEndDate !== "undefined" ? recapEndDate : "" %>';
+      refreshRecapFromServer();
+    }
+
+    function updateExportLinks() {
+      const params = new URLSearchParams();
+      const outlet = document.getElementById('filterOutletLog')?.value || '';
+      const divisi = document.getElementById('filterDivisiAbsen')?.value || '';
+      const empId = document.getElementById('filterEmployeeAbsen')?.value || '';
+      const status = document.getElementById('filterRecapStatus')?.value || '';
+      const merk = document.getElementById('filterMerk')?.value || '';
+      const search = document.getElementById('absenSearchInput')?.value || '';
+      const startDate = document.getElementById('filterStartDate')?.value || '';
+      const endDate = document.getElementById('filterEndDate')?.value || '';
+      if (outlet) params.set('outlet', outlet);
+      if (divisi) params.set('divisi', divisi);
+      if (empId) params.set('employee_id', empId);
+      if (status) params.set('status', status);
+      if (merk) params.set('merk', merk);
+      if (search) params.set('search', search);
+      if (startDate) params.set('start_date', startDate);
+      if (endDate) params.set('end_date', endDate);
+      const qs = params.toString();
+      const xlBtn = document.getElementById('btnExportExcel');
+      const pdfBtn = document.getElementById('btnExportPdf');
+      if (xlBtn) xlBtn.href = `/api/absensi/export/excel${qs ? '?' + qs : ''}`;
+      if (pdfBtn) pdfBtn.href = `/api/absensi/export/pdf${qs ? '?' + qs : ''}`;
     }
 
     function changePage(kind, delta) {
@@ -802,12 +1190,13 @@
       const q = (document.getElementById('absenSearchInput')?.value || '').toLowerCase().trim();
       const outlet = (document.getElementById('filterOutletLog')?.value || '').toLowerCase().trim();
       const divisi = (document.getElementById('filterDivisiAbsen')?.value || '').toLowerCase().trim();
+      const empId = (document.getElementById('filterEmployeeAbsen')?.value || '').trim();
+      const statusRecap = (document.getElementById('filterRecapStatus')?.value || '').toLowerCase().trim();
       const merk = (document.getElementById('filterMerk')?.value || '').toLowerCase().trim();
-      const status = (document.getElementById('filterStatusAbsen')?.value || '').toLowerCase().trim();
+      const statusTap = (document.getElementById('filterStatusAbsen')?.value || '').toLowerCase().trim();
       const startDate = document.getElementById('filterStartDate')?.value || '';
       const endDate = document.getElementById('filterEndDate')?.value || '';
 
-      // 1. Filter Outlet Summary & Devices
       let visibleOutlets = 0;
       document.querySelectorAll('.outlet-sum-row').forEach(tr => {
         const okOutlet = !outlet || tr.dataset.outlet === outlet;
@@ -826,25 +1215,34 @@
         tr.style.display = (okOutlet && okMerk) ? '' : 'none';
       });
 
-      // 2. Mark matched Daily Recap rows
       document.querySelectorAll('.daily-recap-row').forEach(tr => {
         const d = tr.dataset.date || '';
         const okOutlet = !outlet || tr.dataset.outlet === outlet;
         const okDivisi = !divisi || (tr.dataset.divisi || '__unlinked__') === divisi;
+        const okEmp = !empId || tr.dataset.empid === empId;
+        const okMerk = !merk || tr.dataset.merk === merk;
+        const okSt = !statusRecap || (statusRecap === 'pending' ? tr.dataset.izinpending === '1' : tr.dataset.status === statusRecap);
         const okQ = !q || (tr.dataset.search || '').includes(q);
         const okStart = !startDate || d >= startDate;
         const okEnd = !endDate || d <= endDate;
-        tr.dataset.matched = (okOutlet && okDivisi && okQ && okStart && okEnd) ? '1' : '0';
+        tr.dataset.matched = (okOutlet && okDivisi && okEmp && okMerk && okSt && okQ && okStart && okEnd) ? '1' : '0';
       });
 
-      // 3. Mark matched Raw Log rows
+      document.querySelectorAll('.izin-item-row').forEach(tr => {
+        const okOutlet = !outlet || tr.dataset.outlet === outlet;
+        const okDivisi = !divisi || (tr.dataset.divisi || '__unlinked__') === divisi;
+        const okEmp = !empId || tr.dataset.empid === empId;
+        const okQ = !q || (tr.dataset.search || '').includes(q);
+        tr.style.display = (okOutlet && okDivisi && okEmp && okQ) ? '' : 'none';
+      });
+
       document.querySelectorAll('.raw-log-row').forEach(tr => {
         const d = tr.dataset.date || '';
         const okOutlet = !outlet || tr.dataset.outlet === outlet;
         const okDivisi = !divisi || (tr.dataset.divisi || '__unlinked__') === divisi;
         const okMerk = !merk || tr.dataset.merk === merk;
         const rowSt = tr.dataset.status || '';
-        const okStatus = !status || (status === 'check-out' ? rowSt.includes('out') : (status === 'check-in' ? !rowSt.includes('out') : rowSt === status));
+        const okStatus = !statusTap || (statusTap === 'check-out' ? rowSt.includes('out') : !rowSt.includes('out'));
         const okQ = !q || (tr.dataset.search || '').includes(q);
         const okStart = !startDate || d >= startDate;
         const okEnd = !endDate || d <= endDate;
@@ -855,6 +1253,300 @@
       pageState.logs = 1;
       renderPaginatedTable('daily');
       renderPaginatedTable('logs');
+      updateExportLinks();
+    }
+
+    function getStatusBadgeClass(statusMasuk) {
+      const stLow = String(statusMasuk || '').toLowerCase();
+      if (statusMasuk === 'Tepat Waktu') return 'bg-success-subtle text-success border border-success-subtle';
+      if (statusMasuk === 'Toleransi' || stLow.includes('pending')) return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+      if (statusMasuk === 'Terlambat' || statusMasuk === 'Alpa' || stLow.includes('sakit')) return 'bg-danger-subtle text-danger border border-danger-subtle';
+      if (stLow.includes('izin') || statusMasuk === 'Cuti' || statusMasuk === 'Dinas Luar') return 'bg-primary-subtle text-primary border border-primary-subtle';
+      return 'bg-light text-muted border';
+    }
+
+    function renderLiveRecapAndIzin(data) {
+      const rows = data.rows || [];
+      const perms = data.permissions || [];
+      const sum = data.summary || {};
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('kpiTotalRekap', sum.total_rekap || rows.length);
+      setTxt('kpiRangeSub', `${data.startDate || ''} s/d ${data.endDate || ''}`);
+      setTxt('kpiOnTime', (sum.tepat_waktu || 0) + (sum.toleransi || 0));
+      setTxt('kpiOnTimeSub', `${sum.tepat_waktu || 0} tepat · ${sum.toleransi || 0} toleransi`);
+      setTxt('kpiLateIzin', (sum.terlambat || 0) + (sum.izin_terlambat || 0) + (sum.izin || 0) + (sum.sakit || 0));
+      setTxt('kpiLateSub', `${sum.terlambat || 0} telat · ${(sum.izin_terlambat || 0) + (sum.izin || 0) + (sum.sakit || 0)} ijin/sakit`);
+      const pendCnt = perms.filter(p => p.status === 'Pending').length;
+      setTxt('kpiPendingIzin', pendCnt);
+      setTxt('kpiPendingSub', `${perms.length} total pengajuan`);
+      setTxt('tabDailyCount', rows.length);
+      setTxt('tabIzinCount', perms.length);
+      const pill = document.getElementById('tabIzinPendingPill');
+      if (pill) {
+        pill.textContent = pendCnt;
+        pill.classList.toggle('d-none', pendCnt === 0);
+      }
+
+      const tbody = document.getElementById('dailyRecapTbody');
+      if (tbody) {
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted">Tidak ada data rekap pada rentang &amp; filter ini.</td></tr>';
+        } else {
+          tbody.innerHTML = rows.map(r => {
+            const hasLinked = Boolean(r.has_employee_link);
+            const displayRaw = r.raw_name || r.nama_resmi || '';
+            const st = r.status_masuk || 'Tanpa Jadwal';
+            const badgeCls = getStatusBadgeClass(st);
+            const isPend = st.toLowerCase().includes('pending') || r.izin_status === 'Pending';
+            const namaHtml = hasLinked && r.nama_resmi
+              ? `<div class="fw-semibold small" style="color: #166534;">${escHtml(r.nama_resmi)}</div>`
+              : `<div class="fw-medium small" style="color: #64748b;">${escHtml(displayRaw || ('PIN #' + r.employee_no))}</div>`;
+            const divHtml = r.divisi
+              ? `<span class="badge" style="background-color: #ecfdf5; color: #166534; border: 1px solid #bbf7d0;">${escHtml(r.divisi)}</span>`
+              : '<span class="text-muted small">-</span>';
+            const shiftHtml = `<div class="fw-medium">${escHtml(r.shift_nama || '—')}</div>`
+              + (r.shift_jam_masuk && r.shift_jam_masuk !== '—' ? `<div class="text-muted font-monospace" style="font-size:11px;">${escHtml(r.shift_jam_masuk)}–${escHtml(r.shift_jam_pulang)}</div>` : '');
+            const buktiHtml = r.izin_jenis
+              ? `<div><strong>${escHtml(r.izin_jenis)}</strong> <span class="text-muted">(${escHtml(r.izin_status)})</span></div>`
+                + (r.izin_alasan ? `<div class="text-muted text-truncate" title="${escHtml(r.izin_alasan)}" style="font-size:11px;">${escHtml(r.izin_alasan)}</div>` : '')
+                + (r.izin_dokumen_url ? `<button type="button" class="btn btn-link p-0 small text-success fw-semibold" style="font-size:11px;" onclick="openDocLightbox('${escHtml(r.izin_dokumen_url)}','${escHtml((r.nama_resmi || displayRaw) + ' — ' + r.izin_jenis)}')"><i class="fas fa-image me-1"></i>Lihat Bukti</button>` : '')
+              : (r.override_note ? `<div class="text-muted" style="font-size:11px;">${escHtml(r.override_note)}</div>` : `<span class="text-muted font-monospace" style="font-size:11px;">${escHtml(r.verify_mode || '-')}</span>`);
+            const ubahBtn = CAN_MANAGE_REMARKS
+              ? `<button type="button" class="btn-kov-outline btn-sm py-1 px-2"
+                   data-identity="${escHtml(r.identity_key || '')}" data-empid="${escHtml(r.employee_id || '')}" data-empno="${escHtml(r.employee_no || '')}"
+                   data-nama="${escHtml(r.nama_resmi || displayRaw)}" data-outlet="${escHtml(r.nama_outlet)}" data-divisi="${escHtml(r.divisi || '')}"
+                   data-date="${escHtml(r.tanggal)}" data-status="${escHtml(st)}" data-note="${escHtml(r.override_note || '')}" data-permid="${escHtml(r.izin_id || '')}"
+                   onclick="openOverrideModal(this)">Ubah</button>`
+              : '';
+            const relBtn = !hasLinked
+              ? `<button type="button" class="btn-kov-outline btn-sm py-1 px-2"
+                   data-outlet="${escHtml(r.nama_outlet)}" data-pin="${escHtml(r.employee_no)}" data-raw="${escHtml(displayRaw)}"
+                   data-resmi="" data-divisi="${escHtml(r.divisi || '')}" data-jabatan="${escHtml(r.jabatan || '')}" data-candidate=""
+                   onclick="openLinkEmployeeModal(this)">Relasikan</button>`
+              : '';
+            return `<tr class="daily-recap-row"
+              data-empid="${escHtml(r.employee_id || '')}"
+              data-outlet="${escHtml(String(r.nama_outlet || '').toLowerCase())}"
+              data-divisi="${escHtml(String(r.divisi || '__unlinked__').toLowerCase())}"
+              data-merk="${escHtml(String(r.merk || '').toLowerCase())}"
+              data-status="${escHtml(st.toLowerCase())}"
+              data-izinpending="${isPend ? '1' : '0'}"
+              data-date="${escHtml(r.tanggal)}"
+              data-search="${escHtml(`${r.nama_outlet} ${r.employee_no} ${displayRaw} ${r.nama_resmi || ''} ${r.divisi || ''} ${st} ${r.izin_jenis || ''} ${r.izin_alasan || ''} ${r.tanggal}`.toLowerCase())}">
+              <td class="font-monospace small">${escHtml(r.tanggal)}</td>
+              <td class="fw-semibold small">${escHtml(r.nama_outlet)}</td>
+              <td>${namaHtml}<div class="text-muted font-monospace" style="font-size:11px;">PIN ${escHtml(r.employee_no)}${r.jabatan && r.jabatan !== '-' ? ' · ' + escHtml(r.jabatan) : ''}</div></td>
+              <td>${divHtml}</td>
+              <td class="small">${shiftHtml}</td>
+              <td class="font-monospace small" style="color:#166534;font-weight:600;">${escHtml(r.jam_masuk_aktual || '—')}</td>
+              <td class="font-monospace small" style="color:#b45309;font-weight:600;">${escHtml(r.jam_pulang_aktual || '—')}${r.pulang_lintas_hari ? ' <span class="badge bg-light text-dark border">+1</span>' : ''}</td>
+              <td><span class="badge ${badgeCls}" style="font-size:11px;">${escHtml(st)}${r.terlambat_menit ? ` (${r.terlambat_menit}m)` : ''}</span>${r.is_manual_override ? `<div class="text-muted mt-1" style="font-size:10.5px;">Diubah: ${escHtml(r.override_by || 'HRD')}</div>` : ''}</td>
+              <td class="small" style="max-width:210px;">${buktiHtml}</td>
+              <td class="text-end"><div class="d-inline-flex gap-1">${ubahBtn}${relBtn}</div></td>
+            </tr>`;
+          }).join('');
+        }
+      }
+
+      const izinTbody = document.getElementById('izinTableTbody');
+      if (izinTbody) {
+        if (!perms.length) {
+          izinTbody.innerHTML = `<tr><td colspan="${CAN_MANAGE_REMARKS ? 7 : 6}" class="text-center py-4 text-muted">Belum ada pengajuan ijin atau keterlambatan.</td></tr>`;
+        } else {
+          izinTbody.innerHTML = perms.map(p => {
+            const pCls = p.status === 'Disetujui' ? 'bg-success-subtle text-success border border-success-subtle' : (p.status === 'Ditolak' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+            const docHtml = p.dokumen_url
+              ? (!p.dokumen_foto.endsWith('.pdf')
+                ? `<img src="${escHtml(p.dokumen_url)}" alt="Bukti" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;cursor:pointer;" onclick="openDocLightbox('${escHtml(p.dokumen_url)}','${escHtml(p.nama_karyawan + ' — ' + p.jenis_ijin)}')">`
+                : `<a href="${escHtml(p.dokumen_url)}" target="_blank" class="btn-kov-outline btn-sm py-1 px-2">PDF</a>`)
+              : '';
+            const actTd = CAN_MANAGE_REMARKS
+              ? `<td class="text-end"><button type="button" class="btn-kov-primary btn-sm py-1 px-2"
+                   data-id="${p.id}" data-nama="${escHtml(p.nama_karyawan)}" data-jenis="${escHtml(p.jenis_ijin)}"
+                   data-tanggal="${escHtml(p.tanggal_mulai + (p.tanggal_selesai !== p.tanggal_mulai ? ' s/d ' + p.tanggal_selesai : ''))}"
+                   data-alasan="${escHtml(p.alasan)}" data-doc="${escHtml(p.dokumen_url)}"
+                   data-ispdf="${p.dokumen_foto && p.dokumen_foto.endsWith('.pdf') ? '1' : '0'}"
+                   data-note="${escHtml(p.catatan_reviewer || '')}" onclick="openReviewIzinModal(this)">Tinjau</button></td>`
+              : '';
+            return `<tr class="izin-item-row"
+              data-empid="${escHtml(p.employee_id || '')}"
+              data-outlet="${escHtml(String(p.nama_outlet || '').toLowerCase())}"
+              data-divisi="${escHtml(String(p.divisi || '__unlinked__').toLowerCase())}"
+              data-search="${escHtml(`${p.nama_karyawan} ${p.nama_outlet} ${p.divisi} ${p.jenis_ijin} ${p.alasan} ${p.status}`.toLowerCase())}">
+              <td class="font-monospace small"><div>${escHtml(p.tanggal_mulai)}${p.tanggal_selesai && p.tanggal_selesai !== p.tanggal_mulai ? ' s/d ' + escHtml(p.tanggal_selesai) : ''}</div>${p.jam_perkiraan ? `<div class="text-muted" style="font-size:11px;">Tiba ~${escHtml(p.jam_perkiraan)}</div>` : ''}</td>
+              <td><div class="fw-semibold small" style="color:#166534;">${escHtml(p.nama_karyawan)}</div><div class="text-muted" style="font-size:11px;">${escHtml(p.nama_outlet)} · ${escHtml(p.divisi || '-')}</div></td>
+              <td><span class="badge bg-light text-dark border">${escHtml(p.jenis_ijin)}</span>${p.approved_keterangan ? `<div class="text-success mt-1" style="font-size:11px;">${escHtml(p.approved_keterangan)}</div>` : ''}</td>
+              <td class="small" style="max-width:250px;"><div>${escHtml(p.alasan)}</div>${p.catatan_reviewer ? `<div class="text-muted mt-1" style="font-size:11px;">Catatan: ${escHtml(p.catatan_reviewer)}</div>` : ''}</td>
+              <td>${docHtml}</td>
+              <td><span class="badge ${pCls}">${escHtml(p.status)}</span>${p.reviewed_by_nama ? `<div class="text-muted mt-1" style="font-size:10.5px;">${escHtml(p.reviewed_by_nama)} (${escHtml(p.reviewed_by_role)})</div>` : ''}</td>
+              ${actTd}
+            </tr>`;
+          }).join('');
+        }
+      }
+      applyAttendanceFilters();
+    }
+
+    let refreshTimer = null;
+    async function refreshRecapFromServer(debounced = false) {
+      if (debounced) {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => refreshRecapFromServer(false), 350);
+        return;
+      }
+      try {
+        const params = new URLSearchParams();
+        const startDate = document.getElementById('filterStartDate')?.value || '';
+        const endDate = document.getElementById('filterEndDate')?.value || '';
+        if (startDate) params.set('start_date', startDate);
+        if (endDate) params.set('end_date', endDate);
+        params.set('limit', '700');
+        const res = await fetch(`/api/absensi/recap?${params.toString()}`);
+        const data = await res.json();
+        if (res.ok && data.success) {
+          renderLiveRecapAndIzin(data);
+        }
+      } catch {}
+    }
+
+    function openDocLightbox(url, title) {
+      document.getElementById('docPreviewImg').src = url;
+      document.getElementById('docPreviewTitle').textContent = title || 'Bukti Dokumen';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDocPreview')).show();
+    }
+
+    function openOverrideModal(btn) {
+      document.getElementById('ovIdentityInput').value = btn.dataset.identity || '';
+      document.getElementById('ovEmpNoInput').value = btn.dataset.empno || '';
+      document.getElementById('ovOutletInput').value = btn.dataset.outlet || '';
+      document.getElementById('ovDivisiInput').value = btn.dataset.divisi || '';
+      document.getElementById('ovPermIdInput').value = btn.dataset.permid || '';
+      document.getElementById('ovEmpSelect').value = btn.dataset.empid || '';
+      document.getElementById('ovEmpSelectWrap').classList.add('d-none');
+      document.getElementById('ovEmpReadonlyWrap').classList.remove('d-none');
+      document.getElementById('ovEmpReadonlyLabel').textContent = `${btn.dataset.nama} (${btn.dataset.outlet})`;
+      document.getElementById('ovDateInput').value = btn.dataset.date || '';
+      const sel = document.getElementById('ovKeteranganSelect');
+      const curSt = btn.dataset.status || 'Tepat Waktu';
+      if (Array.from(sel.options).some(o => o.value === curSt)) sel.value = curSt;
+      document.getElementById('ovNoteInput').value = btn.dataset.note || '';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalOverrideKeterangan')).show();
+    }
+
+    function openBlankOverrideModal() {
+      document.getElementById('ovIdentityInput').value = '';
+      document.getElementById('ovEmpNoInput').value = '';
+      document.getElementById('ovOutletInput').value = '';
+      document.getElementById('ovDivisiInput').value = '';
+      document.getElementById('ovPermIdInput').value = '';
+      document.getElementById('ovEmpSelect').value = '';
+      document.getElementById('ovEmpSelectWrap').classList.remove('d-none');
+      document.getElementById('ovEmpReadonlyWrap').classList.add('d-none');
+      document.getElementById('ovDateInput').value = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      document.getElementById('ovKeteranganSelect').value = 'Izin';
+      document.getElementById('ovNoteInput').value = '';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalOverrideKeterangan')).show();
+    }
+
+    function onOverrideEmpChange(sel) {
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+      document.getElementById('ovIdentityInput').value = `emp:${opt.value}`;
+      document.getElementById('ovOutletInput').value = opt.dataset.outlet || '';
+      document.getElementById('ovDivisiInput').value = opt.dataset.divisi || '';
+      document.getElementById('ovEmpNoInput').value = opt.dataset.empno || '';
+    }
+
+    const ovForm = document.getElementById('overrideKeteranganForm');
+    if (ovForm) {
+      ovForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('ovSaveBtn');
+        const empId = document.getElementById('ovEmpSelect')?.value || '';
+        const identityKey = document.getElementById('ovIdentityInput').value || (empId ? `emp:${empId}` : '');
+        const ket = document.getElementById('ovKeteranganSelect').value;
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/absensi/keterangan/override', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+            body: JSON.stringify({
+              employee_id: empId || undefined,
+              identity_key: identityKey,
+              employee_no: document.getElementById('ovEmpNoInput').value,
+              nama_outlet: document.getElementById('ovOutletInput').value,
+              divisi: document.getElementById('ovDivisiInput').value,
+              permission_id: document.getElementById('ovPermIdInput').value || undefined,
+              tanggal: document.getElementById('ovDateInput').value,
+              keterangan: ket,
+              clear: ket === '__AUTO__',
+              catatan: document.getElementById('ovNoteInput').value
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            notifyUser(false, data.error || 'Gagal mengubah keterangan.');
+          } else {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalOverrideKeterangan')).hide();
+            notifyUser(true, data.message || 'Keterangan diperbarui.');
+            await refreshRecapFromServer(false);
+          }
+        } catch (err) {
+          notifyUser(false, err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    function openReviewIzinModal(btn) {
+      document.getElementById('revIzinIdInput').value = btn.dataset.id;
+      document.getElementById('revNamaLabel').textContent = btn.dataset.nama;
+      document.getElementById('revJenisLabel').textContent = `${btn.dataset.jenis} · ${btn.dataset.tanggal}`;
+      document.getElementById('revAlasanBox').textContent = btn.dataset.alasan;
+      document.getElementById('revCatatanInput').value = btn.dataset.note || '';
+      document.getElementById('revApprovedKet').value = '';
+      const img = document.getElementById('revDocImg');
+      const pdf = document.getElementById('revDocPdfLink');
+      if (btn.dataset.ispdf === '1') {
+        img.classList.add('d-none');
+        pdf.classList.remove('d-none');
+        pdf.href = btn.dataset.doc;
+      } else if (btn.dataset.doc) {
+        pdf.classList.add('d-none');
+        img.classList.remove('d-none');
+        img.src = btn.dataset.doc;
+      } else {
+        img.classList.add('d-none');
+        pdf.classList.add('d-none');
+      }
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalReviewIzin')).show();
+    }
+
+    async function submitReviewIzin(action) {
+      const id = document.getElementById('revIzinIdInput').value;
+      try {
+        const res = await fetch(`/api/absensi/izin/${id}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+          body: JSON.stringify({
+            action,
+            approved_keterangan: document.getElementById('revApprovedKet').value,
+            catatan_reviewer: document.getElementById('revCatatanInput').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          notifyUser(false, data.error || 'Gagal memproses persetujuan ijin.');
+        } else {
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modalReviewIzin')).hide();
+          notifyUser(true, data.message || 'Status ijin diperbarui.');
+          await refreshRecapFromServer(false);
+        }
+      } catch (err) {
+        notifyUser(false, err.message);
+      }
     }
 
     function openPushInfoModal(btn) {
@@ -1009,7 +1701,20 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       applyAttendanceFilters();
-      switchAbsenTab('<%= typeof activeTab !== "undefined" ? activeTab : "tabOutlet" %>');
+      switchAbsenTab('<%= typeof activeTab !== "undefined" ? activeTab : "tabDaily" %>');
+      if (window.EventSource) {
+        try {
+          const es = new EventSource('/api/absensi/stream');
+          es.addEventListener('absensi_update', () => {
+            const b = document.getElementById('liveStreamBadge');
+            if (b) b.innerHTML = '<i class="fas fa-circle me-1" style="font-size: 7px;" aria-hidden="true"></i> Sinkron Baru...';
+            refreshRecapFromServer(true);
+            setTimeout(() => {
+              if (b) b.innerHTML = '<i class="fas fa-circle me-1" style="font-size: 7px;" aria-hidden="true"></i> Realtime Aktif';
+            }, 2200);
+          });
+        } catch {}
+      }
     });
   </script>
 </body>

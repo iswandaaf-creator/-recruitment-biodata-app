@@ -1084,6 +1084,64 @@ db.serialize(() => {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  // Pengajuan Ijin & Ijin Terlambat Karyawan (wajib foto dokumen pendukung + relasi ke karyawan/outlet/reviewer)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendance_permissions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER DEFAULT NULL,
+      employee_id INTEGER DEFAULT NULL,
+      employee_no TEXT DEFAULT '',
+      nama_karyawan TEXT NOT NULL,
+      nama_outlet TEXT DEFAULT '',
+      company_id INTEGER DEFAULT NULL,
+      divisi TEXT DEFAULT '',
+      jenis_ijin TEXT NOT NULL,
+      tanggal_mulai TEXT NOT NULL,
+      tanggal_selesai TEXT NOT NULL,
+      jam_perkiraan TEXT DEFAULT '',
+      alasan TEXT NOT NULL,
+      dokumen_foto TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      approved_keterangan TEXT DEFAULT '',
+      catatan_reviewer TEXT DEFAULT '',
+      reviewed_by_id INTEGER DEFAULT NULL,
+      reviewed_by_nama TEXT DEFAULT '',
+      reviewed_by_role TEXT DEFAULT '',
+      reviewed_at DATETIME DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `, () => {
+    try { sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_perm_dates ON attendance_permissions(tanggal_mulai, tanggal_selesai);'); } catch (e) {}
+    try { sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_perm_emp ON attendance_permissions(employee_id);'); } catch (e) {}
+    try { sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_perm_status ON attendance_permissions(status);'); } catch (e) {}
+    try { sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_perm_outlet ON attendance_permissions(nama_outlet);'); } catch (e) {}
+  });
+
+  // Override Keterangan Rekap Absen Harian (khusus HRD, Manager, atau Superadmin)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS attendance_recap_overrides (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      identity_key TEXT NOT NULL,
+      tanggal TEXT NOT NULL,
+      employee_id INTEGER DEFAULT NULL,
+      employee_no TEXT DEFAULT '',
+      nama_outlet TEXT DEFAULT '',
+      divisi TEXT DEFAULT '',
+      keterangan TEXT NOT NULL,
+      catatan TEXT DEFAULT '',
+      permission_id INTEGER DEFAULT NULL,
+      updated_by_id INTEGER DEFAULT NULL,
+      updated_by_nama TEXT DEFAULT '',
+      updated_by_role TEXT DEFAULT '',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(identity_key, tanggal)
+    )
+  `, () => {
+    try { sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_ov_date ON attendance_recap_overrides(tanggal);'); } catch (e) {}
+    try { sqlite.exec('CREATE INDEX IF NOT EXISTS idx_att_ov_emp ON attendance_recap_overrides(employee_id);'); } catch (e) {}
+  });
 });
 
 // Expose raw handle for the SQLite session store (services/sqliteSessionStore.js).

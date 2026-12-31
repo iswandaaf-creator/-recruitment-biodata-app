@@ -31,6 +31,7 @@
     const isSuperAdmin = userRole === 'superadmin';
     const isAdminLv2 = userRole === 'admin_lv2';
     const canHR = isSuperAdmin || userRole === 'admin' || userRole === 'hr';
+    const canAttendanceView = canHR || userRole === 'operasional' || userRole === 'admin_operasional' || userRole === 'manager' || userRole === 'manager_me' || userRole === 'general_manager' || userRole === 'admin_lv2';
     const canReviewer = isSuperAdmin || userRole === 'admin' || userRole === 'hr' || userRole === 'user' || (typeof user !== 'undefined' && user && user.reviewer_divisions && user.reviewer_divisions.trim().length > 0);
     const canOperasional = isSuperAdmin || isAdminLv2 || userRole === 'operasional' || userRole === 'admin_operasional';
     const canIT = isSuperAdmin || userRole === 'it';
@@ -44,6 +45,7 @@
       it: '/admin/it',
       hr: '/admin',
       admin: '/admin',
+      manager: '/admin/absensi',
       fat: '/admin/tickets',
       head: '/admin/tickets',
       leader: '/admin/tickets',
@@ -59,6 +61,7 @@
       admin_lv2: 'Admin Lv 2',
       admin: 'Admin HR',
       hr: 'Admin HR',
+      manager: 'Manager',
       user: 'Reviewer Divisi',
       karyawan: 'Karyawan',
       operasional: 'Operasional',
@@ -124,8 +127,8 @@
           <span class="hide-on-collapse">Evaluasi Divisi</span>
         </a>
       <% } %>
-      <% if (canHR || canOperasional) { %>
-        <a href="/admin/absensi" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'absensi') ? 'active' : '' %>" title="Alat & Data Absen">
+      <% if (canAttendanceView) { %>
+        <a href="/admin/absensi" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'absensi') ? 'active' : '' %>" title="Alat & Rekap Absensi">
           <!-- Hand-Crafted Attendance Clock SVG -->
           <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
             <circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.8"/>
@@ -152,6 +155,13 @@
         <circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.8"/>
       </svg>
       <span class="hide-on-collapse">Absen Selfie &amp; GPS</span>
+    </a>
+    <a href="/absensi/izin" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'absensi_izin') ? 'active' : '' %>" title="Pengajuan Ijin &amp; Terlambat">
+      <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+        <path d="M6.5 4.5H14.5L18.5 8.5V19C18.5 19.8 17.8 20.5 17 20.5H6.5C5.7 20.5 5 19.8 5 19V6C5 5.2 5.7 4.5 6.5 4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M14 4.5V9H18.5M8.5 13H15.5M8.5 16.5H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span class="hide-on-collapse">Ijin &amp; Terlambat</span>
     </a>
     <% if (canTicket) { %>
       <a href="/admin/tickets" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'tickets') ? 'active' : '' %>" title="Open Ticket &amp; Job Order">
