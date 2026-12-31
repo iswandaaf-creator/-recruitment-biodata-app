@@ -68,10 +68,10 @@
         <div class="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div>
             <h1 class="kov-page-title">Alat &amp; Rekap Absensi Outlet</h1>
-            <p class="kov-page-sub mb-0">Sumber Data: <strong>Hikvision ISAPI</strong>, <strong>ZKTeco TCP / ADMS</strong> &amp; <strong>Direct Outlet Connector</strong> &bull; Auto-Sync setiap <strong>2 menit</strong></p>
+            <p class="kov-page-sub mb-0">Sumber Data: <strong>Hikvision ISAPI</strong>, <strong>ZKTeco TCP / ADMS</strong> &amp; <strong>Direct Outlet Connector</strong> &bull; Auto-Sync setiap <strong><%= typeof autoSyncMinutes !== 'undefined' ? autoSyncMinutes : 1 %> menit</strong></p>
           </div>
           <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-            Auto-Sync 2 Menit Aktif
+            Auto-Sync <%= typeof autoSyncMinutes !== 'undefined' ? autoSyncMinutes : 1 %> Menit Aktif
           </span>
         </div>
 
@@ -276,8 +276,10 @@
                           <span class="text-muted small">-</span>
                         <% } %>
                       </td>
-                      <td class="font-monospace" style="color: #166534; font-weight: 600;"><%= r.jam_masuk || r.tap_awal || '-' %></td>
-                      <td class="font-monospace" style="color: #b45309; font-weight: 600;"><%= r.jam_pulang || (r.jumlah_tap > 1 ? r.tap_akhir : '-') %></td>
+                      <% const showMasuk = r.jam_masuk || (!r.jam_pulang ? r.tap_awal : null) || '-'; %>
+                      <% const showPulang = r.jam_pulang || (r.jumlah_tap > 1 && r.tap_akhir !== showMasuk ? r.tap_akhir : '-'); %>
+                      <td class="font-monospace" style="color: #166534; font-weight: 600;"><%= showMasuk %></td>
+                      <td class="font-monospace" style="color: #b45309; font-weight: 600;"><%= showPulang %></td>
                       <td class="font-monospace small"><%= r.jumlah_tap %></td>
                       <td class="text-end">
                         <% if (!r.nama_resmi) { %>
@@ -835,7 +837,8 @@
         const okOutlet = !outlet || tr.dataset.outlet === outlet;
         const okDivisi = !divisi || (tr.dataset.divisi || '__unlinked__') === divisi;
         const okMerk = !merk || tr.dataset.merk === merk;
-        const okStatus = !status || tr.dataset.status === status;
+        const rowSt = tr.dataset.status || '';
+        const okStatus = !status || (status === 'check-out' ? rowSt.includes('out') : (status === 'check-in' ? !rowSt.includes('out') : rowSt === status));
         const okQ = !q || (tr.dataset.search || '').includes(q);
         const okStart = !startDate || d >= startDate;
         const okEnd = !endDate || d <= endDate;

@@ -483,13 +483,28 @@ async function pullDeviceLogs(device, { startTime, endTime } = {}) {
  */
 function parseZkAdmsAttLog(rawText) {
   if (!rawText || typeof rawText !== 'string') return [];
-  const statusMap = { '0': 'Check-In', '1': 'Check-Out', '4': 'Check-In', '5': 'Check-Out' };
-  const verifyMap = { '1': 'Fingerprint', '3': 'Password', '4': 'Card', '15': 'Face' };
+  const statusMap = {
+    '0': 'Check-In',
+    '1': 'Check-Out',
+    '2': 'Break-Out',
+    '3': 'Break-In',
+    '4': 'Check-In',
+    '5': 'Check-Out'
+  };
+  const verifyMap = {
+    '0': 'Password',
+    '1': 'Fingerprint',
+    '2': 'Card',
+    '3': 'Password',
+    '4': 'Card',
+    '15': 'Face',
+    '25': 'Palm'
+  };
   const logs = [];
   for (const line of rawText.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('OPLOG') || trimmed.startsWith('USER')) continue;
-    const cols = trimmed.split('\t');
+    const cols = trimmed.split(/\t+/);
     if (cols.length < 2) continue;
     const empNo = String(cols[0] || '').trim();
     const waktu = String(cols[1] || '').trim().replace('T', ' ').slice(0, 19);

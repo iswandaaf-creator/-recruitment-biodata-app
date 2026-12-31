@@ -152,6 +152,11 @@ test('Server audit regressions (isolated temp DATA_DIR)', async (t) => {
     await t.test('cookieless static assets and device polls do not bloat sessions table', async () => {
       const before = sqlite.prepare('SELECT COUNT(*) AS n FROM sessions').get().n;
       await httpReq({ port, reqPath: '/iclock/getrequest' });
+      const admsRes = await httpReq({ port, reqPath: '/iclock/cdata?SN=ZKTEST123&options=all&language=69' });
+      assert.equal(admsRes.statusCode, 200);
+      assert.match(admsRes.text, /Realtime=1/);
+      assert.match(admsRes.text, /TimeZone=7/);
+      assert.match(admsRes.text, /TransInterval=1/);
       await httpReq({ port, reqPath: '/logo_kov_2.jpg' });
       await httpReq({ port, reqPath: '/health' });
       const after = sqlite.prepare('SELECT COUNT(*) AS n FROM sessions').get().n;

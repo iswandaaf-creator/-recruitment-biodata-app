@@ -36,15 +36,25 @@ test('attendanceDeviceService', async (t) => {
   });
 
   await t.test('parseZkAdmsAttLog parses ZKTeco ADMS /iclock/cdata ATTLOG lines', () => {
-    const raw = '44\t2026-11-30 08:05:12\t0\t15\t0\t0\n44\t2026-11-30 17:10:00\t1\t1\t0\t0\nOPLOG 1\t2026-11-30 09:00:00\n';
+    const raw = [
+      '44\t2026-11-30 08:05:12\t0\t15\t0\t0',
+      '44\t2026-11-30 12:00:00\t2\t1\t0\t0',
+      '44\t2026-11-30 13:00:00\t3\t1\t0\t0',
+      '44\t2026-11-30 17:10:00\t1\t1\t0\t0',
+      '44\t2026-11-30 21:15:00\t5\t15\t0\t0',
+      'OPLOG 1\t2026-11-30 09:00:00'
+    ].join('\n');
     const logs = parseZkAdmsAttLog(raw);
-    assert.equal(logs.length, 2);
+    assert.equal(logs.length, 5);
     assert.equal(logs[0].employee_no, '44');
     assert.equal(logs[0].waktu_absen, '2026-11-30 08:05:12');
     assert.equal(logs[0].status_absen, 'Check-In');
     assert.equal(logs[0].verify_mode, 'Face');
-    assert.equal(logs[1].status_absen, 'Check-Out');
-    assert.equal(logs[1].verify_mode, 'Fingerprint');
+    assert.equal(logs[1].status_absen, 'Break-Out');
+    assert.equal(logs[2].status_absen, 'Break-In');
+    assert.equal(logs[3].status_absen, 'Check-Out');
+    assert.equal(logs[3].verify_mode, 'Fingerprint');
+    assert.equal(logs[4].status_absen, 'Check-Out');
   });
 
   await t.test('parseHikvisionHttpPush parses Hikvision AccessControllerEvent JSON and multipart', () => {

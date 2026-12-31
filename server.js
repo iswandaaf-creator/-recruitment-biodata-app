@@ -42,7 +42,7 @@ const SqliteSessionStore = require('./services/sqliteSessionStore');
 const fs = require('fs');
 const multer = require('multer');
 const { scanInvoiceDocument } = require('./services/invoiceScannerService');
-const { startAutoSyncLoop } = require('./services/attendAppSyncService');
+const { startAutoSyncLoop, syncAllFromAttendApp } = require('./services/attendAppSyncService');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { getGeminiApiKey, saveGeminiApiKey, parseInvoiceWithGemini } = require('./services/geminiInvoiceService');
@@ -2259,7 +2259,10 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
               THEN 'Online'
               ELSE d.status_koneksi
             END AS status_koneksi,
-            COALESCE((SELECT MAX(l.waktu_absen) FROM attendance_logs l WHERE l.device_id = d.id), d.last_sync_at) AS last_sync_at,
+            COALESCE(
+              (SELECT MAX(l.waktu_absen) FROM attendance_logs l WHERE l.device_id = d.id),
+              CASE WHEN d.last_sync_at IS NOT NULL AND d.last_sync_at != '' THEN datetime(d.last_sync_at, '+7 hours') END
+            ) AS last_sync_at,
             d.created_at
      FROM attendance_devices d
      ORDER BY d.nama_outlet ASC, d.id DESC`,
@@ -2268,30 +2271,37 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
       if (devErr) return res.status(500).send('Terjadi kesalahan pada server.');
       db.all('SELECT nama_outlet FROM companies ORDER BY is_holding DESC, nama_outlet ASC', [], (compErr, companies) => {
         db.all(
-          `SELECT nama_outlet, MAX(merk) AS merk, COUNT(*) AS total_tap, COUNT(DISTINCT employee_no) AS total_karyawan,
-                  SUM(CASE WHEN status_absen = 'Check-In' THEN 1 ELSE 0 END) AS total_checkin,
-                  SUM(CASE WHEN status_absen = 'Check-Out' THEN 1 ELSE 0 END) AS total_checkout,
-                  MAX(waktu_absen) AS tap_terakhir
-           FROM attendance_logs
-           GROUP BY nama_outlet
+          `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                  COALESCE(NULLIF(TRIM(MAX(l.merk)), ''), MAX(d.merk), '') AS merk,
+                  COUNT(*) AS total_tap,
+                  COUNT(DISTINCT l.employee_no) AS total_karyawan,
+                  SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) NOT LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkin,
+                  SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkout,
+                  MAX(l.waktu_absen) AS tap_terakhir
+           FROM attendance_logs l
+           LEFT JOIN attendance_devices d ON d.id = l.device_id
+           GROUP BY COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '')
            ORDER BY tap_terakhir DESC, total_tap DESC, nama_outlet ASC`,
           [],
           (sumErr, outletSummary) => {
             db.all(
-              `SELECT l.nama_outlet, l.employee_no,
+              `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                      l.employee_no,
                       MAX(l.nama_karyawan) AS raw_name,
                       MAX(ae.nama_resmi) AS nama_resmi,
                       MAX(ae.divisi) AS divisi,
                       MAX(ae.jabatan) AS jabatan,
                       SUBSTR(l.waktu_absen, 1, 10) AS tanggal,
-                      MIN(CASE WHEN l.status_absen = 'Check-In' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_masuk,
-                      MAX(CASE WHEN l.status_absen = 'Check-Out' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_pulang,
+                      MIN(CASE WHEN LOWER(COALESCE(l.status_absen, '')) NOT LIKE '%out%' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_masuk,
+                      MAX(CASE WHEN LOWER(COALESCE(l.status_absen, '')) LIKE '%out%' THEN SUBSTR(l.waktu_absen, 12, 8) END) AS jam_pulang,
                       MIN(SUBSTR(l.waktu_absen, 12, 8)) AS tap_awal,
                       MAX(SUBSTR(l.waktu_absen, 12, 8)) AS tap_akhir,
                       COUNT(*) AS jumlah_tap
                FROM attendance_logs l
-               LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
-               GROUP BY l.nama_outlet, l.employee_no, SUBSTR(l.waktu_absen, 1, 10)
+               LEFT JOIN attendance_devices d ON d.id = l.device_id
+               LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no
+                 AND LOWER(ae.nama_outlet) = LOWER(COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''))
+               GROUP BY COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''), l.employee_no, SUBSTR(l.waktu_absen, 1, 10)
                ORDER BY MAX(l.waktu_absen) DESC, MAX(l.id) DESC
                LIMIT 250`,
               [],
@@ -2299,6 +2309,7 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                 db.all(
                   `SELECT l.*,
                           COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                          COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
                           ae.nama_resmi, ae.divisi, ae.jabatan
                    FROM attendance_logs l
                    LEFT JOIN attendance_devices d ON d.id = l.device_id
@@ -2327,7 +2338,7 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                             candidatesList: candidatesList || [],
                             outlets: (companies || []).map(c => c.nama_outlet),
                             activeTab: req.query.tab || 'tabOutlet',
-                            autoSyncMinutes: 2,
+                            autoSyncMinutes: 1,
                             success: req.query.success || null,
                             error: req.query.error || null
                           });
@@ -2615,7 +2626,26 @@ app.post('/api/absensi/connector/push', devicePushLimiter, (req, res) => {
 app.get('/iclock/cdata', (req, res) => {
   const sn = String(req.query.SN || '').trim();
   if (sn) {
-    db.run("UPDATE attendance_devices SET status_koneksi = 'Online' WHERE connector_code = ?", [sn], () => {});
+    db.run("UPDATE attendance_devices SET status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE connector_code = ?", [sn], () => {});
+  }
+  const wantsOptions = String(req.query.options || '').toLowerCase() === 'all' || Boolean(req.query.pushver);
+  if (sn && wantsOptions) {
+    // ADMS configuration tells ZKTeco terminal to push every tap immediately (Realtime=1) in WIB (TimeZone=7)
+    const cfg = [
+      `GET OPTION FROM: ${sn}`,
+      'ATTLOGStamp=None',
+      'OPERLOGStamp=9999',
+      'ATTPHOTOStamp=None',
+      'ErrorDelay=30',
+      'Delay=10',
+      'TransTimes=00:00;14:00',
+      'TransInterval=1',
+      'TransFlag=TransData AttLog\tOpLog\tAttPhoto\tEnrollUser\tChgUser\tEnrollFP\tChgFP\tFACE',
+      'TimeZone=7',
+      'Realtime=1',
+      'Encrypt=0'
+    ].join('\n') + '\n';
+    return res.type('text/plain').send(cfg);
   }
   res.type('text/plain').send('OK');
 });
@@ -2711,8 +2741,15 @@ async function syncAllAttendanceDevices() {
 
 app.post('/api/absensi/sync-all', requireAttendanceAuth, async (req, res) => {
   try {
-    const result = await syncAllAttendanceDevices();
-    return res.json({ ok: true, ...result });
+    const [directRes, attRes] = await Promise.all([
+      syncAllAttendanceDevices(),
+      syncAllFromAttendApp({ trigger: 'manual' }).catch((e) => ({ ok: false, error: e?.message }))
+    ]);
+    const attNew = Number(attRes?.devResult?.logsInserted || 0);
+    const attFixed = Number(attRes?.devResult?.logsUpdated || 0);
+    const syncedCount = Number(directRes?.syncedCount || 0) + (attRes?.ok ? Number(attRes?.devResult?.devices || 0) : 0);
+    const totalInserted = Number(directRes?.totalInserted || 0) + attNew + attFixed;
+    return res.json({ ok: true, ...directRes, syncedCount, totalInserted, attendApp: attRes });
   } catch (err) {
     return res.status(500).json({ ok: false, error: 'Terjadi kesalahan pada server.' });
   }
@@ -2720,17 +2757,28 @@ app.post('/api/absensi/sync-all', requireAttendanceAuth, async (req, res) => {
 
 app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
   db.all(
-    `SELECT nama_outlet, MAX(merk) AS merk, COUNT(*) AS total_tap, COUNT(DISTINCT employee_no) AS total_karyawan,
-            SUM(CASE WHEN status_absen = 'Check-In' THEN 1 ELSE 0 END) AS total_checkin,
-            SUM(CASE WHEN status_absen = 'Check-Out' THEN 1 ELSE 0 END) AS total_checkout,
-            MAX(waktu_absen) AS tap_terakhir
-     FROM attendance_logs GROUP BY nama_outlet ORDER BY tap_terakhir DESC, nama_outlet ASC`,
+    `SELECT COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+            COALESCE(NULLIF(TRIM(MAX(l.merk)), ''), MAX(d.merk), '') AS merk,
+            COUNT(*) AS total_tap,
+            COUNT(DISTINCT l.employee_no) AS total_karyawan,
+            SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) NOT LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkin,
+            SUM(CASE WHEN LOWER(COALESCE(l.status_absen, '')) LIKE '%out%' THEN 1 ELSE 0 END) AS total_checkout,
+            MAX(l.waktu_absen) AS tap_terakhir
+     FROM attendance_logs l
+     LEFT JOIN attendance_devices d ON d.id = l.device_id
+     GROUP BY COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '')
+     ORDER BY tap_terakhir DESC, nama_outlet ASC`,
     [],
     (sumErr, outletRows) => {
       db.all(
-        `SELECT l.*, ae.nama_resmi, ae.divisi
+        `SELECT l.*,
+                COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
+                COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
+                ae.nama_resmi, ae.divisi
          FROM attendance_logs l
-         LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no AND ae.nama_outlet = l.nama_outlet
+         LEFT JOIN attendance_devices d ON d.id = l.device_id
+         LEFT JOIN attendance_employees ae ON ae.employee_no = l.employee_no
+           AND LOWER(ae.nama_outlet) = LOWER(COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, ''))
          ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 5000`,
         [],
         async (err, rows) => {
@@ -2803,12 +2851,12 @@ app.get('/api/absensi/export/excel', requireAttendanceAuth, (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   // Sinkronisasi otomatis PO ke Rekap IT saat server booting
   autoSyncAllPOsToIT();
-  // Auto-sync absensi outlet setiap 2 menit (kecuali mode test)
+  // Auto-sync absensi outlet setiap 1 menit (kecuali mode test)
   if (process.env.NODE_ENV !== 'test') {
     setTimeout(() => { syncAllAttendanceDevices().catch(() => {}); }, 15000);
     setInterval(() => { syncAllAttendanceDevices().catch(() => {}); }, 2 * 60 * 1000);
-    startAutoSyncLoop(2 * 60 * 1000);
-    console.log('[ATTENDANCE AUTO-SYNC] Scheduler aktif: menarik data absensi outlet setiap 2 menit.');
+    startAutoSyncLoop(60 * 1000);
+    console.log('[ATTENDANCE AUTO-SYNC] Scheduler aktif: menarik data absensi outlet setiap 1 menit.');
   }
   console.log(`==================================================`);
   console.log(`Server running on http://localhost:${PORT}`);

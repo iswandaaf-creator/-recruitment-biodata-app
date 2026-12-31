@@ -336,16 +336,22 @@ function reconcileRelations() {
     }
   }
 
-  // Link attendance_logs.device_id & normalize nama_outlet when log stored device name (e.g. 'Absen Whims Sula')
+  // Link attendance_logs.device_id & normalize nama_outlet/merk when log stored device name (e.g. 'Absen Whims Sula')
   db.sqlite.exec(`
     UPDATE OR IGNORE attendance_logs
     SET device_id = (SELECT d.id FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1),
-        nama_outlet = COALESCE((SELECT d.nama_outlet FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1), nama_outlet)
+        nama_outlet = COALESCE((SELECT d.nama_outlet FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1), nama_outlet),
+        merk = COALESCE(NULLIF(TRIM(merk), ''), (SELECT d.merk FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet) LIMIT 1), '')
     WHERE (device_id = 0 OR device_id IS NULL)
       AND EXISTS (SELECT 1 FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet));
     DELETE FROM attendance_logs
     WHERE (device_id = 0 OR device_id IS NULL)
       AND EXISTS (SELECT 1 FROM attendance_devices d WHERE LOWER(d.nama_alat) = LOWER(attendance_logs.nama_outlet));
+    UPDATE attendance_logs
+    SET merk = (SELECT d.merk FROM attendance_devices d WHERE d.id = attendance_logs.device_id LIMIT 1)
+    WHERE (merk IS NULL OR TRIM(merk) = '')
+      AND device_id > 0
+      AND EXISTS (SELECT 1 FROM attendance_devices d WHERE d.id = attendance_logs.device_id AND TRIM(COALESCE(d.merk, '')) != '');
   `);
 
   // Set attendance_logs.company_id from attendance_devices
@@ -394,13 +400,35 @@ function reconcileRelations() {
   `);
 }
 
-function syncDevicesAndEvents(alatHtml, eventRows) {
+function normalizeAttendAppStatus(rawStatus) {
+  const s = String(rawStatus || '').trim();
+  if (!s) return 'Check-In';
+  // Hikvision sends camelCase ("checkOut"); ZKTeco sends "Check Out", "Overtime Out", "Break Out"
+  if (/\b(?:check[-_\s]?out|overtime[-_\s]?out|break[-_\s]?out|out|keluar)\b/i.test(s) || /checkout$/i.test(s)) {
+    return 'Check-Out';
+  }
+  return 'Check-In';
+}
+
+function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
   const modals = [...String(alatHtml || '').matchAll(/<form[^>]*action="([^"]*alat-absen\/\d+)"[^>]*>([\s\S]*?)<\/form>/gi)];
   const deviceMap = {};
 
-  const findDev = db.sqlite.prepare('SELECT id FROM attendance_devices WHERE connector_code = ? OR nama_alat = ?');
-  const updDev = db.sqlite.prepare(`UPDATE attendance_devices SET nama_outlet = ?, merk = ?, tipe = ?, connector_code = ?, status_koneksi = 'Online', last_sync_at = CURRENT_TIMESTAMP WHERE id = ?`);
-  const insDev = db.sqlite.prepare(`INSERT INTO attendance_devices (nama_outlet, nama_alat, merk, tipe, connector_code, ip_address, port, status_koneksi, last_sync_at) VALUES (?, ?, ?, ?, ?, 'connector', ?, 'Online', CURRENT_TIMESTAMP)`);
+  const existingDevs = db.sqlite.prepare('SELECT id, nama_outlet, nama_alat, merk, tipe, connector_code FROM attendance_devices').all();
+  for (const d of existingDevs) {
+    if (!d.nama_alat) continue;
+    deviceMap[d.nama_alat.toLowerCase().trim()] = {
+      id: d.id,
+      outlet: d.nama_outlet,
+      merk: d.merk || 'ZKTeco'
+    };
+  }
+
+  const findDev = db.sqlite.prepare('SELECT id, nama_outlet, merk, tipe, connector_code FROM attendance_devices WHERE connector_code = ? OR LOWER(nama_alat) = LOWER(?)');
+  const updDev = db.sqlite.prepare(`UPDATE attendance_devices SET nama_outlet = ?, merk = ?, tipe = CASE WHEN ? != '' THEN ? ELSE tipe END, connector_code = CASE WHEN ? != '' THEN ? ELSE connector_code END, status_koneksi = ?, last_sync_at = CURRENT_TIMESTAMP WHERE id = ?`);
+  const insDev = db.sqlite.prepare(`INSERT INTO attendance_devices (nama_outlet, nama_alat, merk, tipe, connector_code, ip_address, port, status_koneksi, last_sync_at) VALUES (?, ?, ?, ?, ?, 'connector', ?, ?, CURRENT_TIMESTAMP)`);
+
+  let syncedDevices = 0;
 
   for (const m of modals) {
     const name = (m[2].match(/name="name"\s+value="([^"]*)"/i) || [])[1] || '';
@@ -412,37 +440,138 @@ function syncDevicesAndEvents(alatHtml, eventRows) {
 
     const ex = findDev.get(code, name);
     if (ex) {
-      updDev.run(company, brand, type, code, ex.id);
-      deviceMap[name] = { id: ex.id, outlet: company, merk: brand };
+      updDev.run(company || ex.nama_outlet, brand || ex.merk, type, type, code, code, 'Online', ex.id);
+      deviceMap[name.toLowerCase().trim()] = { id: ex.id, outlet: company || ex.nama_outlet, merk: brand || ex.merk };
     } else {
-      const info = insDev.run(company, name, brand, type, code, brand === 'Hikvision' ? 80 : 4370);
-      deviceMap[name] = { id: Number(info.lastInsertRowid), outlet: company, merk: brand };
+      const genCode = code || require('crypto').randomBytes(8).toString('hex');
+      const info = insDev.run(company || name, name, brand, type, genCode, /hik/i.test(brand) ? 80 : 4370, 'Online');
+      deviceMap[name.toLowerCase().trim()] = { id: Number(info.lastInsertRowid), outlet: company || name, merk: brand };
     }
+    syncedDevices++;
+  }
+
+  for (const row of (alatRows || [])) {
+    const name = String(row['Nama'] || '').trim();
+    if (!name) continue;
+    const company = String(row['Badan Usaha'] || '').trim() || name;
+    const brandRaw = String(row['Merk'] || '').trim();
+    const brand = /hik/i.test(brandRaw) ? 'Hikvision' : (/zk/i.test(brandRaw) ? 'ZKTeco' : (brandRaw || 'ZKTeco'));
+    const tipe = String(row['Tipe'] || '').trim();
+    const statusText = /offline/i.test(String(row['Status'] || '')) ? 'Offline' : 'Online';
+    const key = name.toLowerCase();
+
+    const ex = findDev.get('__no_code__', name);
+    if (ex) {
+      updDev.run(company, brand, tipe, tipe, '', '', statusText, ex.id);
+      deviceMap[key] = { id: ex.id, outlet: company, merk: brand };
+    } else {
+      const genCode = require('crypto').randomBytes(8).toString('hex');
+      const info = insDev.run(company, name, brand, tipe, genCode, brand === 'Hikvision' ? 80 : 4370, statusText);
+      deviceMap[key] = { id: Number(info.lastInsertRowid), outlet: company, merk: brand };
+    }
+    syncedDevices++;
+  }
+
+  // Index existing logs to prevent AUTOINCREMENT churn and repair misclassified ZKTeco statuses/merks cleanly
+  const existingByKey = new Map();
+  const existingRows = db.sqlite.prepare('SELECT id, device_id, employee_no, waktu_absen, status_absen, merk, nama_karyawan FROM attendance_logs').all();
+  for (const r of existingRows) {
+    existingByKey.set(`${r.device_id}::${r.employee_no}::${r.waktu_absen}`, r);
   }
 
   let logsInserted = 0;
+  let logsUpdated = 0;
   const insLog = db.sqlite.prepare(`
     INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode)
     VALUES (?, ?, ?, ?, ?, ?, ?, 'Connector')
   `);
-  for (const r of (eventRows || [])) {
-    const karyawan = String(r['Karyawan'] || '').trim();
-    const person = String(r['Person'] || '').trim();
-    const alatName = String(r['Alat Absen'] || '').trim();
-    const waktuRaw = String(r['Waktu'] || '').trim();
-    const attdStatus = String(r['AttdStatus'] || '').trim() === 'checkOut' ? 'Check-Out' : 'Check-In';
-    if (!waktuRaw || (!karyawan && !person)) continue;
+  const updLog = db.sqlite.prepare(`
+    UPDATE attendance_logs
+    SET device_id = ?,
+        nama_outlet = CASE WHEN ? != '' THEN ? ELSE nama_outlet END,
+        status_absen = ?,
+        merk = CASE WHEN ? != '' THEN ? ELSE merk END,
+        nama_karyawan = CASE WHEN ? != '' AND ? NOT LIKE '%Tanpa Relasi%' THEN ? ELSE nama_karyawan END
+    WHERE id = ?
+  `);
+  const delLogById = db.sqlite.prepare('DELETE FROM attendance_logs WHERE id = ?');
 
-    const dev = deviceMap[alatName] || { id: 0, outlet: alatName, merk: '' };
-    let waktuIso = waktuRaw;
-    const dm = waktuRaw.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2}:\d{2})$/);
-    if (dm) waktuIso = `${dm[3]}-${dm[2]}-${dm[1]} ${dm[4]}`;
-    const empNo = (person.split('-')[0] || karyawan.split('-')[0] || person).trim();
-    const info = insLog.run(dev.id, dev.outlet, dev.merk, empNo, karyawan || person, waktuIso, attdStatus);
-    if (info.changes > 0) logsInserted++;
+  db.sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    for (const r of (eventRows || [])) {
+      const karyawan = String(r['Karyawan'] || '').trim();
+      const person = String(r['Person'] || '').trim();
+      const alatName = String(r['Alat Absen'] || '').trim();
+      const waktuRaw = String(r['Waktu'] || '').trim();
+      const attdStatus = normalizeAttendAppStatus(r['AttdStatus']);
+      if (!waktuRaw || (!karyawan && !person)) continue;
+
+      const dev = deviceMap[alatName.toLowerCase()] || { id: 0, outlet: alatName, merk: '' };
+      let waktuIso = waktuRaw;
+      const dm = waktuRaw.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2}:\d{2})$/);
+      if (dm) waktuIso = `${dm[3]}-${dm[2]}-${dm[1]} ${dm[4]}`;
+      const empNo = (person.split('-')[0] || karyawan.split('-')[0] || person).trim();
+      if (!empNo) continue;
+
+      const targetName = karyawan || person;
+      const targetKey = `${dev.id}::${empNo}::${waktuIso}`;
+      const zeroKey = `0::${empNo}::${waktuIso}`;
+
+      // Remove stale device_id=0 row when resolved device_id already exists
+      if (dev.id > 0 && existingByKey.has(zeroKey)) {
+        const staleZero = existingByKey.get(zeroKey);
+        if (existingByKey.has(targetKey)) {
+          delLogById.run(staleZero.id);
+          existingByKey.delete(zeroKey);
+        } else {
+          updLog.run(dev.id, dev.outlet, dev.outlet, attdStatus, dev.merk, dev.merk, targetName, targetName, targetName, staleZero.id);
+          existingByKey.delete(zeroKey);
+          staleZero.device_id = dev.id;
+          staleZero.status_absen = attdStatus;
+          if (dev.merk) staleZero.merk = dev.merk;
+          if (targetName && !/Tanpa Relasi/i.test(targetName)) staleZero.nama_karyawan = targetName;
+          existingByKey.set(targetKey, staleZero);
+          logsUpdated++;
+          continue;
+        }
+      }
+
+      const existing = existingByKey.get(targetKey);
+      if (existing) {
+        const needsStatusFix = existing.status_absen !== attdStatus;
+        const needsMerkFix = (!existing.merk || !String(existing.merk).trim()) && Boolean(dev.merk);
+        const needsNameFix = (!existing.nama_karyawan || /Tanpa Relasi/i.test(existing.nama_karyawan)) && targetName && !/Tanpa Relasi/i.test(targetName);
+        if (needsStatusFix || needsMerkFix || needsNameFix) {
+          updLog.run(existing.device_id, '', '', attdStatus, dev.merk, dev.merk, targetName, targetName, targetName, existing.id);
+          existing.status_absen = attdStatus;
+          if (dev.merk) existing.merk = dev.merk;
+          if (targetName && !/Tanpa Relasi/i.test(targetName)) existing.nama_karyawan = targetName;
+          logsUpdated++;
+        }
+        continue;
+      }
+
+      const info = insLog.run(dev.id, dev.outlet, dev.merk, empNo, targetName, waktuIso, attdStatus);
+      if (info.changes > 0) {
+        existingByKey.set(targetKey, {
+          id: Number(info.lastInsertRowid),
+          device_id: dev.id,
+          employee_no: empNo,
+          waktu_absen: waktuIso,
+          status_absen: attdStatus,
+          merk: dev.merk,
+          nama_karyawan: targetName
+        });
+        logsInserted++;
+      }
+    }
+    db.sqlite.exec('COMMIT');
+  } catch (err) {
+    try { db.sqlite.exec('ROLLBACK'); } catch {}
+    throw err;
   }
 
-  return { devices: Object.keys(deviceMap).length, logsInserted };
+  return { devices: syncedDevices || Object.keys(deviceMap).length, logsInserted, logsUpdated };
 }
 
 async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
@@ -491,6 +620,7 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
 
     const counts = {};
     let alatHtml = '';
+    let alatRows = [];
     let eventRows = [];
     let empRows = [];
     let whRows = [];
@@ -501,6 +631,7 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
       const res = await httpReq(`${baseUrl}${ep.path}`, { headers: hdr });
       if (ep.key === 'alat_absen') alatHtml = res.body;
       const { headers, rows } = extractFirstTable(res.body);
+      if (ep.key === 'alat_absen') alatRows = rows;
       if (ep.key === 'karyawan') empRows = rows;
       if (ep.key === 'event_absensi') eventRows = rows;
       if (ep.key === 'working_hour') whRows = rows;
@@ -510,10 +641,10 @@ async function syncAllFromAttendApp({ trigger = 'auto' } = {}) {
     }
 
     const empResult = upsertEmployeesFromRows(empRows);
-    const devResult = syncDevicesAndEvents(alatHtml, eventRows);
+    const devResult = syncDevicesAndEvents(alatHtml, eventRows, alatRows);
     reconcileRelations();
     syncWorkingHoursAndSchedules(whRows, schHeaders, schRows);
-    const summary = `Karyawan: ${empRows.length} (+${empResult.inserted}/${empResult.updated} upd), Alat: ${devResult.devices}, Log Baru: ${devResult.logsInserted}`;
+    const summary = `Karyawan: ${empRows.length} (+${empResult.inserted}/${empResult.updated} upd), Alat: ${devResult.devices}, Log Baru: ${devResult.logsInserted}, Diperbaiki: ${devResult.logsUpdated || 0}`;
 
     db.sqlite.prepare('INSERT INTO attendapp_sync_log (trigger_type, status, summary) VALUES (?, ?, ?)').run(trigger, 'success', summary);
     return { ok: true, summary, counts, empResult, devResult };
@@ -632,6 +763,8 @@ async function pushEmployeeProfileToAttendApp(emp) {
 
 module.exports = {
   ATTENDAPP_ENDPOINTS,
+  normalizeAttendAppStatus,
+  syncDevicesAndEvents,
   upsertEmployeesFromRows,
   pushEmployeeProfileToAttendApp,
   syncAllFromAttendApp,
