@@ -194,7 +194,7 @@
           </tr>
         </thead>
         <tbody>
-          <% sumItems.slice(0, 120).forEach((s) => { %>
+          <% sumItems.slice(0, 300).forEach((s) => { %>
             <tr>
               <td><strong><%= s.nama_resmi || s.nama_outlet || s.divisi || s.week_label || s.month_label || '-' %></strong></td>
               <% if (vMode === 'employee') { %><td><%= s.nama_outlet %></td><td><%= s.divisi %></td><% } %>
@@ -271,7 +271,7 @@
 
   <div class="foot">
     <span>KOV Group Portal Internal — Dokumen Rekap Absensi Otomatis</span>
-    <span>Menampilkan <%= rows.length %> dari <%= recap.totalMatched || rows.length %> total baris cocok</span>
+    <span>Menampilkan <%= rows.length %> rincian harian dari <%= recap.totalMatched || rows.length %> total catatan (Ringkasan &amp; Excel mencakup 100% data)</span>
   </div>
 </body>
 </html>

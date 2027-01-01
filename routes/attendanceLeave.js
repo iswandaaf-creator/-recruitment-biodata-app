@@ -181,7 +181,7 @@ module.exports = function ({ requireAttendanceAuth, verifyCsrfMiddleware, pdfExp
         status: req.query.status || '',
         search: req.query.search || '',
         viewMode: req.query.view_mode || '',
-        limit: 5000
+        limit: 500
       };
       const recapData = getUnifiedAutoAttendanceRecap(filters);
       const buf = await buildRecapPdfBuffer({
