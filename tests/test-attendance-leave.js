@@ -327,8 +327,29 @@ test('Attendance Leave (Izin / Terlambat + Doc Photo), Auto-Recap, RBAC, SSE & E
     assert.equal(postRecapSinta.json.rows[0].status_masuk, 'Izin Terlambat');
     assert.equal(postRecapSinta.json.rows[0].jam_masuk_aktual, '09:20:00');
 
-    // 6. Export Excel & PDF via Manager web session
+    // 6. Web Recap Page, Multi-Dimensional Aggregations, Monthly Query & Export Excel/PDF via Manager web session
     const mgrSession = await loginWebSession(port, 'mgr.kov', 'TestPass!123');
+    const adminAbsenPage = await httpRequest({
+      port,
+      reqPath: '/admin/absensi?preset=30d',
+      cookie: mgrSession.cookie
+    });
+    assert.equal(adminAbsenPage.statusCode, 200);
+    assert.ok(adminAbsenPage.text.includes('Per Karyawan'));
+    assert.ok(adminAbsenPage.text.includes('Bulanan'));
+
+    const monthRecapRes = await httpRequest({
+      port,
+      reqPath: `/api/absensi/recap?month=${encodeURIComponent(wibToday.slice(0, 7))}`,
+      cookie: mgrSession.cookie
+    });
+    assert.equal(monthRecapRes.statusCode, 200);
+    assert.ok(Array.isArray(monthRecapRes.json.aggregations?.by_employee));
+    assert.ok(Array.isArray(monthRecapRes.json.aggregations?.by_outlet));
+    assert.ok(Array.isArray(monthRecapRes.json.aggregations?.by_division));
+    assert.ok(Array.isArray(monthRecapRes.json.aggregations?.by_week));
+    assert.ok(Array.isArray(monthRecapRes.json.aggregations?.by_month));
+
     const xlRes = await httpRequest({
       port,
       reqPath: `/api/absensi/export/excel?outlet=${encodeURIComponent('KOV HERITAGE')}&start_date=${wibYesterday}&end_date=${wibToday}`,
@@ -340,10 +361,12 @@ test('Attendance Leave (Izin / Terlambat + Doc Photo), Auto-Recap, RBAC, SSE & E
     assert.ok(wb.getWorksheet('Rekap Absensi'), 'Expected Rekap Absensi sheet');
     assert.ok(wb.getWorksheet('Pengajuan Ijin'), 'Expected Pengajuan Ijin sheet');
     assert.ok(wb.getWorksheet('Rekap Per Outlet'), 'Expected Rekap Per Outlet sheet');
+    assert.ok(wb.getWorksheet('Ringkasan Per Karyawan'), 'Expected Ringkasan Per Karyawan sheet');
+    assert.ok(wb.getWorksheet('Per Divisi & Periode'), 'Expected Per Divisi & Periode sheet');
 
     const pdfRes = await httpRequest({
       port,
-      reqPath: `/api/absensi/export/pdf?outlet=${encodeURIComponent('KOV HERITAGE')}&start_date=${wibYesterday}&end_date=${wibToday}`,
+      reqPath: `/api/absensi/export/pdf?outlet=${encodeURIComponent('KOV HERITAGE')}&view_mode=employee&start_date=${wibYesterday}&end_date=${wibToday}`,
       cookie: mgrSession.cookie
     });
     assert.equal(pdfRes.statusCode, 200);

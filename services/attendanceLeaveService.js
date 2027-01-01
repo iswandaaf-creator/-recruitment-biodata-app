@@ -14,6 +14,7 @@ const { detectFileKind, safeExcelRow } = require('../utils/securityHelpers');
 const { formatDate, formatDateTime } = require('../utils/dateFormatter');
 const { readKovLogoBase64, renderHtmlToPdf } = require('../utils/pdfRenderer');
 const { buildAutoAttendanceRecap } = require('./attendanceRecapService');
+const { resolveRecapDateRange, buildRecapAggregations } = require('./attendanceSummaryService');
 const { findMatchingEmployee } = require('./selfieAttendanceService');
 const { sendPushToUsers } = require('./pushNotificationService');
 
@@ -635,6 +636,8 @@ function upsertAttendanceRecapOverride(actorUser = {}, payload = {}) {
 function getUnifiedAutoAttendanceRecap({
   startDate = '',
   endDate = '',
+  month = '',
+  preset = '',
   outlet = '',
   divisi = '',
   employeeId = '',
@@ -643,13 +646,11 @@ function getUnifiedAutoAttendanceRecap({
   search = '',
   limit = 500
 } = {}) {
-  const cleanEnd = normalizeIsoDate(endDate) || getWibTodayStr(0);
-  const cleanStart = normalizeIsoDate(startDate) || getWibTodayStr(-13);
-  const effectiveStart = cleanStart <= cleanEnd ? cleanStart : cleanEnd;
+  const { startDate: effectiveStart, endDate: cleanEnd } = resolveRecapDateRange({ startDate, endDate, month, preset });
   const maxDatePlusOne = new Date(Date.parse(`${cleanEnd}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 
   const employees = db.sqlite.prepare(
-    'SELECT id, employee_no, nama_resmi, raw_name, nama_outlet, divisi, jabatan, company_id FROM attendance_employees ORDER BY nama_outlet ASC, nama_resmi ASC'
+    "SELECT id, employee_no, nama_resmi, raw_name, nama_outlet, divisi, jabatan, company_id FROM attendance_employees WHERE LOWER(COALESCE(nama_outlet, '')) != 'perusahaan 1' ORDER BY nama_outlet ASC, nama_resmi ASC"
   ).all();
   const schedules = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
   const workingHours = db.sqlite.prepare('SELECT * FROM working_hours ORDER BY id ASC').all();
@@ -743,8 +744,13 @@ function getUnifiedAutoAttendanceRecap({
     return true;
   });
 
+  const aggregations = buildRecapAggregations(filtered);
+
   const summary = {
     total_rekap: filtered.length,
+    unique_employees: aggregations.overall.karyawan_unik,
+    total_terlambat_menit: aggregations.overall.total_terlambat_menit,
+    pct_tepat_waktu: aggregations.overall.pct_tepat_waktu,
     total_raw_taps: filtered.reduce((s, r) => s + r.raw_tap_count, 0),
     total_redundant_removed: filtered.reduce((s, r) => s + r.redundant_removed, 0),
     tepat_waktu: filtered.filter(r => r.status_masuk === 'Tepat Waktu').length,
@@ -760,7 +766,7 @@ function getUnifiedAutoAttendanceRecap({
     manual_override: filtered.filter(r => r.is_manual_override).length
   };
 
-  const safeLimit = Math.min(Math.max(Number(limit) || 500, 1), 2000);
+  const safeLimit = Math.min(Math.max(Number(limit) || 500, 1), 15000);
   const rows = filtered.slice(0, safeLimit).map((r) => ({
     ...r,
     raw_name: r.nama_resmi,
@@ -770,15 +776,25 @@ function getUnifiedAutoAttendanceRecap({
     izin_dokumen_url: r.izin_dokumen_foto ? `/api/absensi/izin/photo/${encodeURIComponent(r.izin_dokumen_foto)}` : ''
   }));
 
-  const divisionsSet = new Set(employees.map(e => String(e.divisi || '').trim()).filter(Boolean));
-  const outletsSet = new Set(employees.map(e => String(e.nama_outlet || '').trim()).filter(Boolean));
+  const divisionsSet = new Set(
+    employees
+      .map(e => String(e.divisi || '').trim())
+      .filter(d => d && d.toLowerCase() !== 'divisi 1')
+  );
+  const outletsSet = new Set(
+    employees
+      .map(e => String(e.nama_outlet || '').trim())
+      .filter(o => o && o.toLowerCase() !== 'perusahaan 1')
+  );
 
   return {
     startDate: effectiveStart,
     endDate: cleanEnd,
     summary,
+    aggregations,
     rows,
     totalMatched: filtered.length,
+    truncated: filtered.length > rows.length,
     employees: employees.map(e => ({
       id: e.id,
       employee_no: e.employee_no,
@@ -893,27 +909,155 @@ async function buildRecapExcelBuffer({ recapData, permissions = [], outletSummar
     }));
   });
 
-  // Sheet 3: Rekap Per Outlet & Log Mentah
+  // Sheet 3: Rekap Per Outlet (Terfilter periode & dimensi)
   const s3 = workbook.addWorksheet('Rekap Per Outlet');
-  s3.columns = [
-    { header: 'Outlet', key: 'nama_outlet', width: 26 },
-    { header: 'Merk Mesin', key: 'merk', width: 14 },
-    { header: 'Karyawan Unik', key: 'total_karyawan', width: 16 },
-    { header: 'Total Check-In', key: 'total_checkin', width: 16 },
-    { header: 'Total Check-Out', key: 'total_checkout', width: 16 },
-    { header: 'Total Tap', key: 'total_tap', width: 14 },
-    { header: 'Tap Terakhir', key: 'tap_terakhir', width: 22 }
+  const agg = recapData?.aggregations || {};
+  const byOutlet = Array.isArray(agg.by_outlet) ? agg.by_outlet : [];
+  if (byOutlet.length) {
+    s3.columns = [
+      { header: 'Outlet', key: 'nama_outlet', width: 26 },
+      { header: 'Karyawan Unik', key: 'karyawan_unik', width: 15 },
+      { header: 'Total Hari', key: 'total_hari', width: 12 },
+      { header: 'Tepat Waktu', key: 'tepat_waktu', width: 13 },
+      { header: 'Toleransi', key: 'toleransi', width: 12 },
+      { header: 'Terlambat', key: 'terlambat', width: 12 },
+      { header: 'Menit Telat', key: 'total_terlambat_menit', width: 13 },
+      { header: 'Ijin / Sakit', key: 'izin_sakit_total', width: 13 },
+      { header: 'Tanpa Jadwal', key: 'tanpa_jadwal', width: 14 },
+      { header: '% Tepat Waktu', key: 'pct_label', width: 14 }
+    ];
+    headerStyle(s3, s3.columns.length);
+    byOutlet.forEach((o) => {
+      s3.addRow(safeExcelRow({
+        nama_outlet: o.nama_outlet,
+        karyawan_unik: Number(o.karyawan_unik || 0),
+        total_hari: Number(o.total_hari || 0),
+        tepat_waktu: Number(o.tepat_waktu || 0),
+        toleransi: Number(o.toleransi || 0),
+        terlambat: Number(o.terlambat || 0),
+        total_terlambat_menit: Number(o.total_terlambat_menit || 0),
+        izin_sakit_total: Number(o.izin_sakit_total || 0),
+        tanpa_jadwal: Number(o.tanpa_jadwal || 0),
+        pct_label: o.pct_tepat_waktu !== null ? `${o.pct_tepat_waktu}%` : '-'
+      }));
+    });
+  } else {
+    s3.columns = [
+      { header: 'Outlet', key: 'nama_outlet', width: 26 },
+      { header: 'Merk Mesin', key: 'merk', width: 14 },
+      { header: 'Karyawan Unik', key: 'total_karyawan', width: 16 },
+      { header: 'Total Check-In', key: 'total_checkin', width: 16 },
+      { header: 'Total Check-Out', key: 'total_checkout', width: 16 },
+      { header: 'Total Tap', key: 'total_tap', width: 14 },
+      { header: 'Tap Terakhir', key: 'tap_terakhir', width: 22 }
+    ];
+    headerStyle(s3, s3.columns.length);
+    (outletSummary || []).forEach((o) => {
+      s3.addRow(safeExcelRow({
+        nama_outlet: o.nama_outlet || '-',
+        merk: o.merk || '-',
+        total_karyawan: Number(o.total_karyawan || 0),
+        total_checkin: Number(o.total_checkin || 0),
+        total_checkout: Number(o.total_checkout || 0),
+        total_tap: Number(o.total_tap || 0),
+        tap_terakhir: o.tap_terakhir || '-'
+      }));
+    });
+  }
+
+  // Sheet 4: Ringkasan Per Karyawan
+  const sEmp = workbook.addWorksheet('Ringkasan Per Karyawan');
+  sEmp.columns = [
+    { header: 'Outlet', key: 'nama_outlet', width: 24 },
+    { header: 'Divisi', key: 'divisi', width: 16 },
+    { header: 'PIN', key: 'employee_no', width: 10 },
+    { header: 'Nama Karyawan', key: 'nama_resmi', width: 28 },
+    { header: 'Hari Hadir', key: 'hadir_kerja', width: 12 },
+    { header: 'Tepat Waktu', key: 'tepat_waktu', width: 13 },
+    { header: 'Toleransi', key: 'toleransi', width: 12 },
+    { header: 'Terlambat', key: 'terlambat', width: 12 },
+    { header: 'Total Telat (m)', key: 'total_terlambat_menit', width: 14 },
+    { header: 'Ijin / Cuti', key: 'izin_cuti', width: 12 },
+    { header: 'Ijin Telat', key: 'izin_terlambat', width: 12 },
+    { header: 'Sakit', key: 'sakit', width: 10 },
+    { header: 'Tanpa Jadwal', key: 'tanpa_jadwal', width: 14 },
+    { header: '% Tepat Waktu', key: 'pct_label', width: 14 }
   ];
-  headerStyle(s3, s3.columns.length);
-  (outletSummary || []).forEach((o) => {
-    s3.addRow(safeExcelRow({
-      nama_outlet: o.nama_outlet || '-',
-      merk: o.merk || '-',
-      total_karyawan: Number(o.total_karyawan || 0),
-      total_checkin: Number(o.total_checkin || 0),
-      total_checkout: Number(o.total_checkout || 0),
-      total_tap: Number(o.total_tap || 0),
-      tap_terakhir: o.tap_terakhir || '-'
+  headerStyle(sEmp, sEmp.columns.length);
+  (agg.by_employee || []).forEach((e) => {
+    sEmp.addRow(safeExcelRow({
+      nama_outlet: e.nama_outlet,
+      divisi: e.divisi,
+      employee_no: e.employee_no,
+      nama_resmi: e.nama_resmi,
+      hadir_kerja: Number(e.hadir_kerja || 0),
+      tepat_waktu: Number(e.tepat_waktu || 0),
+      toleransi: Number(e.toleransi || 0),
+      terlambat: Number(e.terlambat || 0),
+      total_terlambat_menit: Number(e.total_terlambat_menit || 0),
+      izin_cuti: Number(e.izin_cuti || 0),
+      izin_terlambat: Number(e.izin_terlambat || 0),
+      sakit: Number(e.sakit || 0),
+      tanpa_jadwal: Number(e.tanpa_jadwal || 0),
+      pct_label: e.pct_tepat_waktu !== null ? `${e.pct_tepat_waktu}%` : '-'
+    }));
+  });
+
+  // Sheet 5: Ringkasan Per Divisi & Rekap Mingguan/Bulanan
+  const sDiv = workbook.addWorksheet('Per Divisi & Periode');
+  sDiv.columns = [
+    { header: 'Kelompok', key: 'group_type', width: 14 },
+    { header: 'Label', key: 'label', width: 28 },
+    { header: 'Karyawan Unik', key: 'karyawan_unik', width: 15 },
+    { header: 'Total Hari', key: 'total_hari', width: 12 },
+    { header: 'Tepat Waktu', key: 'tepat_waktu', width: 13 },
+    { header: 'Toleransi', key: 'toleransi', width: 12 },
+    { header: 'Terlambat', key: 'terlambat', width: 12 },
+    { header: 'Menit Telat', key: 'total_terlambat_menit', width: 13 },
+    { header: 'Ijin / Sakit', key: 'izin_sakit_total', width: 13 },
+    { header: '% Tepat Waktu', key: 'pct_label', width: 14 }
+  ];
+  headerStyle(sDiv, sDiv.columns.length);
+  (agg.by_division || []).forEach((d) => {
+    sDiv.addRow(safeExcelRow({
+      group_type: 'Divisi',
+      label: d.divisi,
+      karyawan_unik: Number(d.karyawan_unik || 0),
+      total_hari: Number(d.total_hari || 0),
+      tepat_waktu: Number(d.tepat_waktu || 0),
+      toleransi: Number(d.toleransi || 0),
+      terlambat: Number(d.terlambat || 0),
+      total_terlambat_menit: Number(d.total_terlambat_menit || 0),
+      izin_sakit_total: Number(d.izin_sakit_total || 0),
+      pct_label: d.pct_tepat_waktu !== null ? `${d.pct_tepat_waktu}%` : '-'
+    }));
+  });
+  (agg.by_month || []).forEach((m) => {
+    sDiv.addRow(safeExcelRow({
+      group_type: 'Bulanan',
+      label: m.month_label,
+      karyawan_unik: Number(m.karyawan_unik || 0),
+      total_hari: Number(m.total_hari || 0),
+      tepat_waktu: Number(m.tepat_waktu || 0),
+      toleransi: Number(m.toleransi || 0),
+      terlambat: Number(m.terlambat || 0),
+      total_terlambat_menit: Number(m.total_terlambat_menit || 0),
+      izin_sakit_total: Number(m.izin_sakit_total || 0),
+      pct_label: m.pct_tepat_waktu !== null ? `${m.pct_tepat_waktu}%` : '-'
+    }));
+  });
+  (agg.by_week || []).forEach((w) => {
+    sDiv.addRow(safeExcelRow({
+      group_type: 'Mingguan',
+      label: w.week_label,
+      karyawan_unik: Number(w.karyawan_unik || 0),
+      total_hari: Number(w.total_hari || 0),
+      tepat_waktu: Number(w.tepat_waktu || 0),
+      toleransi: Number(w.toleransi || 0),
+      terlambat: Number(w.terlambat || 0),
+      total_terlambat_menit: Number(w.total_terlambat_menit || 0),
+      izin_sakit_total: Number(w.izin_sakit_total || 0),
+      pct_label: w.pct_tepat_waktu !== null ? `${w.pct_tepat_waktu}%` : '-'
     }));
   });
 

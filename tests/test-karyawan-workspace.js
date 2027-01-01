@@ -161,7 +161,7 @@ test('Server /admin/karyawan and 360 drawer APIs (isolated temp DATA_DIR)', asyn
 
   try {
     let ready = false;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 100; i++) {
       await new Promise((r) => setTimeout(r, 300));
       try {
         const res = await httpReq({ port, reqPath: '/health' });

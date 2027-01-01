@@ -136,13 +136,15 @@ module.exports = function ({ requireAttendanceAuth, verifyCsrfMiddleware, pdfExp
       const data = getUnifiedAutoAttendanceRecap({
         startDate: req.query.start_date || req.query.startDate || '',
         endDate: req.query.end_date || req.query.endDate || '',
+        month: req.query.month || '',
+        preset: req.query.preset || '',
         outlet: req.query.outlet || '',
         divisi: req.query.divisi || '',
         employeeId: req.query.employee_id || req.query.employeeId || '',
         merk: req.query.merk || '',
         status: req.query.status || '',
         search: req.query.search || '',
-        limit: req.query.limit || 500
+        limit: req.query.limit || 3000
       });
       const permissions = listAttendancePermissions({
         actorUser: req.session.user,
@@ -170,13 +172,16 @@ module.exports = function ({ requireAttendanceAuth, verifyCsrfMiddleware, pdfExp
       const filters = {
         startDate: req.query.start_date || req.query.startDate || '',
         endDate: req.query.end_date || req.query.endDate || '',
+        month: req.query.month || '',
+        preset: req.query.preset || '',
         outlet: req.query.outlet || '',
         divisi: req.query.divisi || '',
         employeeId: req.query.employee_id || req.query.employeeId || '',
         merk: req.query.merk || '',
         status: req.query.status || '',
         search: req.query.search || '',
-        limit: 1200
+        viewMode: req.query.view_mode || '',
+        limit: 5000
       };
       const recapData = getUnifiedAutoAttendanceRecap(filters);
       const buf = await buildRecapPdfBuffer({

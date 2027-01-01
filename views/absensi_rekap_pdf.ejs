@@ -163,6 +163,55 @@
     <div class="kpi-box"><div class="kpi-lbl">Sakit</div><div class="kpi-val" style="color:#9d174d;"><%= sum.sakit || 0 %></div></div>
   </div>
 
+  <%
+    const agg = recap.aggregations || {};
+    const vMode = String(filters.viewMode || '').toLowerCase();
+    const sumItems = vMode === 'outlet' ? (agg.by_outlet || [])
+      : (vMode === 'division' ? (agg.by_division || [])
+      : (vMode === 'weekly' ? (agg.by_week || [])
+      : (vMode === 'monthly' ? (agg.by_month || [])
+      : (vMode === 'employee' ? (agg.by_employee || []) : (agg.by_outlet || [])))));
+    const sumTitle = vMode === 'division' ? 'Ringkasan Per Divisi'
+      : (vMode === 'weekly' ? 'Rekap Mingguan'
+      : (vMode === 'monthly' ? 'Rekap Bulanan'
+      : (vMode === 'employee' ? 'Ringkasan Per Karyawan' : 'Ringkasan Per Outlet')));
+  %>
+  <% if (sumItems.length) { %>
+    <div style="margin-bottom: 10px;">
+      <div style="font-size: 10.5px; font-weight: 800; color: #166534; margin-bottom: 4px;"><%= sumTitle %> (<%= sumItems.length %>)</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Nama / Kelompok</th>
+            <% if (vMode === 'employee') { %><th>Outlet</th><th>Divisi</th><% } %>
+            <th>Karyawan / Hari</th>
+            <th>Tepat Waktu</th>
+            <th>Toleransi</th>
+            <th>Terlambat (Menit)</th>
+            <th>Ijin / Sakit</th>
+            <th>Tanpa Jadwal</th>
+            <th>% Disiplin</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% sumItems.slice(0, 120).forEach((s) => { %>
+            <tr>
+              <td><strong><%= s.nama_resmi || s.nama_outlet || s.divisi || s.week_label || s.month_label || '-' %></strong></td>
+              <% if (vMode === 'employee') { %><td><%= s.nama_outlet %></td><td><%= s.divisi %></td><% } %>
+              <td class="mono"><%= vMode === 'employee' ? (s.hadir_kerja + ' hr hadir') : (s.karyawan_unik + ' org / ' + s.total_hari + ' hr') %></td>
+              <td class="mono"><%= s.tepat_waktu %></td>
+              <td class="mono"><%= s.toleransi %></td>
+              <td class="mono"><%= s.terlambat %> (<%= s.total_terlambat_menit %>m)</td>
+              <td class="mono"><%= s.izin_sakit_total %></td>
+              <td class="mono"><%= s.tanpa_jadwal %></td>
+              <td class="mono"><strong><%= s.pct_tepat_waktu !== null && s.pct_tepat_waktu !== undefined ? (s.pct_tepat_waktu + '%') : '—' %></strong></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
   <table>
     <thead>
       <tr>

@@ -2311,12 +2311,14 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
               recapData = getUnifiedAutoAttendanceRecap({
                 startDate: req.query.start_date || '',
                 endDate: req.query.end_date || '',
+                month: req.query.month || '',
+                preset: req.query.preset || '',
                 outlet: req.query.outlet || '',
                 divisi: req.query.divisi || '',
                 employeeId: req.query.employee_id || '',
                 status: req.query.status || '',
                 search: req.query.search || '',
-                limit: 500
+                limit: 3000
               });
               permissionsList = listAttendancePermissions({
                 actorUser: req.session.user,
@@ -2359,11 +2361,15 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                         user: req.session.user,
                         devices: devices || [],
                         logs: logs || [],
-                        outletSummary: outletSummary || [],
+                        outletSummary: (outletSummary || []).filter(o => String(o.nama_outlet || '').toLowerCase() !== 'perusahaan 1'),
                         dailyRecap,
                         recapSummary: recapData.summary || {},
+                        recapAggregations: recapData.aggregations || {},
+                        recapTotalMatched: recapData.totalMatched || dailyRecap.length,
                         recapStartDate: recapData.startDate || '',
                         recapEndDate: recapData.endDate || '',
+                        recapMonth: req.query.month || '',
+                        recapPreset: req.query.preset || '',
                         recapEmployees: recapData.employees || [],
                         recapDivisions: recapData.divisions || [],
                         permissionsList,
@@ -2371,7 +2377,7 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                         remarkOptions: [...ALLOWED_OVERRIDE_REMARKS],
                         employeeMappings: employeeMappings || [],
                         candidatesList: candidatesList || [],
-                        outlets: (companies || []).map(c => c.nama_outlet),
+                        outlets: (companies || []).map(c => c.nama_outlet).filter(o => String(o || '').toLowerCase() !== 'perusahaan 1'),
                         activeTab: req.query.tab || 'tabDaily',
                         autoSyncMinutes: 1,
                         success: req.query.success || null,
@@ -2827,13 +2833,15 @@ app.get('/api/absensi/export/excel', requireAttendanceAuth, async (req, res) => 
     const filters = {
       startDate: req.query.start_date || req.query.startDate || '',
       endDate: req.query.end_date || req.query.endDate || '',
+      month: req.query.month || '',
+      preset: req.query.preset || '',
       outlet: req.query.outlet || '',
       divisi: req.query.divisi || '',
       employeeId: req.query.employee_id || req.query.employeeId || '',
       merk: req.query.merk || '',
       status: req.query.status || '',
       search: req.query.search || '',
-      limit: 2000
+      limit: 15000
     };
     const recapData = getUnifiedAutoAttendanceRecap(filters);
     const permissions = listAttendancePermissions({
