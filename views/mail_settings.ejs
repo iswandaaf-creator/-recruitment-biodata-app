@@ -75,16 +75,16 @@
               <div id="mailSettingsAlert" class="alert d-none py-2 mb-3" style="font-size: 12.5px;"></div>
               <form id="mailSettingsForm">
                 <div class="mb-3">
-                  <label class="form-label small fw-semibold">Nama &amp; Alamat Pengirim (From)</label>
-                  <input type="text" name="mail_from" class="form-control form-control-sm" value="<%= settings.mail_from %>" required />
+                  <label for="mailFromInput" class="form-label small fw-semibold">Nama &amp; Alamat Pengirim (From)</label>
+                  <input type="text" id="mailFromInput" name="mail_from" class="form-control form-control-sm" value="<%= settings.mail_from %>" required />
                 </div>
                 <div class="mb-3">
-                  <label class="form-label small fw-semibold">URL Webmail</label>
-                  <input type="url" name="webmail_url" class="form-control form-control-sm" value="<%= settings.webmail_url %>" required />
+                  <label for="webmailUrlInput" class="form-label small fw-semibold">URL Webmail</label>
+                  <input type="url" id="webmailUrlInput" name="webmail_url" class="form-control form-control-sm" value="<%= settings.webmail_url %>" required />
                 </div>
                 <div class="mb-3">
-                  <label class="form-label small fw-semibold">Email Penerima Notifikasi Ticket (pisahkan koma)</label>
-                  <input type="text" name="ticket_notify_emails" class="form-control form-control-sm" value="<%= settings.ticket_notify_emails %>" placeholder="contoh: iswanda.ad@kovgroups.com, kov.yard@kovgroups.com" />
+                  <label for="ticketNotifyEmailsInput" class="form-label small fw-semibold">Email Penerima Notifikasi Ticket (pisahkan koma)</label>
+                  <input type="text" id="ticketNotifyEmailsInput" name="ticket_notify_emails" class="form-control form-control-sm" value="<%= settings.ticket_notify_emails %>" placeholder="contoh: iswanda.ad@kovgroups.com, kov.yard@kovgroups.com" />
                   <div class="form-text">Email ini otomatis dikirimi laporan saat ada Ticket baru, Job Order, atau Ticket Closed.</div>
                 </div>
                 <button type="submit" class="btn-kov-primary btn-kov-sm">
@@ -100,16 +100,16 @@
               <div id="mailTestAlert" class="alert d-none py-2 mb-3" style="font-size: 12.5px;"></div>
               <form id="mailTestForm">
                 <div class="mb-3">
-                  <label class="form-label small fw-semibold">Email Tujuan</label>
-                  <input type="email" name="to" class="form-control form-control-sm" placeholder="iswanda.ad@kovgroups.com" required />
+                  <label for="mailTestTo" class="form-label small fw-semibold">Email Tujuan</label>
+                  <input type="email" id="mailTestTo" name="to" class="form-control form-control-sm" placeholder="iswanda.ad@kovgroups.com" required />
                 </div>
                 <div class="mb-3">
-                  <label class="form-label small fw-semibold">Subjek</label>
-                  <input type="text" name="subject" class="form-control form-control-sm" value="Tes Koneksi KOV Internal Portal" required />
+                  <label for="mailTestSubject" class="form-label small fw-semibold">Subjek</label>
+                  <input type="text" id="mailTestSubject" name="subject" class="form-control form-control-sm" value="Tes Koneksi KOV Internal Portal" required />
                 </div>
                 <div class="mb-3">
-                  <label class="form-label small fw-semibold">Pesan</label>
-                  <textarea name="message" class="form-control form-control-sm" rows="2">Halo, koneksi SMTP antara internal.kovgroups.com dan mail.kovgroups.com berhasil.</textarea>
+                  <label for="mailTestMessage" class="form-label small fw-semibold">Pesan</label>
+                  <textarea id="mailTestMessage" name="message" class="form-control form-control-sm" rows="2">Halo, koneksi SMTP antara internal.kovgroups.com dan mail.kovgroups.com berhasil.</textarea>
                 </div>
                 <button type="submit" class="btn-kov-outline btn-kov-sm">
                   <i class="fas fa-paper-plane me-1"></i> Kirim Tes Email

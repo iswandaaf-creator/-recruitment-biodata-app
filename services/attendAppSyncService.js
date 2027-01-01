@@ -8,6 +8,11 @@ const { URL } = require('url');
 const db = require('../db');
 const { safeJsonParse } = require('../utils/securityHelpers');
 const { cleanScheduleShiftName } = require('./attendanceRecapService');
+const {
+  normalizeOutletName,
+  getOutletCode,
+  isDummyOrTestOutlet
+} = require('./outletRegistry');
 
 const ATTENDAPP_ENDPOINTS = [
   { key: 'karyawan', path: '/employe?company_id=' },
@@ -126,17 +131,22 @@ function extractFirstTable(html) {
 }
 
 function resolveCompanyIdForOutlet(outletName, companiesList) {
-  const n = String(outletName || '').toLowerCase().trim();
+  const canonical = normalizeOutletName(outletName);
+  const targetName = canonical || String(outletName || '').trim();
+  const n = targetName.toLowerCase();
   if (!n || !Array.isArray(companiesList)) return null;
+  const exact = companiesList.find((c) => String(c.nama_outlet || '').toLowerCase().trim() === n);
+  if (exact) return exact.id;
   const aliases = [
     { match: /whims\s*(sula|sultan\s*agung)/i, target: /whims\s*sula/i },
     { match: /whims\s*solo/i, target: /whims\s*solo/i },
-    { match: /kov\s*(sultan\s*agung|sula|holding)/i, target: /kov\s*koffie\s*sula/i },
+    { match: /kov\s*(sultan\s*agung|sula|holding)|office\s*dr\.?\s*wahidin/i, target: /kov\s*koffie\s*sula/i },
     { match: /kov\s*heritage/i, target: /heritage/i },
     { match: /kov\s*motion/i, target: /motion/i },
     { match: /kov\s*factory|rinjani/i, target: /factory|rinjani/i },
     { match: /kov\s*lab|ngaliyan/i, target: /lab|ngaliyan/i },
-    { match: /kov\s*montre|salatiga/i, target: /montre|salatiga/i }
+    { match: /kov\s*montre|salatiga/i, target: /montre|salatiga/i },
+    { match: /kov\s*yard/i, target: /kov\s*yard/i }
   ];
   for (const a of aliases) {
     if (a.match.test(n)) {
@@ -292,8 +302,8 @@ function upsertEmployeesFromRows(rows, companyRows = [], divisionRows = []) {
     INSERT INTO attendance_employees (
       nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan,
       email, nik, jenis_kelamin, lama_bekerja, bank, no_rekening, nama_rekening, bpjs_kesehatan, bpjs_tk,
-      attendapp_id, company_id, hired_date, address, no_hp, tanggal_lahir, tgl_gajian, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      attendapp_id, company_id, hired_date, address, no_hp, tanggal_lahir, tgl_gajian, is_resigned, termination_date, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
   `);
   const updEmp = db.sqlite.prepare(`
     UPDATE attendance_employees SET
@@ -315,6 +325,8 @@ function upsertEmployeesFromRows(rows, companyRows = [], divisionRows = []) {
       no_hp = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(no_hp) != '' THEN no_hp WHEN ? != '' THEN ? ELSE no_hp END,
       tanggal_lahir = CASE WHEN profile_updated_at IS NOT NULL AND TRIM(tanggal_lahir) != '' THEN tanggal_lahir WHEN ? != '' THEN ? ELSE tanggal_lahir END,
       tgl_gajian = COALESCE(?, tgl_gajian),
+      is_resigned = ?,
+      termination_date = ?,
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
   `);
@@ -323,13 +335,18 @@ function upsertEmployeesFromRows(rows, companyRows = [], divisionRows = []) {
   let updated = 0;
   for (const k of rows) {
     const meta = k._meta || {};
-    const empNo = String(k['ID'] || meta.id_on_company || '').trim();
+    const rawEmpNo = String(k['ID'] || meta.id_on_company || '').trim();
     const nama = formatCleanEmployeeName(k);
     const parsedLabel = parseEmployeeMetaFromLabel(k['Nama'], divisionNames);
     const posisi = String(k['Posisi'] || parsedLabel.posisi || '').trim();
     const divisi = String(k['Divisi'] || parsedLabel.divisi || '').trim() || 'Operasional';
-    const outlet = resolveOutletFromEmployeeRow(k, companiesList, companyRows);
-    if (!empNo && !nama) continue;
+    const rawOutlet = resolveOutletFromEmployeeRow(k, companiesList, companyRows);
+    const outlet = normalizeOutletName(rawOutlet) || rawOutlet;
+    if (!rawEmpNo && !nama) continue;
+    // Skip sandbox/dummy test company rows from AttendApp
+    if (!outlet || isDummyOrTestOutlet(outlet) || (/^\s*karyawan\s*1\b/i.test(nama) && /perusahaan\s*1|divisi\s*1/i.test(`${rawOutlet} ${divisi}`))) {
+      continue;
+    }
 
     const email = String(k['Email'] || meta.email || '').trim();
     const nik = String(k['NIK'] || meta.nik || '').trim();
@@ -347,12 +364,22 @@ function upsertEmployeesFromRows(rows, companyRows = [], divisionRows = []) {
     const noHp = String(k['No HP'] || k['Telepon'] || meta.phone || meta.no_hp || '').trim();
     const birthDate = String(meta.birth || '').trim();
     const tglGajian = meta.tgl_gajian ? Number(meta.tgl_gajian) : 25;
+    const terminationDate = String(meta.termination || '').trim();
+    const isResigned = (terminationDate !== '' || rawEmpNo.toUpperCase() === 'R') ? 1 : 0;
+
+    // Canonical globally unique NIP (avoids negative '-3', shared 'R' x53, or duplicated AttendApp IDs)
+    const outletCode = getOutletCode(outlet);
+    const empNo = attendappId
+      ? `${outletCode}-${String(attendappId).padStart(4, '0')}`
+      : (rawEmpNo && rawEmpNo.toUpperCase() !== 'R' && !/^-/.test(rawEmpNo) ? rawEmpNo : `${outletCode}-${Date.now()}`);
 
     let ex = null;
     if (attendappId) {
-      ex = checkByAttendAppId.get(attendappId) || checkUnlinkedPair.get(outlet, empNo);
+      ex = checkByAttendAppId.get(attendappId)
+        || checkUnlinkedPair.get(outlet, rawEmpNo)
+        || checkUnlinkedPair.get(rawOutlet, rawEmpNo);
     } else {
-      ex = checkEmpLegacy.get(empNo, outlet);
+      ex = checkEmpLegacy.get(empNo, outlet) || checkEmpLegacy.get(rawEmpNo, rawOutlet);
     }
 
     if (ex) {
@@ -374,13 +401,13 @@ function upsertEmployeesFromRows(rows, companyRows = [], divisionRows = []) {
         address, address,
         noHp, noHp,
         birthDate, birthDate,
-        tglGajian, ex.id
+        tglGajian, isResigned, terminationDate, ex.id
       );
       updated++;
     } else {
       insEmp.run(
         outlet, empNo, nama, nama, divisi, posisi, email, nik, gender, lama, bank, noRek, namaRek, bpjsKes, bpjsTk,
-        attendappId, companyId, hiredDate, address, noHp, birthDate, tglGajian
+        attendappId, companyId, hiredDate, address, noHp, birthDate, tglGajian, isResigned, terminationDate
       );
       inserted++;
     }
@@ -418,7 +445,9 @@ function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows =
       const scope = String(r['Untuk'] || '').trim();
       const terkait = String(r['Terkait dengan'] || '').trim();
       if (!nama || !masuk) continue;
-      const outlet = terkait.split('->')[0].trim();
+      const rawOutlet = terkait.split('->')[0].trim();
+      if (isDummyOrTestOutlet(rawOutlet)) continue;
+      const outlet = normalizeOutletName(rawOutlet) || rawOutlet;
       const compId = resolveCompanyIdForOutlet(outlet, companiesList);
       upsertWh.run(nama, kode, masuk, pulang, scope, terkait, outlet, compId);
     }
@@ -431,6 +460,11 @@ function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows =
     const allEmps = db.sqlite.prepare('SELECT id, employee_no, nama_resmi, raw_name, divisi, nama_outlet, company_id FROM attendance_employees').all();
     const indexedEmps = buildEmployeeSearchIndex(allEmps);
 
+    const existingByEmpId = new Map();
+    for (const es of db.sqlite.prepare('SELECT * FROM employee_schedules WHERE employee_id IS NOT NULL').all()) {
+      existingByEmpId.set(Number(es.employee_id), es);
+    }
+
     const upsertSch = db.sqlite.prepare(`
       INSERT INTO employee_schedules (
         employee_id, employee_name_raw, nama_outlet, company_id, periode_label,
@@ -440,9 +474,14 @@ function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows =
         employee_id = COALESCE(excluded.employee_id, employee_schedules.employee_id),
         nama_outlet = CASE WHEN excluded.nama_outlet != '' THEN excluded.nama_outlet ELSE employee_schedules.nama_outlet END,
         company_id = COALESCE(excluded.company_id, employee_schedules.company_id),
-        periode_label = excluded.periode_label,
-        senin = excluded.senin, selasa = excluded.selasa, rabu = excluded.rabu,
-        kamis = excluded.kamis, jumat = excluded.jumat, sabtu = excluded.sabtu, minggu = excluded.minggu,
+        periode_label = CASE WHEN excluded.periode_label != '' THEN excluded.periode_label ELSE employee_schedules.periode_label END,
+        senin = CASE WHEN (excluded.senin != '-' OR (employee_schedules.senin IN ('-', '') AND employee_schedules.selasa IN ('-', '') AND employee_schedules.rabu IN ('-', '') AND employee_schedules.kamis IN ('-', '') AND employee_schedules.jumat IN ('-', '') AND employee_schedules.sabtu IN ('-', '') AND employee_schedules.minggu IN ('-', ''))) THEN excluded.senin ELSE employee_schedules.senin END,
+        selasa = CASE WHEN (excluded.selasa != '-' OR (employee_schedules.senin IN ('-', '') AND employee_schedules.selasa IN ('-', '') AND employee_schedules.rabu IN ('-', '') AND employee_schedules.kamis IN ('-', '') AND employee_schedules.jumat IN ('-', '') AND employee_schedules.sabtu IN ('-', '') AND employee_schedules.minggu IN ('-', ''))) THEN excluded.selasa ELSE employee_schedules.selasa END,
+        rabu = CASE WHEN (excluded.rabu != '-' OR (employee_schedules.senin IN ('-', '') AND employee_schedules.selasa IN ('-', '') AND employee_schedules.rabu IN ('-', '') AND employee_schedules.kamis IN ('-', '') AND employee_schedules.jumat IN ('-', '') AND employee_schedules.sabtu IN ('-', '') AND employee_schedules.minggu IN ('-', ''))) THEN excluded.rabu ELSE employee_schedules.rabu END,
+        kamis = CASE WHEN (excluded.kamis != '-' OR (employee_schedules.senin IN ('-', '') AND employee_schedules.selasa IN ('-', '') AND employee_schedules.rabu IN ('-', '') AND employee_schedules.kamis IN ('-', '') AND employee_schedules.jumat IN ('-', '') AND employee_schedules.sabtu IN ('-', '') AND employee_schedules.minggu IN ('-', ''))) THEN excluded.kamis ELSE employee_schedules.kamis END,
+        jumat = CASE WHEN (excluded.jumat != '-' OR (employee_schedules.senin IN ('-', '') AND employee_schedules.selasa IN ('-', '') AND employee_schedules.rabu IN ('-', '') AND employee_schedules.kamis IN ('-', '') AND employee_schedules.jumat IN ('-', '') AND employee_schedules.sabtu IN ('-', '') AND employee_schedules.minggu IN ('-', ''))) THEN excluded.jumat ELSE employee_schedules.jumat END,
+        sabtu = CASE WHEN (excluded.sabtu != '-' OR (employee_schedules.senin IN ('-', '') AND employee_schedules.selasa IN ('-', '') AND employee_schedules.rabu IN ('-', '') AND employee_schedules.kamis IN ('-', '') AND employee_schedules.jumat IN ('-', '') AND employee_schedules.sabtu IN ('-', '') AND employee_schedules.minggu IN ('-', ''))) THEN excluded.sabtu ELSE employee_schedules.sabtu END,
+        minggu = CASE WHEN (excluded.minggu != '-' OR (employee_schedules.senin IN ('-', '') AND employee_schedules.selasa IN ('-', '') AND employee_schedules.rabu IN ('-', '') AND employee_schedules.kamis IN ('-', '') AND employee_schedules.jumat IN ('-', '') AND employee_schedules.sabtu IN ('-', '') AND employee_schedules.minggu IN ('-', ''))) THEN excluded.minggu ELSE employee_schedules.minggu END,
         updated_at = CURRENT_TIMESTAMP
     `);
 
@@ -452,7 +491,9 @@ function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows =
     for (const r of schRows) {
       const empRaw = String(r['Nama'] || '').trim();
       if (!empRaw) continue;
-      const schedOutlet = resolveOutletFromRawLabel(empRaw, companiesList, companyRows);
+      const rawSchedOutlet = resolveOutletFromRawLabel(empRaw, companiesList, companyRows);
+      if (isDummyOrTestOutlet(rawSchedOutlet) && /perusahaan\s*1|karyawan\s*1/i.test(empRaw)) continue;
+      const schedOutlet = normalizeOutletName(rawSchedOutlet) || rawSchedOutlet;
       let matchedEmp = resolveEmployeeForEvent(empRaw, schedOutlet, indexedEmps);
       if (!matchedEmp) {
         const lowerRaw = empRaw.toLowerCase();
@@ -468,12 +509,21 @@ function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows =
       }
 
       const outlet = matchedEmp ? matchedEmp.nama_outlet : schedOutlet;
+      if (isDummyOrTestOutlet(outlet)) continue;
       const compId = matchedEmp ? matchedEmp.company_id : resolveCompanyIdForOutlet(outlet || empRaw, companiesList);
-      const vals = weekdayKeys.map((k) => {
+      let vals = weekdayKeys.map((k) => {
         if (!k) return '-';
         const cleaned = cleanScheduleShiftName(r[k]);
         return cleaned || '-';
       });
+      const incomingHasAny = vals.some((v) => v && v !== '-');
+      if (!incomingHasAny && matchedEmp && existingByEmpId.has(Number(matchedEmp.id))) {
+        const cur = existingByEmpId.get(Number(matchedEmp.id));
+        const curVals = [cur.senin, cur.selasa, cur.rabu, cur.kamis, cur.jumat, cur.sabtu, cur.minggu];
+        if (curVals.some((v) => v && v !== '-')) {
+          vals = curVals.map((v) => v || '-');
+        }
+      }
       upsertSch.run(
         matchedEmp ? matchedEmp.id : null,
         empRaw, outlet, compId, periodeLabel,
@@ -486,7 +536,7 @@ function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows =
       }
     }
 
-    // Purge superseded stale duplicate schedule labels for employees refreshed in this batch
+    // Purge superseded stale duplicate schedule labels & unlinked empty ghosts
     const delSuperseded = db.sqlite.prepare('DELETE FROM employee_schedules WHERE employee_id = ? AND employee_name_raw != ?');
     for (const [empId, rawSet] of empActiveRaws.entries()) {
       if (rawSet.size === 1) {
@@ -494,26 +544,32 @@ function syncWorkingHoursAndSchedules(whRows, schHeaders, schRows, companyRows =
         delSuperseded.run(empId, onlyRaw);
       }
     }
+    db.sqlite.exec("DELETE FROM employee_schedules WHERE employee_id IS NULL OR LOWER(COALESCE(nama_outlet,'')) IN ('perusahaan 1', 'p1');");
   }
 }
 
 function reconcileRelations() {
   const companiesList = db.sqlite.prepare('SELECT id, nama_outlet FROM companies').all();
   const devices = db.sqlite.prepare('SELECT id, nama_outlet, nama_alat, company_id FROM attendance_devices').all();
-  const updDevComp = db.sqlite.prepare('UPDATE attendance_devices SET company_id = ? WHERE id = ?');
+  const updDevComp = db.sqlite.prepare('UPDATE attendance_devices SET nama_outlet = ?, company_id = ? WHERE id = ?');
   for (const d of devices) {
-    const cid = resolveCompanyIdForOutlet(d.nama_outlet, companiesList);
-    if (cid && d.company_id !== cid) updDevComp.run(cid, d.id);
+    const canonDevOutlet = normalizeOutletName(d.nama_outlet) || d.nama_outlet;
+    const cid = resolveCompanyIdForOutlet(canonDevOutlet, companiesList);
+    if (canonDevOutlet !== d.nama_outlet || (cid && d.company_id !== cid)) {
+      updDevComp.run(canonDevOutlet, cid || d.company_id || null, d.id);
+    }
   }
 
   const emps = db.sqlite.prepare('SELECT id, nama_outlet, employee_no, nama_resmi, nik, company_id, candidate_id FROM attendance_employees').all();
-  const updEmpComp = db.sqlite.prepare('UPDATE attendance_employees SET company_id = COALESCE(?, company_id), candidate_id = COALESCE(?, candidate_id) WHERE id = ?');
+  const updEmpComp = db.sqlite.prepare('UPDATE attendance_employees SET nama_outlet = ?, company_id = COALESCE(?, company_id), candidate_id = COALESCE(?, candidate_id) WHERE id = ?');
   const findCandByNik = db.sqlite.prepare("SELECT id FROM candidates WHERE nomor_ktp = ? AND ? != '' LIMIT 1");
   for (const e of emps) {
-    const cid = e.company_id || resolveCompanyIdForOutlet(e.nama_outlet, companiesList);
+    if (isDummyOrTestOutlet(e.nama_outlet)) continue;
+    const canonEmpOutlet = normalizeOutletName(e.nama_outlet) || e.nama_outlet;
+    const cid = resolveCompanyIdForOutlet(canonEmpOutlet, companiesList) || e.company_id;
     const cand = (!e.candidate_id && e.nik) ? findCandByNik.get(e.nik, e.nik) : null;
-    if ((cid && cid !== e.company_id) || cand) {
-      updEmpComp.run(cid, cand ? cand.id : null, e.id);
+    if (canonEmpOutlet !== e.nama_outlet || (cid && cid !== e.company_id) || cand) {
+      updEmpComp.run(canonEmpOutlet, cid, cand ? cand.id : null, e.id);
     }
   }
 
@@ -635,7 +691,8 @@ function buildEmployeeSearchIndex(allEmps) {
 function resolveEmployeeForEvent(karyawanRaw, outletName, indexedEmps) {
   const parsed = parseEventKaryawanTokens(karyawanRaw);
   if (!parsed || !indexedEmps.length) return null;
-  const targetOutletLow = String(outletName || '').toLowerCase().trim();
+  const targetOutletCanon = normalizeOutletName(outletName) || String(outletName || '').trim();
+  const targetOutletLow = targetOutletCanon.toLowerCase();
   const firstWord = parsed.words[0] || '';
 
   let best = null;
@@ -668,8 +725,11 @@ function resolveEmployeeForEvent(karyawanRaw, outletName, indexedEmps) {
     if (nameScore < 45) continue;
 
     let score = nameScore;
-    if (parsed.kPin && String(e.employee_no || '').trim() === parsed.kPin) score += 50;
-    if (targetOutletLow && e._outletLow === targetOutletLow) score += 45;
+    const eOutletCanon = normalizeOutletName(e._outletLow) || e._outletLow;
+    if (targetOutletLow && (e._outletLow === targetOutletLow || eOutletCanon.toLowerCase() === targetOutletLow)) {
+      score += 120;
+    }
+    if (parsed.kPin && String(e.employee_no || '').trim() === parsed.kPin) score += 40;
     if (parsed.divPart && e._divLow && (e._divLow.includes(parsed.divPart) || parsed.divPart.includes(e._divLow))) score += 20;
 
     if (score >= 95 && score > bestScore) {
@@ -705,7 +765,8 @@ function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
     const brand = (m[2].match(/name="brand"\s+value="([^"]*)"/i) || [])[1] || 'ZKTeco';
     const type = (m[2].match(/name="type"\s+value="([^"]*)"/i) || [])[1] || '';
     const code = (m[2].match(/value="([A-Za-z0-9]{12,24})"\s+readonly/i) || [])[1] || '';
-    const company = cleanText((m[2].match(/<option[^>]*selected[^>]*>([\s\S]*?)<\/option>/i) || [])[1] || '');
+    const rawCompany = cleanText((m[2].match(/<option[^>]*selected[^>]*>([\s\S]*?)<\/option>/i) || [])[1] || '');
+    const company = normalizeOutletName(rawCompany) || rawCompany;
     if (!name) continue;
 
     const ex = findDev.get(code, name);
@@ -723,7 +784,8 @@ function syncDevicesAndEvents(alatHtml, eventRows, alatRows = []) {
   for (const row of (alatRows || [])) {
     const name = String(row['Nama'] || '').trim();
     if (!name) continue;
-    const company = String(row['Badan Usaha'] || '').trim() || name;
+    const rawCompany = String(row['Badan Usaha'] || '').trim() || name;
+    const company = normalizeOutletName(rawCompany) || rawCompany;
     const brandRaw = String(row['Merk'] || '').trim();
     const brand = /hik/i.test(brandRaw) ? 'Hikvision' : (/zk/i.test(brandRaw) ? 'ZKTeco' : (brandRaw || 'ZKTeco'));
     const tipe = String(row['Tipe'] || '').trim();

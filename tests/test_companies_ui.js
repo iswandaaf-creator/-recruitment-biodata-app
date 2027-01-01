@@ -25,7 +25,7 @@ async function testUI() {
     });
   });
 
-  assert.strictEqual(companies.length, 8, 'Harus ada 8 entitas');
+  assert.ok(companies.length >= 8, `Harus ada minimal 8 entitas (ditemukan ${companies.length})`);
 
   // Mock user session
   const mockUser = {

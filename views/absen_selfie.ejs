@@ -179,7 +179,7 @@
                 </button>
                 <label class="btn-kov-outline btn-kov-sm mb-0" style="cursor: pointer;">
                   <i class="fas fa-upload" aria-hidden="true"></i><span>Upload Foto</span>
-                  <input type="file" accept="image/jpeg,image/png,image/webp" class="d-none" onchange="handleSelfieFileUpload(event)">
+                  <input type="file" accept="image/jpeg,image/png,image/webp" class="d-none" aria-label="Upload Foto Selfie" onchange="handleSelfieFileUpload(event)">
                 </label>
               </div>
 
@@ -255,16 +255,16 @@
                   </h2>
                   <div class="d-flex flex-wrap align-items-center gap-2">
                     <div class="input-group input-group-sm" style="width: 195px;">
-                      <span class="input-group-text bg-light"><i class="fas fa-search text-secondary"></i></span>
-                      <input type="text" id="selfieSearchInput" class="form-control" placeholder="Cari nama, lokasi..." oninput="syncSelfieSearch(this.value)">
+                      <span class="input-group-text bg-light"><i class="fas fa-search text-secondary" aria-hidden="true"></i></span>
+                      <input type="text" id="selfieSearchInput" class="form-control" aria-label="Cari riwayat selfie berdasarkan nama atau lokasi" placeholder="Cari nama, lokasi..." oninput="syncSelfieSearch(this.value)">
                     </div>
-                    <select id="selfieOutletFilter" class="form-select form-select-sm" style="width: auto; max-width: 165px;" onchange="applySelfieTableFilter()">
+                    <select id="selfieOutletFilter" class="form-select form-select-sm" style="width: auto; max-width: 165px;" aria-label="Filter outlet riwayat selfie" onchange="applySelfieTableFilter()">
                       <option value="">Semua Outlet</option>
                       <% Array.from(new Set(logs.map(l => l.outlet).filter(Boolean))).sort().forEach(function(o) { %>
                         <option value="<%= o %>"><%= o %></option>
                       <% }); %>
                     </select>
-                    <select id="selfieStatusFilter" class="form-select form-select-sm" style="width: auto;" onchange="applySelfieTableFilter()">
+                    <select id="selfieStatusFilter" class="form-select form-select-sm" style="width: auto;" aria-label="Filter status riwayat selfie" onchange="applySelfieTableFilter()">
                       <option value="">Semua Status</option>
                       <option value="Check-In">Check-In</option>
                       <option value="Check-Out">Check-Out</option>
@@ -391,8 +391,8 @@
                 </div>
                 <div class="row g-2 mb-2">
                   <div class="col-md-5">
-                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Cari &amp; Pilih Karyawan KOV (Opsional)</label>
-                    <input type="search" id="empCreateSearch" class="form-control form-control-sm mb-1" placeholder="Ketik nama / NIK / outlet untuk mencari..." oninput="filterEmployeeSelect('empCreateSearch', 'newAccEmployeeId')">
+                    <label for="newAccEmployeeId" class="form-label mb-1 text-muted" style="font-size: 11.5px;">Cari &amp; Pilih Karyawan KOV (Opsional)</label>
+                    <input type="search" id="empCreateSearch" class="form-control form-control-sm mb-1" aria-label="Cari karyawan terdaftar" placeholder="Ketik nama / NIK / outlet untuk mencari..." oninput="filterEmployeeSelect('empCreateSearch', 'newAccEmployeeId')">
                     <select id="newAccEmployeeId" class="form-select form-select-sm" onchange="onSelectKovEmployee(this)">
                       <option value="">-- Pilih Karyawan Terdaftar --</option>
                       <% if (typeof employees !== 'undefined' && employees.length) { %>
@@ -410,7 +410,7 @@
                     </select>
                   </div>
                   <div class="col-md-4">
-                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Outlet</label>
+                    <label for="newAccOutlet" class="form-label mb-1 text-muted" style="font-size: 11.5px;">Outlet</label>
                     <select id="newAccOutlet" class="form-select form-select-sm">
                       <option value="">-- Pilih Outlet --</option>
                       <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
@@ -420,7 +420,7 @@
                     </select>
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Divisi</label>
+                    <label for="newAccDivisi" class="form-label mb-1 text-muted" style="font-size: 11.5px;">Divisi</label>
                     <select id="newAccDivisi" class="form-select form-select-sm">
                       <option value="">-- Pilih Divisi --</option>
                       <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
@@ -431,15 +431,15 @@
                 </div>
                 <div class="row g-2 align-items-end">
                   <div class="col-md-3">
-                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Username *</label>
+                    <label for="newAccUser" class="form-label mb-1 text-muted" style="font-size: 11.5px;">Username *</label>
                     <input type="text" class="form-control form-control-sm" id="newAccUser" placeholder="contoh: budi.santoso" required>
                   </div>
                   <div class="col-md-4">
-                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Nama Lengkap *</label>
+                    <label for="newAccNama" class="form-label mb-1 text-muted" style="font-size: 11.5px;">Nama Lengkap *</label>
                     <input type="text" class="form-control form-control-sm" id="newAccNama" placeholder="Nama lengkap karyawan" required>
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label mb-1 text-muted" style="font-size: 11.5px;">Password (min 8 karakter) *</label>
+                    <label for="newAccPass" class="form-label mb-1 text-muted" style="font-size: 11.5px;">Password (min 8 karakter) *</label>
                     <input type="password" class="form-control form-control-sm" id="newAccPass" placeholder="Minimal 8 karakter" required minlength="8">
                   </div>
                   <div class="col-md-2">
@@ -454,12 +454,12 @@
               <div class="row g-2 mb-2 align-items-center">
                 <div class="col-md-6">
                   <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
-                    <input type="search" id="accSearchInput" class="form-control" placeholder="Cari username, nama, karyawan, outlet, atau divisi..." oninput="filterAccountsTable()">
+                    <span class="input-group-text bg-white"><i class="fas fa-search text-muted" aria-hidden="true"></i></span>
+                    <input type="search" id="accSearchInput" class="form-control" aria-label="Cari username, nama, karyawan, outlet, atau divisi" placeholder="Cari username, nama, karyawan, outlet, atau divisi..." oninput="filterAccountsTable()">
                   </div>
                 </div>
                 <div class="col-md-3">
-                  <select id="accLinkFilter" class="form-select form-select-sm" onchange="filterAccountsTable()">
+                  <select id="accLinkFilter" class="form-select form-select-sm" aria-label="Filter status koneksi akun" onchange="filterAccountsTable()">
                     <option value="">Semua Status Koneksi</option>
                     <option value="linked">Sudah Terhubung Karyawan</option>
                     <option value="unlinked">Belum Terhubung</option>
@@ -591,15 +591,15 @@
                     <div id="otaNotifyAlert" class="alert d-none py-2 mb-2" style="font-size: 12.5px;"></div>
                     <form onsubmit="publishMobileOtaVersion(event)" class="row g-2 align-items-end">
                       <div class="col-md-4">
-                        <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Versi Terbaru</label>
+                        <label for="otaLatestVersion" class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Versi Terbaru</label>
                         <input type="text" id="otaLatestVersion" class="form-control form-control-sm" value="<%= mobileAppVersion.latest_version %>" placeholder="1.0.1" required>
                       </div>
                       <div class="col-md-8">
-                        <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Link APK/IPA (Opsional)</label>
+                        <label for="otaDownloadUrl" class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Link APK/IPA (Opsional)</label>
                         <input type="url" id="otaDownloadUrl" class="form-control form-control-sm" value="<%= mobileAppVersion.download_url %>" placeholder="https://...">
                       </div>
                       <div class="col-12">
-                        <label class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Catatan Rilis</label>
+                        <label for="otaReleaseNotes" class="form-label mb-1" style="font-size: 11.5px; font-weight: 600;">Catatan Rilis</label>
                         <input type="text" id="otaReleaseNotes" class="form-control form-control-sm" value="<%= mobileAppVersion.release_notes %>" placeholder="Ringkasan pembaruan...">
                       </div>
                       <div class="col-md-7 d-flex align-items-center pt-1">
@@ -640,9 +640,9 @@
 
                     <div class="row g-3">
                       <div class="col-lg-6">
-                        <label class="form-label fw-semibold mb-1" style="font-size: 12px;">Upload atau Tempel Firebase Service Account JSON (<code>firebase-adminsdk-*.json</code>)</label>
+                        <label for="fcmJsonFileInput" class="form-label fw-semibold mb-1" style="font-size: 12px;">Upload atau Tempel Firebase Service Account JSON (<code>firebase-adminsdk-*.json</code>)</label>
                         <input type="file" accept=".json,application/json" id="fcmJsonFileInput" class="form-control form-control-sm mb-2" onchange="handleFcmFilePick(this)">
-                        <textarea id="fcmJsonInput" class="form-control form-control-sm font-monospace" rows="5" placeholder='{"type":"service_account","project_id":"...","private_key":"-----BEGIN PRIVATE KEY-----...","client_email":"..."}'></textarea>
+                        <textarea id="fcmJsonInput" class="form-control form-control-sm font-monospace" rows="5" aria-label="Tempel Firebase Service Account JSON" placeholder='{"type":"service_account","project_id":"...","private_key":"-----BEGIN PRIVATE KEY-----...","client_email":"..."}'></textarea>
                         <div class="d-flex flex-wrap gap-2 mt-2">
                           <button type="button" class="btn-kov-primary btn-kov-sm" onclick="saveFcmConfig()">
                             <i class="fas fa-shield-halved" aria-hidden="true"></i><span>Simpan Kunci FCM</span>
@@ -691,12 +691,12 @@
   </div>
 
   <!-- Modal Atur / Hubungkan Karyawan, Outlet & Divisi -->
-  <div class="modal fade" id="modalLinkSelfieAccount" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="modalLinkSelfieAccount" tabindex="-1" aria-labelledby="modalLinkSelfieAccountLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
         <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
           <div>
-            <h5 class="modal-title fw-bold mb-0">Atur Karyawan, Outlet &amp; Divisi</h5>
+            <h5 class="modal-title fw-bold mb-0" id="modalLinkSelfieAccountLabel">Atur Karyawan, Outlet &amp; Divisi</h5>
             <small class="text-muted" id="linkModalSubtitle"></small>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -705,8 +705,8 @@
           <input type="hidden" id="linkModalUserId" />
           <div class="modal-body">
             <div class="mb-3">
-              <label class="form-label small fw-semibold">1. Cari &amp; Pilih Karyawan KOV Terdaftar</label>
-              <input type="search" id="linkEmpSearch" class="form-control form-control-sm mb-2" placeholder="Ketik nama karyawan, NIK, divisi, atau outlet..." oninput="filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect')" />
+              <label for="linkEmpSelect" class="form-label small fw-semibold">1. Cari &amp; Pilih Karyawan KOV Terdaftar</label>
+              <input type="search" id="linkEmpSearch" class="form-control form-control-sm mb-2" aria-label="Cari karyawan KOV untuk ditautkan" placeholder="Ketik nama karyawan, NIK, divisi, atau outlet..." oninput="filterEmployeeSelect('linkEmpSearch', 'linkEmpSelect')" />
               <select id="linkEmpSelect" class="form-select form-select-sm" onchange="onSelectLinkModalEmployee(this)">
                 <option value="">-- Tidak mengubah / tanpa tautan karyawan --</option>
                 <% if (typeof employees !== 'undefined' && employees.length) { %>
@@ -722,7 +722,7 @@
               </select>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">2. Pilih Outlet</label>
+              <label for="linkOutletSelect" class="form-label small fw-semibold">2. Pilih Outlet</label>
               <select id="linkOutletSelect" class="form-select form-select-sm">
                 <option value="">-- Pilih Outlet --</option>
                 <% (typeof outlets !== 'undefined' ? outlets : []).forEach(function(outName) { %>
@@ -732,7 +732,7 @@
               </select>
             </div>
             <div class="mb-1">
-              <label class="form-label small fw-semibold">3. Kaitkan Divisi</label>
+              <label for="linkDivisiSelect" class="form-label small fw-semibold">3. Kaitkan Divisi</label>
               <select id="linkDivisiSelect" class="form-select form-select-sm">
                 <option value="">-- Pilih Divisi --</option>
                 <% (typeof divisions !== 'undefined' ? divisions : []).forEach(function(divName) { %>
@@ -752,11 +752,11 @@
 
   <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
     <!-- Modal Edit Log Absen Selfie -->
-    <div class="modal fade" id="modalEditSelfieLog" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="modalEditSelfieLog" tabindex="-1" aria-labelledby="modalEditSelfieLogLabel" aria-hidden="true">
       <div class="modal-dialog">
         <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
           <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
-            <h5 class="modal-title fw-bold mb-0">Edit Jam &amp; Lokasi Absen Selfie</h5>
+            <h5 class="modal-title fw-bold mb-0" id="modalEditSelfieLogLabel">Edit Jam &amp; Lokasi Absen Selfie</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <form onsubmit="saveEditSelfieLog(event)">

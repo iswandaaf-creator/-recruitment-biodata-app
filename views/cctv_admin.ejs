@@ -474,7 +474,7 @@
             </div>
             <div class="atelier-search-box" style="min-width: 220px;">
               <i class="fas fa-magnifying-glass text-muted" style="font-size: 12px;" aria-hidden="true"></i>
-              <input type="text" class="atelier-search-input" id="netInvSearch" placeholder="Cari proyek, IP, MAC..." oninput="filterNetworkInventory()">
+              <input type="text" class="atelier-search-input" id="netInvSearch" aria-label="Cari inventaris jaringan berdasarkan proyek, IP, atau MAC" placeholder="Cari proyek, IP, MAC..." oninput="filterNetworkInventory()">
             </div>
           </div>
 
@@ -536,10 +536,10 @@
                       <% } %>
                     </td>
                     <td class="px-2 text-end text-nowrap">
-                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick='openNetworkDeviceModal(<%- JSON.stringify(item) %>)' title="Edit Perangkat">
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick='openNetworkDeviceModal(<%- JSON.stringify(item) %>)' title="Edit Perangkat" aria-label="Edit perangkat <%= item.device %>">
                         <i class="fas fa-pen" aria-hidden="true"></i>
                       </button>
-                      <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteNetworkDevice('<%= item.id %>', '<%= item.device %>')" title="Hapus Perangkat">
+                      <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteNetworkDevice('<%= item.id %>', '<%= item.device %>')" title="Hapus Perangkat" aria-label="Hapus perangkat <%= item.device %>">
                         <i class="fas fa-trash" aria-hidden="true"></i>
                       </button>
                     </td>
@@ -551,7 +551,7 @@
         </section>
 
         <!-- Modal: Tambah / Edit Inventaris IP NVR & Mesin Absen -->
-        <div class="modal fade" id="modalNetworkDevice" tabindex="-1" aria-hidden="true">
+        <div class="modal fade" id="modalNetworkDevice" tabindex="-1" aria-labelledby="modalNetDevTitle" aria-hidden="true">
           <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
               <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
@@ -564,15 +564,15 @@
                   <input type="hidden" id="netDevId">
                   <div class="row g-2">
                     <div class="col-md-6">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">Proyek / Outlet *</label>
+                      <label for="netDevProject" class="form-label fw-semibold" style="font-size: 12px;">Proyek / Outlet *</label>
                       <input type="text" class="form-control form-control-sm" id="netDevProject" required placeholder="Contoh: KOV_YARD_RAJIMAN_SOLO">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">Nama / Tipe Perangkat *</label>
+                      <label for="netDevDevice" class="form-label fw-semibold" style="font-size: 12px;">Nama / Tipe Perangkat *</label>
                       <input type="text" class="form-control form-control-sm" id="netDevDevice" required placeholder="Contoh: DS-7632NXI-K2(E)">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">Kategori</label>
+                      <label for="netDevCategory" class="form-label fw-semibold" style="font-size: 12px;">Kategori</label>
                       <select class="form-select form-select-sm" id="netDevCategory">
                         <option value="NVR">NVR</option>
                         <option value="NVR 1">NVR 1</option>
@@ -582,35 +582,35 @@
                       </select>
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">Vendor</label>
+                      <label for="netDevVendor" class="form-label fw-semibold" style="font-size: 12px;">Vendor</label>
                       <input type="text" class="form-control form-control-sm" id="netDevVendor" value="Hikvision" placeholder="Hikvision / ZKTeco">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">IP Lokal *</label>
+                      <label for="netDevLocalIp" class="form-label fw-semibold" style="font-size: 12px;">IP Lokal *</label>
                       <input type="text" class="form-control form-control-sm font-monospace" id="netDevLocalIp" required placeholder="192.168.20.7">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">MAC Address</label>
+                      <label for="netDevMac" class="form-label fw-semibold" style="font-size: 12px;">MAC Address</label>
                       <input type="text" class="form-control form-control-sm font-monospace" id="netDevMac" placeholder="04:EE:CD:0C:7F:41">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">IP Publik / NAT Host</label>
+                      <label for="netDevNatHost" class="form-label fw-semibold" style="font-size: 12px;">IP Publik / NAT Host</label>
                       <input type="text" class="form-control form-control-sm font-monospace" id="netDevNatHost" placeholder="8.219.141.174">
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">NAT Port</label>
+                      <label for="netDevNatPort" class="form-label fw-semibold" style="font-size: 12px;">NAT Port</label>
                       <input type="number" class="form-control form-control-sm font-monospace" id="netDevNatPort" min="1" max="65535" placeholder="65286">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">URL Akses NAT (HTTP/HTTPS)</label>
+                      <label for="netDevNatUrl" class="form-label fw-semibold" style="font-size: 12px;">URL Akses NAT (HTTP/HTTPS)</label>
                       <input type="url" class="form-control form-control-sm" id="netDevNatUrl" placeholder="http://8.219.141.174:65286/doc/index.html">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">eWeb Gateway / Serial</label>
+                      <label for="netDevEweb" class="form-label fw-semibold" style="font-size: 12px;">eWeb Gateway / Serial</label>
                       <input type="text" class="form-control form-control-sm" id="netDevEweb" placeholder="j6272157qa.as.ruijiecloud.net">
                     </div>
                     <div class="col-12">
-                      <label class="form-label fw-semibold" style="font-size: 12px;">Catatan / Status NAT</label>
+                      <label for="netDevNotes" class="form-label fw-semibold" style="font-size: 12px;">Catatan / Status NAT</label>
                       <input type="text" class="form-control form-control-sm" id="netDevNotes" placeholder="Keterangan port, switch, atau status tunnel">
                     </div>
                   </div>
@@ -628,7 +628,7 @@
   </div>
 
   <!-- Modal: Channel & Stream Detail -->
-  <div class="modal fade" id="modalDeviceChannels" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="modalDeviceChannels" tabindex="-1" aria-labelledby="modalDevTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
         <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
@@ -657,7 +657,7 @@
   </div>
 
   <!-- Modal: Live Stream Player & Stream Config -->
-  <div class="modal fade" id="modalLivePlayer" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="modalLivePlayer" tabindex="-1" aria-labelledby="livePlayerTitle" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
         <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
@@ -686,37 +686,37 @@
 
             <div class="row g-2 mb-2">
               <div class="col-md-4">
-                <label class="form-label fw-semibold" style="font-size: 12px;">Mode Sumber Stream</label>
+                <label for="cfgStreamMode" class="form-label fw-semibold" style="font-size: 12px;">Mode Sumber Stream</label>
                 <select class="form-select form-select-sm" id="cfgStreamMode" onchange="toggleStreamModeFields()">
                   <option value="custom_url">Web Stream URL (HLS .m3u8 / go2rtc / MJPEG)</option>
                   <option value="auto_rtsp">RTSP Direct / Relay (IP + Verification Code)</option>
                 </select>
               </div>
               <div class="col-md-8" id="wrapCustomUrl">
-                <label class="form-label fw-semibold" style="font-size: 12px;">URL Stream (HLS `.m3u8`, MP4, MJPEG HTTP, atau `rtsp://`)</label>
+                <label for="cfgCustomUrl" class="form-label fw-semibold" style="font-size: 12px;">URL Stream (HLS `.m3u8`, MP4, MJPEG HTTP, atau `rtsp://`)</label>
                 <input type="text" class="form-control form-control-sm" id="cfgCustomUrl" placeholder="Contoh: https://cctv.kovgroups.com/api/stream.m3u8?src=kasir">
               </div>
             </div>
 
             <div class="row g-2 d-none" id="wrapAutoRtsp">
               <div class="col-md-3">
-                <label class="form-label fw-semibold" style="font-size: 12px;">IP / Host Kamera</label>
+                <label for="cfgRtspHost" class="form-label fw-semibold" style="font-size: 12px;">IP / Host Kamera</label>
                 <input type="text" class="form-control form-control-sm" id="cfgRtspHost" placeholder="192.168.x.x / WAN IP">
               </div>
               <div class="col-md-2">
-                <label class="form-label fw-semibold" style="font-size: 12px;">Port RTSP</label>
+                <label for="cfgRtspPort" class="form-label fw-semibold" style="font-size: 12px;">Port RTSP</label>
                 <input type="number" class="form-control form-control-sm" id="cfgRtspPort" value="554">
               </div>
               <div class="col-md-2">
-                <label class="form-label fw-semibold" style="font-size: 12px;">Username</label>
+                <label for="cfgRtspUser" class="form-label fw-semibold" style="font-size: 12px;">Username</label>
                 <input type="text" class="form-control form-control-sm" id="cfgRtspUser" value="admin">
               </div>
               <div class="col-md-3">
-                <label class="form-label fw-semibold" style="font-size: 12px;">Verification Code / Password</label>
+                <label for="cfgRtspPass" class="form-label fw-semibold" style="font-size: 12px;">Verification Code / Password</label>
                 <input type="password" class="form-control form-control-sm" id="cfgRtspPass" placeholder="Kode verifikasi di stiker">
               </div>
               <div class="col-md-2">
-                <label class="form-label fw-semibold" style="font-size: 12px;">Kualitas</label>
+                <label for="cfgStreamType" class="form-label fw-semibold" style="font-size: 12px;">Kualitas</label>
                 <select class="form-select form-select-sm" id="cfgStreamType">
                   <option value="02">Sub Stream (Lancar)</option>
                   <option value="01">Main Stream (HD)</option>
@@ -736,11 +736,11 @@
   </div>
 
   <!-- Modal: Pengaturan Akun Hik-Connect -->
-  <div class="modal fade" id="modalHikConfig" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="modalHikConfig" tabindex="-1" aria-labelledby="modalHikConfigLabel" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
         <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
-          <h5 class="modal-title fw-bold mb-0">Pengaturan Akun Hik-Connect</h5>
+          <h5 class="modal-title fw-bold mb-0" id="modalHikConfigLabel">Pengaturan Akun Hik-Connect</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">

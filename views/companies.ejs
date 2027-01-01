@@ -577,7 +577,7 @@
                 <div class="upload-dropzone" onclick="document.getElementById('editLogoInput').click()">
                   <i class="fas fa-camera text-primary mb-1"></i>
                   <div class="fw-semibold small text-dark" id="editLogoText">Klik untuk ganti file logo (PNG, JPG, WEBP)</div>
-                  <input type="file" id="editLogoInput" name="logo" class="d-none" accept="image/png, image/jpeg, image/webp" onchange="previewLogoFile(this, 'editLogoText')">
+                  <input type="file" id="editLogoInput" name="logo" class="d-none" aria-label="Ganti file logo perusahaan" accept="image/png, image/jpeg, image/webp" onchange="previewLogoFile(this, 'editLogoText')">
                 </div>
               </div>
             </div>
@@ -614,7 +614,7 @@
               <i class="fas fa-cloud-arrow-up fa-2x text-primary mb-2"></i>
               <div class="fw-semibold small text-dark" id="quickLogoText">Pilih file logo (PNG, JPG, WEBP)</div>
               <div class="text-muted" style="font-size: 11px;">Maksimal 5MB, format transparan PNG disarankan.</div>
-              <input type="file" id="quickLogoInput" name="logo" class="d-none" accept="image/png, image/jpeg, image/webp" required onchange="previewLogoFile(this, 'quickLogoText')">
+              <input type="file" id="quickLogoInput" name="logo" class="d-none" aria-label="Pilih file logo perusahaan" accept="image/png, image/jpeg, image/webp" required onchange="previewLogoFile(this, 'quickLogoText')">
             </div>
           </div>
           <div class="modal-footer border-0 px-4 pb-4">
@@ -629,14 +629,14 @@
   </div>
 
   <!-- MODAL: Konfirmasi Hapus -->
-  <div class="modal fade" id="modalDeleteCompany" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="modalDeleteCompany" tabindex="-1" aria-labelledby="modalDeleteCompanyLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content rounded-4 border-0 shadow-lg text-center p-3">
         <div class="modal-body">
           <div class="mb-3 text-danger">
-            <i class="fas fa-triangle-exclamation fa-3x"></i>
+            <i class="fas fa-triangle-exclamation fa-3x" aria-hidden="true"></i>
           </div>
-          <h6 class="fw-bold text-dark mb-2">Hapus Outlet / Perusahaan?</h6>
+          <h6 class="fw-bold text-dark mb-2" id="modalDeleteCompanyLabel">Hapus Outlet / Perusahaan?</h6>
           <p class="small text-muted mb-3" id="deleteTargetText">
             Apakah Anda yakin ingin menghapus outlet ini dari master database?
           </p>

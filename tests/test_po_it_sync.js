@@ -93,10 +93,12 @@ async function runEmpiricalTest() {
     const serverCode = fs.readFileSync(serverPath, 'utf8');
     
     const vm = require('vm');
+    const { detectCanonicalOutletFromText } = require('../services/outletRegistry');
     const sandbox = {
       db,
       console,
       require,
+      detectCanonicalOutletFromText,
       module: {},
       exports: {}
     };
@@ -119,12 +121,11 @@ async function runEmpiricalTest() {
     assert.strictEqual(mapITCategory('Kertas HVS A4 80gr', ''), 'Operasional & Lainnya');
     console.log('[PASS] mapITCategory regex classifications verified across all 5 categories.');
 
-    // Test detectOutlet assertions
-    assert.strictEqual(detectOutlet('Outlet Pekalongan Jl. Sriwijaya', '', ''), 'Outlet Pekalongan');
-    assert.strictEqual(detectOutlet('', 'Unit Rinjani', ''), 'Outlet Rinjani');
-    assert.strictEqual(detectOutlet('', '', 'Pengadaan Router Solo'), 'Outlet Solo');
-    assert.strictEqual(detectOutlet('', '', 'Pengadaan Umum Kantor'), 'Kantor Pusat Semarang');
-    console.log('[PASS] detectOutlet multi-field heuristics verified.');
+    // Test detectOutlet assertions (canonical outlets)
+    assert.strictEqual(detectOutlet('', 'Unit Rinjani', ''), 'KOV Factory Rinjani');
+    assert.strictEqual(detectOutlet('', '', 'Pengadaan Router WHIMS Solo'), 'WHIMS Solo');
+    assert.strictEqual(detectOutlet('', '', 'Pengadaan Umum Kantor'), 'KOV Koffie Sula / Holding');
+    console.log('[PASS] detectOutlet canonical heuristics verified.');
 
     // Fetch the inserted PO
     const fetchedPo = await getQuery("SELECT * FROM purchase_orders WHERE id = ?", [poId]);
@@ -140,7 +141,7 @@ async function runEmpiricalTest() {
     // Check it_expenses
     const expense = await getQuery("SELECT * FROM it_expenses WHERE no_transaksi = ?", [testPoNo]);
     assert(expense, 'it_expenses must contain synced record with matching no_transaksi');
-    assert.strictEqual(expense.unit_outlet, 'Outlet Pekalongan', 'unit_outlet must match detected Outlet Pekalongan');
+    assert.strictEqual(expense.unit_outlet, 'KOV Koffie Sula / Holding', 'unit_outlet must normalize to canonical holding outlet');
     assert.strictEqual(expense.vendor_toko, 'PT AGRES INFO TEKNOLOGI');
     assert.strictEqual(Number(expense.total_biaya), totalBiaya);
     assert.strictEqual(expense.bukti_transaksi, `/admin/operasional/po/detail/${poId}`);

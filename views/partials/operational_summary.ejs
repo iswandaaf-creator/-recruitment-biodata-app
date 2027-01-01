@@ -40,7 +40,8 @@
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
   }
   #kovOperationalSummary .op-outlet-select {
-    height: 32px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 28px 0 10px;
     font-size: 12px;
     font-weight: 600;
@@ -216,10 +217,10 @@
       <select id="opOutletFilter" class="op-outlet-select" aria-label="Filter Ringkasan per Outlet" onchange="kovSummarySetOutlet(this.value)">
         <option value="ALL">Semua Outlet</option>
       </select>
-      <button type="button" id="opSumRefreshBtn" class="btn-kov-outline" style="height: 32px; font-size: 11.5px; padding: 0 11px;" onclick="kovSummaryLoad(true)">
+      <button type="button" id="opSumRefreshBtn" class="btn-kov-outline" style="min-height: 44px; font-size: 12px; padding: 0 12px;" onclick="kovSummaryLoad(true)">
         Muat Ulang
       </button>
-      <button type="button" id="opSumToggleBtn" class="btn-kov-outline" style="height: 32px; font-size: 11.5px; padding: 0 11px;" onclick="kovSummaryToggleCollapse()">
+      <button type="button" id="opSumToggleBtn" class="btn-kov-outline" style="min-height: 44px; font-size: 12px; padding: 0 12px;" onclick="kovSummaryToggleCollapse()">
         Sembunyikan
       </button>
     </div>
@@ -439,20 +440,21 @@
 
   function buildRange(days) {
     var out = [];
-    var today = new Date();
-    today.setHours(0, 0, 0, 0);
-    var shortFmt = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' });
-    var fullFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    var nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    var baseUtc = Date.UTC(nowWib.getUTCFullYear(), nowWib.getUTCMonth(), nowWib.getUTCDate());
+    var monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    var daysShort = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     for (var i = days - 1; i >= 0; i--) {
-      var d = new Date(today);
-      d.setDate(today.getDate() - i);
-      var yyyy = d.getFullYear();
-      var mm = String(d.getMonth() + 1).padStart(2, '0');
-      var dd = String(d.getDate()).padStart(2, '0');
+      var d = new Date(baseUtc - i * 86400000);
+      var yyyy = d.getUTCFullYear();
+      var mmNum = d.getUTCMonth() + 1;
+      var ddNum = d.getUTCDate();
+      var mm = String(mmNum).padStart(2, '0');
+      var dd = String(ddNum).padStart(2, '0');
       out.push({
         iso: yyyy + '-' + mm + '-' + dd,
-        label: days <= 7 ? shortFmt.format(d) : dd + '/' + mm,
-        fullDate: fullFmt.format(d)
+        label: days <= 7 ? (dd + ' ' + monthsShort[mmNum - 1]) : (dd + '/' + mm),
+        fullDate: daysShort[d.getUTCDay()] + ', ' + ddNum + ' ' + monthsShort[mmNum - 1] + ' ' + yyyy
       });
     }
     return out;
@@ -549,8 +551,8 @@
 
     document.getElementById('opKpiCandidates').textContent = candidates.length;
     document.getElementById('opKpiCandidatesSub').textContent = lolosCount + ' lolos seleksi';
-    document.getElementById('opKpiAttendance').innerHTML = hadirCount + ' <span style="font-size:13px;font-weight:500;color:#5A82A6;">/ ' + employees.length + '</span>';
-    document.getElementById('opKpiAttendanceSub').textContent = state.outlet === 'ALL' ? ('Dari ' + companies.length + ' outlet aktif') : state.outlet;
+    document.getElementById('opKpiAttendance').innerHTML = hadirCount + ' <span style="font-size:13px;font-weight:500;color:#475569;">/ ' + employees.length + '</span>';
+    document.getElementById('opKpiAttendanceSub').textContent = state.outlet === 'ALL' ? ('Dari ' + companies.length + ' outlet aktif (' + employees.length + ' aktif)') : state.outlet;
     document.getElementById('opKpiApprovals').textContent = pendingApp.length;
     document.getElementById('opKpiApprovalsSub').textContent = approvals.length + ' total dokumen';
     document.getElementById('opKpiTickets').textContent = openTkt.length;
@@ -602,20 +604,33 @@
     });
 
     var avgVal = rows.length ? Math.round(curTotal / rows.length) : 0;
-    var deltaPct = prevTotal > 0 ? Math.round(((curTotal - prevTotal) / prevTotal) * 100) : (curTotal > 0 ? 100 : 0);
-    var isUp = deltaPct >= 0;
+    var activeDaysInWindow = rows.filter(function (r) { return sumRow(r) > 0; }).length;
+    var hasPrevBaseline = prevTotal > 0;
+    var deltaPct = hasPrevBaseline ? Math.round(((curTotal - prevTotal) / prevTotal) * 100) : null;
+    var isUp = deltaPct !== null ? deltaPct >= 0 : true;
 
     document.getElementById('opChartTitle').textContent = cfg.title;
     var deltaEl = document.getElementById('opChartDelta');
-    deltaEl.textContent = (isUp ? '▲ ' : '▼ ') + (deltaPct > 0 ? '+' + deltaPct : deltaPct) + '%';
-    deltaEl.style.background = isUp ? '#DCFCE7' : '#FEE2E2';
-    deltaEl.style.color = isUp ? '#166534' : '#991B1B';
-    deltaEl.style.borderColor = isUp ? '#86EFAC' : '#FCA5A5';
+    if (deltaPct === null) {
+      deltaEl.textContent = curTotal > 0 ? 'Data Awal' : '0 aktivitas';
+      deltaEl.style.background = '#F1F5F9';
+      deltaEl.style.color = '#334155';
+      deltaEl.style.borderColor = '#CBD5E1';
+    } else {
+      deltaEl.textContent = (isUp ? '▲ ' : '▼ ') + (deltaPct > 0 ? '+' + deltaPct : deltaPct) + '%';
+      deltaEl.style.background = isUp ? '#DCFCE7' : '#FEE2E2';
+      deltaEl.style.color = isUp ? '#166534' : '#991B1B';
+      deltaEl.style.borderColor = isUp ? '#86EFAC' : '#FCA5A5';
+    }
 
+    var windowNote = state.timeframe + ' hari terakhir';
+    if (activeDaysInWindow > 0 && activeDaysInWindow < state.timeframe) {
+      windowNote += ' · ' + activeDaysInWindow + ' hari beraktivitas';
+    }
     document.getElementById('opChartSubtitle').innerHTML =
       'Total <strong style="color:#1E293B;">' +
       (cfg.valueType === 'currency' ? fmtRp(curTotal) : curTotal + ' ' + cfg.unit) +
-      '</strong> (' + state.timeframe + ' hari terakhir)';
+      '</strong> (' + windowNote + ')';
 
     document.getElementById('opStatAvg').textContent = cfg.valueType === 'currency' ? fmtRp(avgVal) : (avgVal + ' / hr');
     document.getElementById('opStatPeak').textContent = (cfg.valueType === 'currency' ? fmtRp(peakVal) : peakVal) + ' (' + peakLabel + ')';

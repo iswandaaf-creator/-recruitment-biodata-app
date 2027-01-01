@@ -18,6 +18,13 @@ const { buildAutoAttendanceRecap } = require('../services/attendanceRecapService
 const { getUnifiedAutoAttendanceRecap, listAttendancePermissions } = require('../services/attendanceLeaveService');
 const { updateMobileEmployeeProfile } = require('../services/selfieAttendanceService');
 const { dispatchRoleEvent } = require('../services/webNotificationService');
+const {
+  normalizeOutletName,
+  isDummyOrTestOutlet,
+  getWibWeekdayKey,
+  getWibDateStr,
+  getCanonicalOutletsList
+} = require('../services/outletRegistry');
 
 function normName(s) {
   return String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
@@ -50,13 +57,18 @@ function getAllEmployees() {
       cand.kesimpulan_status AS linked_candidate_status,
       (SELECT COUNT(*) FROM attendance_logs l WHERE l.employee_id = e.id) AS tap_count,
       (SELECT MAX(l.waktu_absen) FROM attendance_logs l WHERE l.employee_id = e.id) AS last_tap_at,
-      (SELECT u.account_status FROM users u WHERE u.role = 'karyawan' AND (u.employee_id = e.id OR (u.employee_no = e.employee_no AND (u.nama_outlet = '' OR u.nama_outlet = e.nama_outlet))) LIMIT 1) AS portal_account_status,
-      (SELECT u.username FROM users u WHERE u.role = 'karyawan' AND (u.employee_id = e.id OR (u.employee_no = e.employee_no AND (u.nama_outlet = '' OR u.nama_outlet = e.nama_outlet))) LIMIT 1) AS portal_username
+      (SELECT u.account_status FROM users u WHERE u.role = 'karyawan' AND (u.employee_id = e.id OR (u.employee_no != '' AND u.employee_no != 'R' AND u.employee_no = e.employee_no AND (u.nama_outlet = '' OR u.nama_outlet = e.nama_outlet))) LIMIT 1) AS portal_account_status,
+      (SELECT u.username FROM users u WHERE u.role = 'karyawan' AND (u.employee_id = e.id OR (u.employee_no != '' AND u.employee_no != 'R' AND u.employee_no = e.employee_no AND (u.nama_outlet = '' OR u.nama_outlet = e.nama_outlet))) LIMIT 1) AS portal_username
     FROM attendance_employees e
     LEFT JOIN companies c ON c.id = e.company_id
     LEFT JOIN candidates cand ON cand.id = e.candidate_id
+    WHERE LOWER(COALESCE(e.nama_outlet, '')) NOT IN ('perusahaan 1', 'p1')
+      AND NOT (LOWER(COALESCE(e.nama_resmi, '')) LIKE 'karyawan 1%' AND LOWER(COALESCE(e.divisi, '')) = 'divisi 1')
     ORDER BY e.nama_outlet ASC, CAST(e.employee_no AS INTEGER) ASC, e.nama_resmi ASC
-  `).all();
+  `).all().map((e) => ({
+    ...e,
+    nama_outlet: normalizeOutletName(e.nama_outlet) || e.nama_outlet
+  }));
 }
 
 function getWorkingHoursSummary() {
@@ -413,11 +425,53 @@ module.exports = function ({ loginLimiter } = {}) {
     res.redirect('/admin/karyawan?success=' + encodeURIComponent('Akun karyawan dihapus.'));
   });
 
+  router.post('/api/admin/karyawan/:id/schedule', requireAuth, requireHRAuth, (req, res) => {
+    try {
+      const empId = Number(req.params.id);
+      if (!Number.isFinite(empId) || empId <= 0) {
+        return res.status(400).json({ ok: false, error: 'ID karyawan tidak valid.' });
+      }
+      const emp = db.sqlite.prepare('SELECT id, nama_outlet, raw_name, nama_resmi, company_id FROM attendance_employees WHERE id = ?').get(empId);
+      if (!emp) return res.status(404).json({ ok: false, error: 'Karyawan tidak ditemukan.' });
+
+      const cleanDay = (v) => {
+        const s = String(v || '').trim();
+        return (!s || s === '—' || /^pilih/i.test(s)) ? '-' : s;
+      };
+      const days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'].map((d) => cleanDay(req.body?.[d]));
+      const outlet = normalizeOutletName(emp.nama_outlet) || emp.nama_outlet || '';
+      const existing = db.sqlite.prepare('SELECT id, employee_name_raw FROM employee_schedules WHERE employee_id = ? LIMIT 1').get(empId);
+      if (existing) {
+        db.sqlite.prepare(`
+          UPDATE employee_schedules
+          SET nama_outlet = ?, company_id = COALESCE(?, company_id),
+              senin = ?, selasa = ?, rabu = ?, kamis = ?, jumat = ?, sabtu = ?, minggu = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).run(outlet, emp.company_id || null, ...days, existing.id);
+      } else {
+        const rawKey = emp.raw_name || `${emp.nama_resmi} | ${outlet} #${empId}`;
+        db.sqlite.prepare(`
+          INSERT INTO employee_schedules (employee_id, employee_name_raw, nama_outlet, company_id, periode_label, senin, selasa, rabu, kamis, jumat, sabtu, minggu)
+          VALUES (?, ?, ?, ?, 'Jadwal KOV Portal', ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(employee_name_raw) DO UPDATE SET
+            employee_id = excluded.employee_id,
+            nama_outlet = excluded.nama_outlet,
+            senin = excluded.senin, selasa = excluded.selasa, rabu = excluded.rabu,
+            kamis = excluded.kamis, jumat = excluded.jumat, sabtu = excluded.sabtu, minggu = excluded.minggu,
+            updated_at = CURRENT_TIMESTAMP
+        `).run(empId, rawKey, outlet, emp.company_id || null, ...days);
+      }
+      return res.json({ ok: true, message: `Jadwal shift mingguan ${emp.nama_resmi} berhasil diperbarui.` });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err?.message || 'Gagal menyimpan jadwal shift.' });
+    }
+  });
+
   // =========================================================
   // 2. PUBLIC EMPLOYEE REGISTRATION REQUEST (NEEDS SUPERADMIN ACC)
   // =========================================================
   router.get('/karyawan/daftar', (req, res) => {
-    const outlets = db.sqlite.prepare("SELECT DISTINCT nama_outlet FROM attendance_employees WHERE nama_outlet != '' ORDER BY nama_outlet ASC").all().map((r) => r.nama_outlet);
+    const outlets = getCanonicalOutletsList();
     res.render('karyawan_register', {
       outlets,
       success: req.query.success || null,
@@ -470,9 +524,11 @@ module.exports = function ({ loginLimiter } = {}) {
   router.get('/karyawan', requireAuth, requireKaryawanAuth, (req, res) => {
     const role = getSessionRole(req);
     const isAdminViewer = ['superadmin', 'admin', 'hr'].includes(role);
-    const allEmployees = getAllEmployees();
+    const allEmployeesRaw = getAllEmployees();
+    const allEmployees = allEmployeesRaw.filter((e) => !isDummyOrTestOutlet(e.nama_outlet));
+    const activeOutletStaff = allEmployees.filter((e) => !e.is_resigned && String(e.employee_no || '').toUpperCase() !== 'R' && !String(e.termination_date || '').trim());
     const rawOutlet = typeof req.query.outlet === 'string' ? req.query.outlet.trim() : '';
-    const selectedOutlet = rawOutlet;
+    const selectedOutlet = rawOutlet && rawOutlet !== 'all' ? (normalizeOutletName(rawOutlet) || rawOutlet) : rawOutlet;
 
     let currentEmp = null;
     if (isAdminViewer && req.query.emp_id) {
@@ -483,11 +539,11 @@ module.exports = function ({ loginLimiter } = {}) {
     if (!currentEmp && !isAdminViewer) {
       const userEmpId = req.session.user.employee_id ? Number(req.session.user.employee_id) : null;
       const empNo = String(req.session.user.employee_no || '').trim();
-      const outlet = String(req.session.user.nama_outlet || '').trim();
+      const outlet = normalizeOutletName(req.session.user.nama_outlet) || String(req.session.user.nama_outlet || '').trim();
       const uName = normName(req.session.user.nama);
       currentEmp = (userEmpId ? allEmployees.find((e) => e.id === userEmpId) : null)
-        || allEmployees.find((e) => (empNo && e.employee_no === empNo && (!outlet || e.nama_outlet === outlet)))
-        || allEmployees.find((e) => empNo && e.employee_no === empNo)
+        || allEmployees.find((e) => (empNo && empNo !== 'R' && e.employee_no === empNo && (!outlet || e.nama_outlet === outlet)))
+        || allEmployees.find((e) => empNo && empNo !== 'R' && e.employee_no === empNo)
         || allEmployees.find((e) => uName && normName(e.nama_resmi) === uName)
         || null;
     }
@@ -497,9 +553,27 @@ module.exports = function ({ loginLimiter } = {}) {
       viewMode = selectedOutlet ? 'outlet_list' : 'outlet_picker';
     }
 
+    const companyMetaRows = db.sqlite.prepare('SELECT nama_outlet, nama_perusahaan, alamat FROM companies').all();
+    const companyMetaMap = new Map();
+    for (const cm of companyMetaRows) {
+      const cn = normalizeOutletName(cm.nama_outlet) || cm.nama_outlet;
+      if (cn) companyMetaMap.set(cn, cm);
+    }
+
     const outletMap = new Map();
-    for (const e of allEmployees) {
-      const key = e.nama_outlet || 'Lainnya';
+    for (const cName of getCanonicalOutletsList()) {
+      const cm = companyMetaMap.get(cName);
+      outletMap.set(cName, {
+        name: cName,
+        legalName: cm?.nama_perusahaan || 'KOV Group',
+        address: cm?.alamat || '',
+        count: 0,
+        divisions: new Set()
+      });
+    }
+    for (const e of activeOutletStaff) {
+      const key = normalizeOutletName(e.nama_outlet) || e.nama_outlet;
+      if (!key || isDummyOrTestOutlet(key)) continue;
       if (!outletMap.has(key)) {
         outletMap.set(key, {
           name: key,
@@ -522,7 +596,7 @@ module.exports = function ({ loginLimiter } = {}) {
         count: o.count,
         divisionsList: [...o.divisions].sort().slice(0, 5)
       }))
-      .sort((a, b) => b.count - a.count);
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
     const schedulesSnap = getSnapshot('schedules');
     const workingHoursSnap = getSnapshot('working_hour');
@@ -536,14 +610,14 @@ module.exports = function ({ loginLimiter } = {}) {
 
     const { all: whAll, summary: workingHoursSummary } = getWorkingHoursSummary();
     const dayHeaders = (schedulesSnap.headers || []).slice(2);
-    // Match today's Indonesian weekday (senin..minggu) to highlight today's shift
-    const idWeekdays = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
-    const todayWord = idWeekdays[new Date().getDay()];
+    // Use Asia/Jakarta (WIB UTC+7) weekday strictly — fixes UTC day skew ("jumat" vs "sabtu")
+    const todayWord = getWibWeekdayKey();
+    const todayLabelCap = todayWord.charAt(0).toUpperCase() + todayWord.slice(1);
     const todayHeader = dayHeaders.find((h) => h.toLowerCase().includes(todayWord)) || dayHeaders[0] || '';
 
     const filteredEmployeesRaw = (selectedOutlet && selectedOutlet !== 'all')
-      ? allEmployees.filter((e) => (e.nama_outlet || '') === selectedOutlet)
-      : allEmployees;
+      ? activeOutletStaff.filter((e) => (normalizeOutletName(e.nama_outlet) || e.nama_outlet) === selectedOutlet)
+      : activeOutletStaff;
 
     // Pre-index schedules by employee_id for fast today-shift enrichment
     const schByEmpId = new Map();
@@ -624,18 +698,18 @@ module.exports = function ({ loginLimiter } = {}) {
         myPermissions = listAttendancePermissions({ actorUser: req.session.user, mineOnly: true, limit: 40 });
       } catch {}
     }
-    const todayWib = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+    const todayWib = getWibDateStr(0);
 
     res.render('karyawan_portal', {
       user: req.session.user,
       active: 'karyawan_portal',
       viewMode,
       isAdminViewer,
-      allEmployees: isAdminViewer ? allEmployees : [],
+      allEmployees: isAdminViewer ? activeOutletStaff : [],
       filteredEmployees: isAdminViewer ? filteredEmployees : [],
       outletsSummary,
       selectedOutlet,
-      todayWord,
+      todayWord: todayLabelCap,
       currentEmp,
       scheduleHeaders: schedulesSnap.headers || [],
       mySchedules,

@@ -11,6 +11,12 @@ const {
   getSessionRole
 } = require('../middleware/auth');
 
+const {
+  isDummyOrTestOutlet,
+  normalizeOutletName,
+  getWibDateStr: getRegistryWibDateStr
+} = require('../services/outletRegistry');
+
 const router = express.Router();
 const BOOTSTRAP_ALLOWED_ROLES = new Set(['superadmin', 'admin', 'hr', 'admin_lv2']);
 
@@ -38,29 +44,15 @@ function queryAll(sql, params = []) {
 }
 
 function getWibDateStr(offsetDays = 0) {
-  const wibMs = Date.now() + 7 * 60 * 60 * 1000 + offsetDays * 24 * 60 * 60 * 1000;
-  return new Date(wibMs).toISOString().slice(0, 10);
+  return getRegistryWibDateStr(offsetDays);
 }
 
 /**
  * Normalize messy outlet names from machines/employees to canonical company outlet names.
  */
 function normalizeOutletAlias(raw) {
-  const s = String(raw || '').trim();
-  const low = s.toLowerCase();
-  if (!low) return '';
-  if (low.includes('sultan agung') || low.includes('sula')) {
-    return low.includes('whims') ? 'WHIMS Sula' : 'KOV Koffie Sula / Holding';
-  }
-  if (low.includes('heritage')) return 'KOV Heritage Kota Lama';
-  if (low.includes('motion')) return 'KOV Motion Soeta';
-  if (low.includes('rinjani') || low.includes('factory')) return 'KOV Factory Rinjani';
-  if (low.includes('ngaliyan') || low.includes('lab')) return 'KOV Lab Ngaliyan';
-  if (low.includes('whims') && low.includes('solo')) return 'WHIMS Solo';
-  if (low.includes('salatiga') || low.includes('montre')) return 'KOV Montre Salatiga';
-  if (low.includes('yard')) return 'KOV Koffie Sula / Holding';
-  if (low.includes('wahidin')) return 'KOV Koffie Sula / Holding';
-  return s;
+  if (isDummyOrTestOutlet(raw)) return '';
+  return normalizeOutletName(raw);
 }
 
 router.get('/api/react/bootstrap', requireAuth, requireBootstrapRole, async (req, res) => {
@@ -71,7 +63,7 @@ router.get('/api/react/bootstrap', requireAuth, requireBootstrapRole, async (req
     const canViewHrData = isSuperAdmin || role === 'admin' || role === 'hr' || role === 'admin_lv2';
     const userOutlet = (user.nama_outlet || '').trim();
     const todayPrefix = getWibDateStr(0);
-    const start30d = getWibDateStr(-30);
+    const startTimelineWindow = getWibDateStr(-60);
 
     const [
       companies,
@@ -91,20 +83,20 @@ router.get('/api/react/bootstrap', requireAuth, requireBootstrapRole, async (req
       mailRaw,
       usersRaw
     ] = await Promise.all([
-      queryAll('SELECT id, nama_outlet, nama_perusahaan, alamat, telepon, email, is_holding, status FROM companies ORDER BY is_holding DESC, id ASC'),
+      queryAll("SELECT id, nama_outlet, nama_perusahaan, alamat, telepon, email, is_holding, status FROM companies WHERE LOWER(TRIM(COALESCE(nama_outlet, ''))) NOT IN ('perusahaan 1', 'test', 'demo') ORDER BY is_holding DESC, id ASC"),
       canViewHrData
         ? queryAll('SELECT id, posisi_dilamar, divisi, nama_lengkap, no_hp, kota_domisili, kesimpulan_status, created_at FROM candidates ORDER BY id DESC LIMIT 200')
         : Promise.resolve([]),
-      queryAll('SELECT id, no_po, tanggal_po, vendor_nama, perihal, unit_kerja, status_po, total_netto FROM purchase_orders ORDER BY id DESC LIMIT 100'),
+      queryAll("SELECT id, no_po, tanggal_po, vendor_nama, perihal, unit_kerja, status_po, total_netto FROM purchase_orders WHERE UPPER(COALESCE(no_po, '')) NOT LIKE 'PO/TEST/%' ORDER BY id DESC LIMIT 100"),
       queryAll('SELECT id, no_ba, tanggal_pengajuan, pic_pengajuan, outlet_divisi, status_approval, total_estimasi FROM pengajuan_barang ORDER BY id DESC LIMIT 100'),
       queryAll('SELECT id, no_surat, tanggal_surat, user_pembuat_nama, lokasi_tujuan, keperluan, status_surat, total_biaya FROM surat_tugas ORDER BY id DESC LIMIT 100'),
-      queryAll('SELECT id, no_transaksi, tanggal, nama_barang, kategori, unit_outlet, total_biaya, vendor_toko, bukti_transaksi FROM it_expenses ORDER BY id DESC LIMIT 200'),
-      queryAll('SELECT id, no_ticket, judul, outlet, kategori, prioritas, created_by_nama, status, created_at FROM tickets ORDER BY id DESC LIMIT 150'),
-      queryAll('SELECT id, nama_outlet, employee_no, nama_resmi, divisi, jabatan FROM attendance_employees ORDER BY id DESC'),
-      queryAll("SELECT employee_no, nama_outlet, merk, waktu_absen, status_absen FROM attendance_logs WHERE waktu_absen LIKE ? AND COALESCE(merk, '') != 'Selfie GPS' ORDER BY waktu_absen ASC", [`${todayPrefix}%`]),
-      queryAll("SELECT employee_no, nama_karyawan, outlet, waktu, status_absen FROM selfie_attendance_logs WHERE tanggal = ? AND COALESCE(validation_status, 'Pending') != 'Ditolak' ORDER BY waktu ASC", [todayPrefix]),
-      queryAll("SELECT substr(waktu_absen, 1, 10) AS day, nama_outlet, COUNT(*) AS total FROM attendance_logs WHERE substr(waktu_absen, 1, 10) >= ? AND COALESCE(merk, '') != 'Selfie GPS' GROUP BY day, nama_outlet ORDER BY day ASC", [start30d]),
-      queryAll("SELECT tanggal AS day, outlet AS nama_outlet, COUNT(*) AS total FROM selfie_attendance_logs WHERE tanggal >= ? AND COALESCE(validation_status, 'Pending') != 'Ditolak' GROUP BY day, outlet ORDER BY day ASC", [start30d]),
+      queryAll("SELECT id, no_transaksi, tanggal, nama_barang, kategori, unit_outlet, total_biaya, vendor_toko, bukti_transaksi FROM it_expenses WHERE UPPER(COALESCE(no_transaksi, '')) NOT LIKE 'PO/TEST/%' AND LOWER(TRIM(COALESCE(unit_outlet, ''))) NOT IN ('outlet pekalongan', 'perusahaan 1', 'test') ORDER BY id DESC LIMIT 200"),
+      queryAll("SELECT id, no_ticket, judul, outlet, kategori, prioritas, created_by_nama, status, created_at FROM tickets WHERE LOWER(TRIM(COALESCE(outlet, ''))) NOT IN ('perusahaan 1', 'test') ORDER BY id DESC LIMIT 150"),
+      queryAll("SELECT id, nama_outlet, employee_no, nama_resmi, divisi, jabatan FROM attendance_employees WHERE COALESCE(is_resigned, 0) = 0 AND LOWER(TRIM(COALESCE(employee_no, ''))) != 'r' AND LOWER(TRIM(COALESCE(nama_outlet, ''))) NOT IN ('perusahaan 1', 'divisi 1', 'test') ORDER BY id DESC"),
+      queryAll("SELECT employee_id, employee_no, nama_outlet, merk, waktu_absen, status_absen FROM attendance_logs WHERE waktu_absen LIKE ? AND COALESCE(merk, '') != 'Selfie GPS' ORDER BY waktu_absen ASC", [`${todayPrefix}%`]),
+      queryAll("SELECT employee_id, employee_no, nama_karyawan, outlet, waktu, status_absen FROM selfie_attendance_logs WHERE tanggal = ? AND COALESCE(validation_status, 'Pending') != 'Ditolak' ORDER BY waktu ASC", [todayPrefix]),
+      queryAll("SELECT substr(waktu_absen, 1, 10) AS day, nama_outlet, COUNT(*) AS total FROM attendance_logs WHERE substr(waktu_absen, 1, 10) >= ? AND COALESCE(merk, '') != 'Selfie GPS' GROUP BY day, nama_outlet ORDER BY day ASC", [startTimelineWindow]),
+      queryAll("SELECT tanggal AS day, outlet AS nama_outlet, COUNT(*) AS total FROM selfie_attendance_logs WHERE tanggal >= ? AND COALESCE(validation_status, 'Pending') != 'Ditolak' GROUP BY day, outlet ORDER BY day ASC", [startTimelineWindow]),
       queryAll('SELECT id, nama_outlet, nama_alat, merk, status_koneksi, last_sync_at FROM attendance_devices ORDER BY id ASC'),
       canViewHrData
         ? queryAll('SELECT id, tanggal, waktu, kategori, judul, catatan, pic, selesai, created_at FROM hr_memos ORDER BY id DESC LIMIT 50')
@@ -257,29 +249,41 @@ router.get('/api/react/bootstrap', requireAuth, requireBootstrapRole, async (req
 
     const firstLogByEmp = new Map();
     logsTodayRaw.forEach((l) => {
+      const jam = String(l.waktu_absen || '').slice(11, 16);
+      const sumber = l.merk || 'Mesin';
+      if (l.employee_id) {
+        const ke = `emp:${Number(l.employee_id)}`;
+        if (!firstLogByEmp.has(ke)) firstLogByEmp.set(ke, { jam, sumber });
+      }
       const canonOutlet = normalizeOutletAlias(l.nama_outlet);
       const k1 = `${String(l.employee_no || '').trim()}::${String(l.nama_outlet || '').toLowerCase()}`;
       const k2 = `${String(l.employee_no || '').trim()}::${canonOutlet.toLowerCase()}`;
-      if (!firstLogByEmp.has(k1)) firstLogByEmp.set(k1, { jam: String(l.waktu_absen || '').slice(11, 16), sumber: l.merk || 'Mesin' });
-      if (canonOutlet && !firstLogByEmp.has(k2)) firstLogByEmp.set(k2, { jam: String(l.waktu_absen || '').slice(11, 16), sumber: l.merk || 'Mesin' });
+      if (!firstLogByEmp.has(k1)) firstLogByEmp.set(k1, { jam, sumber });
+      if (canonOutlet && !firstLogByEmp.has(k2)) firstLogByEmp.set(k2, { jam, sumber });
     });
     selfieTodayRaw.forEach((s) => {
+      const jam = String(s.waktu || '').slice(0, 5);
+      if (s.employee_id) {
+        const ke = `emp:${Number(s.employee_id)}`;
+        if (!firstLogByEmp.has(ke)) firstLogByEmp.set(ke, { jam, sumber: 'Selfie GPS' });
+      }
       const empNo = String(s.employee_no || '').trim();
       if (!empNo) return;
       const canonOutlet = normalizeOutletAlias(s.outlet);
       const k1 = `${empNo}::${String(s.outlet || '').toLowerCase()}`;
       const k2 = `${empNo}::${canonOutlet.toLowerCase()}`;
-      if (!firstLogByEmp.has(k1)) firstLogByEmp.set(k1, { jam: String(s.waktu || '').slice(0, 5), sumber: 'Selfie GPS' });
-      if (canonOutlet && !firstLogByEmp.has(k2)) firstLogByEmp.set(k2, { jam: String(s.waktu || '').slice(0, 5), sumber: 'Selfie GPS' });
+      if (!firstLogByEmp.has(k1)) firstLogByEmp.set(k1, { jam, sumber: 'Selfie GPS' });
+      if (canonOutlet && !firstLogByEmp.has(k2)) firstLogByEmp.set(k2, { jam, sumber: 'Selfie GPS' });
     });
 
     const employees = employeesRaw
-      .filter((e) => scopeMatch(e.nama_outlet))
+      .filter((e) => !isDummyOrTestOutlet(e.nama_outlet) && scopeMatch(e.nama_outlet))
       .map((e) => {
         const empNo = String(e.employee_no || '').trim();
         const rawOutlet = String(e.nama_outlet || '').trim();
         const canonOutlet = normalizeOutletAlias(rawOutlet);
         const log =
+          firstLogByEmp.get(`emp:${Number(e.id)}`) ||
           firstLogByEmp.get(`${empNo}::${rawOutlet.toLowerCase()}`) ||
           firstLogByEmp.get(`${empNo}::${canonOutlet.toLowerCase()}`);
         return {
@@ -324,13 +328,18 @@ router.get('/api/react/bootstrap', requireAuth, requireBootstrapRole, async (req
       account_status: u.account_status || 'active'
     }));
 
-    const attendanceTimeline = [...logs30dRaw, ...selfie30dRaw]
-      .filter((row) => row.day && scopeMatch(row.nama_outlet))
-      .map((row) => ({
-        day: row.day,
-        outlet: normalizeOutletAlias(row.nama_outlet) || row.nama_outlet || '-',
-        total: Number(row.total) || 0
-      }));
+    const timelineMap = new Map();
+    [...logs30dRaw, ...selfie30dRaw]
+      .filter((row) => row.day && !isDummyOrTestOutlet(row.nama_outlet) && scopeMatch(row.nama_outlet))
+      .forEach((row) => {
+        const outletName = normalizeOutletAlias(row.nama_outlet) || String(row.nama_outlet || '').trim() || '-';
+        const key = `${row.day}::${outletName}`;
+        const prev = timelineMap.get(key) || { day: row.day, outlet: outletName, total: 0 };
+        prev.total += Number(row.total) || 0;
+        timelineMap.set(key, prev);
+      });
+    const attendanceTimeline = Array.from(timelineMap.values())
+      .sort((a, b) => a.day.localeCompare(b.day) || a.outlet.localeCompare(b.outlet));
 
     res.json({
       success: true,

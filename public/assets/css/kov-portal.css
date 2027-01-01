@@ -13196,4 +13196,160 @@ button, a, select, input, [role="button"] {
   color: #dc2626;
 }
 
+/* =========================================================
+   RESPONSIVE TOPBAR, ACCESSIBILITY & FRAMED-SHEET POLISH
+   ========================================================= */
+
+/* 1. Closed slide-over drawers must never trap keyboard focus */
+.ab-drawer:not(.open),
+.kw-drawer:not(.open) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 2. WCAG AA text contrast across light & dark portal surfaces */
+html:not([data-theme="dark"]) {
+  --kov-slate-400: #475569;
+  --cb-text-subtle: #475569;
+  --dd-text-secondary: #475569;
+  --dd-text-muted: #475569;
+}
+
+html:not([data-theme="dark"]) .text-muted,
+html:not([data-theme="dark"]) .form-text,
+html:not([data-theme="dark"]) .kov-topbar-breadcrumb,
+html:not([data-theme="dark"]) .kov-kpi-cell-sub,
+html:not([data-theme="dark"]) .ab-kpi-sub,
+html:not([data-theme="dark"]) .kw-stat-sub,
+html:not([data-theme="dark"]) .kov-page-sub,
+html:not([data-theme="dark"]) .kov-notif-time,
+html:not([data-theme="dark"]) .kov-notif-del-btn {
+  color: #475569 !important;
+}
+
+html:not([data-theme="dark"]) .kov-brand-sub {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .text-muted,
+[data-theme="dark"] .kov-topbar-breadcrumb,
+[data-theme="dark"] .kov-kpi-cell-sub,
+[data-theme="dark"] .kov-notif-time {
+  color: #cbd5e1 !important;
+}
+
+/* 3. Minimum 44px touch targets for interactive buttons, tabs, filter pills & close icons */
+.kov-cal-nav-btn,
+.modal-header .btn-close,
+.ab-drawer-head .btn-close,
+.kw-drawer-head .btn-close,
+.kov-notif-del-btn {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.cctv-filter-pill,
+.ab-tab-btn,
+.kw-tab-btn,
+.ab-preset-btn,
+.ab-seg-btn,
+.kw-seg-btn,
+.kw-chip,
+.ab-page-btn,
+.kw-page-btn,
+.kov-filter-pill-botanical,
+.op-seg-btn,
+.op-range-btn,
+.op-metric-btn,
+.op-feed-tab,
+.op-pill-btn,
+#kovOperationalSummary .op-seg-btn,
+#kovOperationalSummary .op-outlet-select,
+#kovOperationalSummary .op-metric-btn,
+#opSumRefreshBtn,
+#opSumToggleBtn,
+.dd-cal-day,
+.page-link,
+.btn-kov-primary,
+.btn-kov-outline,
+.btn-kov-secondary,
+.btn-kov-sm,
+#networkInventoryTable td .btn-sm,
+#itemsTable td .btn-sm {
+  min-height: 44px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Ensure inline badge-pills on mobile remain >= 44px when interactive */
+@media (max-width: 991.98px) {
+  .kov-topbar,
+  .atelier-topbar {
+    height: auto !important;
+    min-height: 60px !important;
+    padding: 10px 14px !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    gap: 8px 12px !important;
+  }
+
+  .kov-topbar-left,
+  .kov-topbar > div:first-child,
+  .atelier-topbar > div:first-child {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .kov-topbar-title {
+    white-space: normal !important;
+    line-height: 1.25 !important;
+    font-size: 16px !important;
+  }
+
+  .kov-topbar-breadcrumb {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    line-height: 1.35 !important;
+  }
+
+  .kov-topbar-right,
+  .kov-topbar > div:last-child,
+  .atelier-topbar > div:last-child {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    justify-content: flex-end !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .kov-topbar .btn-kov-primary,
+  .kov-topbar .btn-kov-outline,
+  .atelier-topbar .btn-kov-primary,
+  .atelier-topbar .btn-kov-outline {
+    max-width: none !important;
+    width: auto !important;
+    flex: 0 1 auto !important;
+    white-space: nowrap !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .kov-topbar .btn-kov-primary,
+  .kov-topbar .btn-kov-outline,
+  .atelier-topbar .btn-kov-primary,
+  .atelier-topbar .btn-kov-outline {
+    padding: 8px 12px !important;
+    font-size: 12.5px !important;
+  }
+}
+
 

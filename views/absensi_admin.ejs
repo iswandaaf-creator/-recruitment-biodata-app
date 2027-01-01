@@ -383,14 +383,14 @@
         <div class="ab-kpi-cell" onclick="switchTopTab('tabDaily'); setViewMode('employee');">
           <div class="ab-kpi-label">Total Kehadiran Periode</div>
           <div class="ab-kpi-value" id="kpiTotalRekap"><%= rSum.total_rekap || recapList.length %></div>
-          <div class="ab-kpi-sub" id="kpiRangeSub"><%= rSum.unique_employees || (rAgg.by_employee ? rAgg.by_employee.length : 0) %> karyawan unik &bull; <%= recapStartDate %> s/d <%= recapEndDate %></div>
+          <div class="ab-kpi-sub" id="kpiRangeSub"><%= rSum.unique_employees || (rAgg.by_employee ? rAgg.by_employee.length : 0) %> karyawan hadir (<%= empOpts.length %> aktif) &bull; <%= recapStartDate %> s/d <%= recapEndDate %></div>
         </div>
         <div class="ab-kpi-cell" onclick="quickStatusFilter('Tepat Waktu')">
           <div class="ab-kpi-label">Ketepatan Masuk</div>
           <div class="ab-kpi-value" style="color: #166534;" id="kpiPctOnTime">
             <%= rSum.pct_tepat_waktu !== null && rSum.pct_tepat_waktu !== undefined ? (rSum.pct_tepat_waktu + '%') : '—' %>
           </div>
-          <div class="ab-kpi-sub" id="kpiOnTimeSub"><%= rSum.tepat_waktu || 0 %> tepat &bull; <%= rSum.toleransi || 0 %> tol. &le;3m</div>
+          <div class="ab-kpi-sub" id="kpiOnTimeSub"><%= rSum.tepat_waktu || 0 %> tepat &bull; <%= rSum.toleransi || 0 %> tol. &le;3m (<%= (rSum.tepat_waktu || 0) + (rSum.toleransi || 0) + (rSum.terlambat || 0) + (rSum.izin_terlambat || 0) %> berjadwal &bull; <%= rSum.tanpa_jadwal || 0 %> tanpa jadwal)</div>
         </div>
         <div class="ab-kpi-cell" onclick="quickStatusFilter('Terlambat')">
           <div class="ab-kpi-label">Terlambat &amp; Ijin</div>
@@ -408,27 +408,27 @@
 
       <!-- Workspace Top Tabs -->
       <nav class="ab-top-tabs mb-3" role="tablist" aria-label="Area Kerja Absensi">
-        <button type="button" class="ab-tab-btn active" data-tab="tabDaily" onclick="switchTopTab('tabDaily')">
+        <button type="button" role="tab" aria-selected="true" aria-controls="tabDaily" id="tabBtnDaily" class="ab-tab-btn active" data-tab="tabDaily" onclick="switchTopTab('tabDaily')">
           <i class="fas fa-calendar-check" aria-hidden="true"></i>
           <span>Rekap Kehadiran</span>
           <span class="ab-count-pill" id="tabDailyCount"><%= rSum.total_rekap || recapList.length %></span>
         </button>
-        <button type="button" class="ab-tab-btn" data-tab="tabSelfieValidation" onclick="switchTopTab('tabSelfieValidation')">
+        <button type="button" role="tab" aria-selected="false" aria-controls="tabSelfieValidation" id="tabBtnSelfieValidation" class="ab-tab-btn" data-tab="tabSelfieValidation" onclick="switchTopTab('tabSelfieValidation')">
           <i class="fas fa-camera-retro" aria-hidden="true"></i>
           <span>Validasi Selfie</span>
           <span class="ab-count-pill <%= pendingSelfieCount > 0 ? 'warn' : '' %>" id="tabSelfieCount"><%= pendingSelfieCount > 0 ? pendingSelfieCount + ' pending' : selfieValData.length %></span>
         </button>
-        <button type="button" class="ab-tab-btn" data-tab="tabIzin" onclick="switchTopTab('tabIzin')">
+        <button type="button" role="tab" aria-selected="false" aria-controls="tabIzin" id="tabBtnIzin" class="ab-tab-btn" data-tab="tabIzin" onclick="switchTopTab('tabIzin')">
           <i class="fas fa-file-signature" aria-hidden="true"></i>
           <span>Ijin &amp; Terlambat</span>
-          <span class="ab-count-pill <%= pendingIzinCount > 0 ? 'warn' : '' %>" id="tabIzinCount"><%= pendingIzinCount > 0 ? pendingIzinCount + ' pending' : permsData.length %></span>
+          <span class="ab-count-pill <%= (pendingIzinCount > 0 || (rSum.terlambat || 0) > 0) ? 'warn' : '' %>" id="tabIzinCount"><%= pendingIzinCount > 0 ? pendingIzinCount + ' pending · ' + (rSum.terlambat || 0) + ' telat' : (permsData.length + ' ijin · ' + (rSum.terlambat || 0) + ' telat') %></span>
         </button>
-        <button type="button" class="ab-tab-btn" data-tab="tabLogs" onclick="switchTopTab('tabLogs')">
+        <button type="button" role="tab" aria-selected="false" aria-controls="tabLogs" id="tabBtnLogs" class="ab-tab-btn" data-tab="tabLogs" onclick="switchTopTab('tabLogs')">
           <i class="fas fa-list-ul" aria-hidden="true"></i>
           <span>Log Tap Mentah</span>
           <span class="ab-count-pill"><%= logs.length %></span>
         </button>
-        <button type="button" class="ab-tab-btn" data-tab="tabDevices" onclick="switchTopTab('tabDevices')">
+        <button type="button" role="tab" aria-selected="false" aria-controls="tabDevices" id="tabBtnDevices" class="ab-tab-btn" data-tab="tabDevices" onclick="switchTopTab('tabDevices')">
           <i class="fas fa-server" aria-hidden="true"></i>
           <span>Mesin &amp; Relasi PIN</span>
           <span class="ab-count-pill <%= unlinkedMappings.length > 0 ? 'warn' : '' %>"><%= devices.length %> mesin</span>
@@ -458,8 +458,10 @@
                 <input type="month" id="filterMonthAbsen" class="form-control form-control-sm d-inline-block" style="width: 145px;" value="<%= recapMonth || '' %>" onchange="onMonthChanged(this.value)">
               </div>
               <div class="d-flex align-items-center gap-1">
+                <label for="filterStartDate" class="visually-hidden">Dari tanggal</label>
                 <input type="date" id="filterStartDate" class="form-control form-control-sm" value="<%= recapStartDate %>" aria-label="Dari tanggal" onchange="onCustomDateChanged()">
                 <span class="text-muted small">s/d</span>
+                <label for="filterEndDate" class="visually-hidden">Sampai tanggal</label>
                 <input type="date" id="filterEndDate" class="form-control form-control-sm" value="<%= recapEndDate %>" aria-label="Sampai tanggal" onchange="onCustomDateChanged()">
               </div>
             </div>
@@ -666,6 +668,30 @@
             <tbody id="izinTableTbody"></tbody>
           </table>
         </div>
+
+        <div class="px-3 py-2 border-top border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #fcfcfb;">
+          <div>
+            <strong style="font-size: 13.5px;">Rekap Keterlambatan Periode Ini (<span id="lateTabSubCount">0</span>)</strong>
+            <span class="small text-muted ms-2">Karyawan yang tercatat terlambat dari selisih jam masuk &amp; jadwal shift</span>
+          </div>
+          <button type="button" class="btn-kov-outline btn-kov-sm" onclick="quickStatusFilter('Terlambat')">Buka di Rekap Lengkap &rarr;</button>
+        </div>
+        <div class="table-responsive">
+          <table class="ab-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Karyawan &amp; Outlet</th>
+                <th>Shift</th>
+                <th>Jam Masuk</th>
+                <th>Terlambat</th>
+                <th>Status / Ijin</th>
+                <% if (canEditRemarks) { %><th class="num">Aksi</th><% } %>
+              </tr>
+            </thead>
+            <tbody id="lateTabTbody"></tbody>
+          </table>
+        </div>
       </section>
 
       <!-- ===============================================================
@@ -761,7 +787,7 @@
                         <% if (uRole === 'superadmin' || uRole === 'admin') { %>
                           <form action="/admin/absensi/device/delete/<%= d.id %>" method="POST" class="d-inline" onsubmit="return confirm('Hapus mesin absen ini?');">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <button type="submit" class="btn-kov-outline btn-kov-sm text-danger">&times;</button>
+                            <button type="submit" class="btn-kov-outline btn-kov-sm text-danger" aria-label="Hapus mesin absen <%= d.nama_alat || d.nama_outlet %>" title="Hapus mesin absen">&times;</button>
                           </form>
                         <% } %>
                       </div>
@@ -820,7 +846,7 @@
 
 <!-- Slide-Over Drawer: Rincian Harian Karyawan -->
 <div class="ab-drawer-backdrop" id="empRecapBackdrop" onclick="closeEmpRecapDrawer()"></div>
-<aside class="ab-drawer" id="empRecapDrawer" aria-hidden="true" role="dialog" aria-labelledby="drawerEmpTitle">
+<aside class="ab-drawer" id="empRecapDrawer" aria-hidden="true" inert role="dialog" aria-labelledby="drawerEmpTitle">
   <div class="ab-drawer-head">
     <div>
       <h2 class="m-0 fw-bold" id="drawerEmpTitle" style="font-size: 16px;">Rincian Kehadiran Karyawan</h2>
@@ -940,11 +966,11 @@
 </div>
 
 <!-- Modal Info Direct Push -->
-<div class="modal fade" id="modalPushInfo" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalPushInfo" tabindex="-1" aria-labelledby="modalPushInfoLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title fw-bold">Cara Koneksi Langsung — <span id="pushInfoTitle"></span></h5>
+        <h5 class="modal-title fw-bold" id="modalPushInfoLabel">Cara Koneksi Langsung — <span id="pushInfoTitle"></span></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
       </div>
       <div class="modal-body small">
@@ -961,13 +987,13 @@
 </div>
 
 <!-- Modal Atur IP Mesin -->
-<div class="modal fade" id="modalEditDevice" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalEditDevice" tabindex="-1" aria-labelledby="modalEditDeviceLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <form id="editDeviceForm" method="POST">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold">Atur IP &amp; Koneksi Mesin</h5>
+          <h5 class="modal-title fw-bold" id="modalEditDeviceLabel">Atur IP &amp; Koneksi Mesin</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
@@ -1007,13 +1033,13 @@
 </div>
 
 <!-- Modal Relasi Karyawan -->
-<div class="modal fade" id="modalLinkEmployee" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalLinkEmployee" tabindex="-1" aria-labelledby="modalLinkEmployeeLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <form action="/admin/absensi/employee/link" method="POST">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold">Relasikan Karyawan &amp; Divisi</h5>
+          <h5 class="modal-title fw-bold" id="modalLinkEmployeeLabel">Relasikan Karyawan &amp; Divisi</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
@@ -1080,12 +1106,12 @@
 </div>
 
 <!-- Modal Validasi Absen Selfie & Preview Foto -->
-<div class="modal fade" id="modalValidateSelfie" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalValidateSelfie" tabindex="-1" aria-labelledby="modalValidateSelfieLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content">
       <div class="modal-header">
         <div>
-          <h5 class="modal-title fw-bold mb-0">Validasi Absen Selfie</h5>
+          <h5 class="modal-title fw-bold mb-0" id="modalValidateSelfieLabel">Validasi Absen Selfie</h5>
           <div class="small text-muted" id="valSelfieModalSub">—</div>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -1152,7 +1178,7 @@
 </div>
 
 <!-- Lightbox Foto -->
-<div class="modal fade" id="modalDocPreview" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalDocPreview" tabindex="-1" aria-labelledby="docPreviewTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content">
       <div class="modal-header">
@@ -1167,12 +1193,12 @@
 </div>
 
 <% if (canEditRemarks) { %>
-<div class="modal fade" id="modalOverrideKeterangan" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalOverrideKeterangan" tabindex="-1" aria-labelledby="modalOverrideKeteranganLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <form id="overrideKeteranganForm">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold">Ubah Keterangan Absensi</h5>
+          <h5 class="modal-title fw-bold" id="modalOverrideKeteranganLabel">Ubah Keterangan Absensi</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body">
@@ -1225,11 +1251,11 @@
   </div>
 </div>
 
-<div class="modal fade" id="modalReviewIzin" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalReviewIzin" tabindex="-1" aria-labelledby="modalReviewIzinLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title fw-bold">Tinjau Pengajuan Ijin / Keterlambatan</h5>
+        <h5 class="modal-title fw-bold" id="modalReviewIzinLabel">Tinjau Pengajuan Ijin / Keterlambatan</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
       </div>
       <div class="modal-body">
@@ -1350,7 +1376,9 @@
       el.classList.toggle('d-none', el.id !== mapped);
     });
     document.querySelectorAll('.ab-tab-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === mapped);
+      const isActive = btn.getAttribute('data-tab') === mapped;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
     const filterBox = document.getElementById('sharedFilterCard');
     if (filterBox) filterBox.style.display = mapped === 'tabDevices' ? 'none' : '';
@@ -1548,7 +1576,10 @@
     setTxt('kpiTotalRekap', s.total_rekap || state.rows.length);
     setTxt('kpiRangeSub', `${s.unique_employees || 0} karyawan unik · ${state.startDate} s/d ${state.endDate}`);
     setTxt('kpiPctOnTime', s.pct_tepat_waktu !== null && s.pct_tepat_waktu !== undefined ? `${s.pct_tepat_waktu}%` : '—');
-    setTxt('kpiOnTimeSub', `${s.tepat_waktu || 0} tepat · ${s.toleransi || 0} tol. ≤3m`);
+    const totalAktifCount = (state.employees && state.employees.length) ? state.employees.length : <%= empOpts.length %>;
+    setTxt('kpiRangeSub', `${s.unique_employees || 0} karyawan hadir (${totalAktifCount} aktif) · ${state.startDate} s/d ${state.endDate}`);
+    const schedTotalPeriod = (s.tepat_waktu || 0) + (s.toleransi || 0) + (s.terlambat || 0) + (s.izin_terlambat || 0);
+    setTxt('kpiOnTimeSub', `${s.tepat_waktu || 0} tepat · ${s.toleransi || 0} tol. ≤3m (${schedTotalPeriod} berjadwal · ${s.tanpa_jadwal || 0} tanpa jadwal)`);
     setTxt('kpiLateIzin', (s.terlambat || 0) + (s.izin_terlambat || 0) + (s.izin || 0) + (s.sakit || 0));
     setTxt('kpiLateSub', `${s.terlambat || 0} telat (${s.total_terlambat_menit || 0}m) · ${(s.izin_terlambat || 0) + (s.izin || 0) + (s.sakit || 0)} ijin/sakit`);
     const pend = state.permissions.filter((p) => p.status === 'Pending').length;
@@ -1564,10 +1595,11 @@
       selfiePill.classList.toggle('warn', pendSelfie > 0);
     }
 
+    const lateTotal = Number(s.terlambat || 0) + Number(s.izin_terlambat || 0);
     const izinPill = document.getElementById('tabIzinCount');
     if (izinPill) {
-      izinPill.textContent = pend > 0 ? `${pend} pending` : state.permissions.length;
-      izinPill.classList.toggle('warn', pend > 0);
+      izinPill.textContent = pend > 0 ? `${pend} pending · ${lateTotal} telat` : `${state.permissions.length} ijin · ${lateTotal} telat`;
+      izinPill.classList.toggle('warn', pend > 0 || lateTotal > 0);
     }
 
     const truncNotice = document.getElementById('recapTruncatedNotice');
@@ -1901,15 +1933,25 @@
         }).join('')
       : '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada detail baris dalam daftar log ter-load.</td></tr>';
 
+    window.__lastEmpRecapTrigger = document.activeElement;
+    const drawerEl = document.getElementById('empRecapDrawer');
     document.getElementById('empRecapBackdrop').classList.add('open');
-    document.getElementById('empRecapDrawer').classList.add('open');
-    document.getElementById('empRecapDrawer').setAttribute('aria-hidden', 'false');
+    drawerEl.classList.add('open');
+    drawerEl.removeAttribute('inert');
+    drawerEl.setAttribute('aria-hidden', 'false');
+    const closeBtn = drawerEl.querySelector('.btn-close');
+    if (closeBtn) closeBtn.focus();
   }
 
   function closeEmpRecapDrawer() {
+    const drawerEl = document.getElementById('empRecapDrawer');
     document.getElementById('empRecapBackdrop').classList.remove('open');
-    document.getElementById('empRecapDrawer').classList.remove('open');
-    document.getElementById('empRecapDrawer').setAttribute('aria-hidden', 'true');
+    drawerEl.classList.remove('open');
+    drawerEl.setAttribute('aria-hidden', 'true');
+    drawerEl.setAttribute('inert', '');
+    if (window.__lastEmpRecapTrigger && typeof window.__lastEmpRecapTrigger.focus === 'function') {
+      try { window.__lastEmpRecapTrigger.focus(); } catch {}
+    }
   }
 
   document.addEventListener('keydown', (e) => {
@@ -1948,7 +1990,13 @@
 
     const stripEl = document.getElementById('selfieValStatsStrip');
     if (stripEl) {
-      stripEl.textContent = `${sum.total || 0} total · ${sum.pending || 0} pending · ${sum.valid || 0} valid · ${sum.rejected || 0} ditolak · ${sum.outside_radius || 0} luar radius`;
+      const pWithin = Number(sum.pending_within_radius ?? 0);
+      const pOutside = Number(sum.pending_outside_radius ?? 0);
+      const pNoGps = Number(sum.pending_no_gps ?? 0);
+      const pendSummary = (sum.pending || 0) > 0
+        ? `${sum.pending} pending (${pWithin} dlm radius · ${pOutside} luar radius · ${pNoGps} tanpa GPS)`
+        : '0 pending';
+      stripEl.textContent = `${sum.total || 0} total · ${pendSummary} · ${sum.valid || 0} valid · ${sum.rejected || 0} ditolak`;
     }
     const batchBtn = document.getElementById('btnBatchValidateSelfie');
     if (batchBtn) {
@@ -2185,7 +2233,42 @@
     }
   }
 
+  function renderLateSubTable() {
+    const tbody = document.getElementById('lateTabTbody');
+    const countEl = document.getElementById('lateTabSubCount');
+    if (!tbody) return;
+    const lateRows = (state.rows || []).filter((r) => (
+      r.status_masuk === 'Terlambat' ||
+      r.status_masuk === 'Izin Terlambat' ||
+      Number(r.terlambat_menit || 0) > 0
+    ));
+    if (countEl) countEl.textContent = String(lateRows.length);
+    if (!lateRows.length) {
+      tbody.innerHTML = `<tr><td colspan="${CAN_MANAGE_REMARKS ? 7 : 6}" class="text-center py-4 text-muted">Tidak ada catatan keterlambatan pada periode &amp; filter ini.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = lateRows.slice(0, 120).map((r) => `
+      <tr>
+        <td class="font-monospace small">${escHtml(r.tanggal || '—')}</td>
+        <td>
+          <div class="fw-semibold text-dark">${escHtml(r.nama_resmi || r.raw_name || ('PIN #' + r.employee_no))}</div>
+          <div class="small text-muted">${escHtml(r.nama_outlet || '—')}${r.divisi ? ' · ' + escHtml(r.divisi) : ''}</div>
+        </td>
+        <td class="small">${escHtml(r.shift_nama || '—')}${r.shift_jam_masuk && r.shift_jam_masuk !== '—' ? ' (' + escHtml(r.shift_jam_masuk) + ')' : ''}</td>
+        <td class="font-monospace small fw-semibold">${escHtml(r.jam_masuk_aktual || '—')}</td>
+        <td class="font-monospace small text-danger fw-bold">${Number(r.terlambat_menit || 0)} m</td>
+        <td><span class="ab-pill ${badgeClassFor(r.status_masuk)}">${escHtml(r.status_masuk || 'Terlambat')}</span></td>
+        ${CAN_MANAGE_REMARKS ? `<td class="num"><button type="button" class="btn-kov-outline btn-kov-sm"
+          data-identity="${escHtml(r.identity_key || '')}" data-empid="${escHtml(r.employee_id || '')}" data-empno="${escHtml(r.employee_no || '')}"
+          data-nama="${escHtml(r.nama_resmi || '')}" data-outlet="${escHtml(r.nama_outlet || '')}" data-divisi="${escHtml(r.divisi || '')}"
+          data-date="${escHtml(r.tanggal || '')}" data-status="${escHtml(r.status_masuk || 'Terlambat')}" data-note="${escHtml(r.override_note || '')}" data-permid="${escHtml(r.izin_id || '')}"
+          onclick="openOverrideModal(this)">Ubah</button></td>` : ''}
+      </tr>
+    `).join('');
+  }
+
   function renderPermissionsTable() {
+    renderLateSubTable();
     const tbody = document.getElementById('izinTableTbody');
     const q = (document.getElementById('filterNamaKaryawan').value || '').toLowerCase().trim();
     const outlet = (document.getElementById('filterOutletLog').value || '').toLowerCase().trim();

@@ -83,13 +83,13 @@
             <span class="input-group-text bg-light"><i class="fas fa-search text-secondary"></i></span>
             <input type="text" id="ticketSearchInput" class="form-control" placeholder="Cari No Ticket, Outlet, Barang, Teknisi..." aria-label="Cari Ticket" oninput="syncTicketSearch(this.value)">
           </div>
-          <select name="status" id="ticketStatusSelect" class="form-select form-select-sm" style="width: auto; min-width: 145px;" onchange="applyTicketClientFilter()">
+          <select name="status" id="ticketStatusSelect" class="form-select form-select-sm" style="width: auto; min-width: 145px;" aria-label="Filter status ticket" onchange="applyTicketClientFilter()">
             <option value="">Semua Status</option>
             <option value="Open" <%= statusFilter === 'Open' ? 'selected' : '' %>>Open</option>
             <option value="On Process" <%= statusFilter === 'On Process' ? 'selected' : '' %>>On Process</option>
             <option value="Closed" <%= statusFilter === 'Closed' ? 'selected' : '' %>>Closed</option>
           </select>
-          <select name="target_divisi" id="ticketDivisiSelect" class="form-select form-select-sm" style="width: auto; min-width: 165px;" onchange="applyTicketClientFilter()">
+          <select name="target_divisi" id="ticketDivisiSelect" class="form-select form-select-sm" style="width: auto; min-width: 165px;" aria-label="Filter divisi penerima JO" onchange="applyTicketClientFilter()">
             <option value="">Semua Divisi JO</option>
             <option value="Engineer" <%= divisiFilter === 'Engineer' ? 'selected' : '' %>>Engineer / Teknisi</option>
             <option value="IT" <%= divisiFilter === 'IT' ? 'selected' : '' %>>IT (Otomatis)</option>
@@ -229,34 +229,34 @@
   </div>
 
   <!-- Modal: Open Ticket -->
-  <div class="modal fade" id="openTicketModal" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="openTicketModal" tabindex="-1" aria-labelledby="openTicketModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold">Open Ticket Baru</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <h5 class="modal-title fw-bold" id="openTicketModalLabel">Open Ticket Baru</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <form id="openTicketForm">
           <div class="modal-body">
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label small fw-semibold">Kategori</label>
-                <select name="kategori" class="form-select" required>
+                <label for="openTicketKategori" class="form-label small fw-semibold">Kategori</label>
+                <select id="openTicketKategori" name="kategori" class="form-select" required>
                   <option value="Perbaikan">Perbaikan</option>
                   <option value="Gangguan">Gangguan</option>
                   <option value="Service">Service</option>
                 </select>
               </div>
               <div class="col-md-6">
-                <label class="form-label small fw-semibold">Divisi Penerima JO</label>
-                <select name="target_divisi" class="form-select" required>
+                <label for="openTicketDivisi" class="form-label small fw-semibold">Divisi Penerima JO</label>
+                <select id="openTicketDivisi" name="target_divisi" class="form-select" required>
                   <option value="Engineer">Engineer / Teknisi</option>
                   <option value="IT">IT (Otomatis ke Divisi IT)</option>
                 </select>
               </div>
               <div class="col-md-8">
-                <label class="form-label small fw-semibold">Outlet / Lokasi</label>
-                <select name="outlet" class="form-select" required>
+                <label for="openTicketOutlet" class="form-label small fw-semibold">Outlet / Lokasi</label>
+                <select id="openTicketOutlet" name="outlet" class="form-select" required>
                   <% (outlets || []).forEach(o => { const outName = typeof o === 'string' ? o : (o.nama_outlet || o.name || ''); if (!outName) return; %>
                     <option value="<%= outName %>"><%= outName %></option>
                   <% }) %>
@@ -264,22 +264,22 @@
                 </select>
               </div>
               <div class="col-md-4">
-                <label class="form-label small fw-semibold">Prioritas</label>
-                <select name="prioritas" class="form-select">
+                <label for="openTicketPrioritas" class="form-label small fw-semibold">Prioritas</label>
+                <select id="openTicketPrioritas" name="prioritas" class="form-select">
                   <option value="Normal">Normal</option>
                   <option value="Urgent">Urgent</option>
                 </select>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Nama Barang / Perangkat</label>
-                <input type="text" name="judul" class="form-control" placeholder="Contoh: Mesin Espresso / AC Kasir / Jaringan WiFi" required />
+                <label for="openTicketJudul" class="form-label small fw-semibold">Nama Barang / Perangkat</label>
+                <input type="text" id="openTicketJudul" name="judul" class="form-control" placeholder="Contoh: Mesin Espresso / AC Kasir / Jaringan WiFi" required />
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Deskripsi Kerusakan / Kendala</label>
-                <textarea name="deskripsi" class="form-control" rows="3" placeholder="Jelaskan kondisi kerusakan secara singkat..." required></textarea>
+                <label for="openTicketDeskripsi" class="form-label small fw-semibold">Deskripsi Kerusakan / Kendala</label>
+                <textarea id="openTicketDeskripsi" name="deskripsi" class="form-control" rows="3" placeholder="Jelaskan kondisi kerusakan secara singkat..." required></textarea>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Foto Kondisi Awal / Kerusakan <span class="text-danger">*</span></label>
+                <label for="openPhotoInput" class="form-label small fw-semibold">Foto Kondisi Awal / Kerusakan <span class="text-danger">*</span></label>
                 <input type="file" id="openPhotoInput" accept="image/jpeg,image/png,image/webp" class="form-control" required />
                 <div class="form-text">Wajib melampirkan foto kerusakan barang/perangkat saat membuka ticket.</div>
               </div>
@@ -295,17 +295,17 @@
   </div>
 
   <!-- Modal: Manager Assign JO -->
-  <div class="modal fade" id="assignModal" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="assignModal" tabindex="-1" aria-labelledby="assignModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold">Atur Job Order <span id="assignTicketCode" class="font-monospace"></span></h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <h5 class="modal-title fw-bold" id="assignModalLabel">Atur Job Order <span id="assignTicketCode" class="font-monospace"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <form id="assignTicketForm">
           <input type="hidden" id="assignTicketId" />
           <div class="modal-body">
-            <label class="form-label small fw-semibold">Pilih Teknisi / Engineer</label>
+            <label for="assignEngineerSelect" class="form-label small fw-semibold">Pilih Teknisi / Engineer</label>
             <select id="assignEngineerSelect" class="form-select">
               <option value="auto">Otomatis (Engineer yang sedang aktif On Process)</option>
               <% (technicians || []).filter(tech => tech.role === 'engineer').forEach(tech => { %>
@@ -323,23 +323,23 @@
   </div>
 
   <!-- Modal: Close Ticket with Mandatory Photo -->
-  <div class="modal fade" id="closeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="closeModal" tabindex="-1" aria-labelledby="closeModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold">Selesaikan Ticket <span id="closeTicketCode" class="font-monospace"></span></h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <h5 class="modal-title fw-bold" id="closeModalLabel">Selesaikan Ticket <span id="closeTicketCode" class="font-monospace"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <form id="closeTicketForm">
           <input type="hidden" id="closeTicketId" />
           <div class="modal-body">
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Foto Laporan Penyelesaian <span class="text-danger">*</span></label>
+              <label for="closePhotoInput" class="form-label small fw-semibold">Foto Laporan Penyelesaian <span class="text-danger">*</span></label>
               <input type="file" id="closePhotoInput" accept="image/jpeg,image/png,image/webp" class="form-control" required />
               <div class="form-text">Wajib melampirkan foto bukti perbaikan/penanganan sebelum ticket di-close.</div>
             </div>
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Catatan Penyelesaian</label>
+              <label for="closeCatatanInput" class="form-label small fw-semibold">Catatan Penyelesaian</label>
               <textarea id="closeCatatanInput" class="form-control" rows="2" placeholder="Contoh: Penggantian seal & test running normal"></textarea>
             </div>
           </div>

@@ -302,16 +302,16 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label">Nama Vendor / PT <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="vendor_nama" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.vendor_nama) ? poToCopy.vendor_nama : '' %>" placeholder="Contoh: PT AGRES INFO TEKNOLOGI" required>
+              <label class="form-label" for="vendorNamaInput">Nama Vendor / PT <span class="text-danger">*</span></label>
+              <input type="text" id="vendorNamaInput" class="form-control" name="vendor_nama" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.vendor_nama) ? poToCopy.vendor_nama : '' %>" placeholder="Contoh: PT AGRES INFO TEKNOLOGI" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Nama Dagang / Toko</label>
-              <input type="text" class="form-control" name="vendor_nama_dagang" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.vendor_nama_dagang) ? poToCopy.vendor_nama_dagang : '' %>" placeholder="Contoh: AGRES.ID / Tokopedia Official">
+              <label class="form-label" for="vendorDagangInput">Nama Dagang / Toko</label>
+              <input type="text" id="vendorDagangInput" class="form-control" name="vendor_nama_dagang" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.vendor_nama_dagang) ? poToCopy.vendor_nama_dagang : '' %>" placeholder="Contoh: AGRES.ID / Tokopedia Official">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Perihal Pengadaan <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="perihal" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.perihal) ? poToCopy.perihal : '' %>" placeholder="Contoh: Pengadaan Laptop Kasir & Perlengkapan IT" required>
+              <label class="form-label" for="perihalPoInput">Perihal Pengadaan <span class="text-danger">*</span></label>
+              <input type="text" id="perihalPoInput" class="form-control" name="perihal" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.perihal) ? poToCopy.perihal : '' %>" placeholder="Contoh: Pengadaan Laptop Kasir & Perlengkapan IT" required>
             </div>
             <div class="col-md-6">
               <label class="form-label d-flex justify-content-between" for="selectCompanyOutlet">
@@ -330,7 +330,7 @@
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Unit Kerja / PT Pembeli <span class="text-danger">*</span></label>
+              <label class="form-label" for="inputUnitKerja">Unit Kerja / PT Pembeli <span class="text-danger">*</span></label>
               <input type="text" class="form-control" name="unit_kerja" id="inputUnitKerja" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.unit_kerja) ? poToCopy.unit_kerja : 'PT Puteri Seruput Indonesia' %>" placeholder="Contoh: PT Puteri Seruput Indonesia / PT Samasta Kopi Indonesia" required>
             </div>
           </div>
@@ -346,8 +346,8 @@
         <div class="card-body p-4">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Lokasi Pengiriman <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="lokasi_kirim" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.lokasi_kirim) ? poToCopy.lokasi_kirim : '' %>" placeholder="Contoh: KOV Koffie, Jl. Sultan Agung No.135, Kaliwiru, Semarang" required>
+              <label class="form-label" for="lokasiKirimInput">Lokasi Pengiriman <span class="text-danger">*</span></label>
+              <input type="text" id="lokasiKirimInput" class="form-control" name="lokasi_kirim" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.lokasi_kirim) ? poToCopy.lokasi_kirim : '' %>" placeholder="Contoh: KOV Koffie, Jl. Sultan Agung No.135, Kaliwiru, Semarang" required>
             </div>
             <div class="col-md-6">
               <label class="form-label" for="tgl_pengiriman">Tanggal Estimasi Pengiriman</label>
@@ -358,8 +358,8 @@
               </div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Termin Pembayaran <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" name="termin_bayar" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.termin_bayar) ? poToCopy.termin_bayar : 'DP 30% / Transfer Bank' %>" placeholder="Contoh: DP 30% / Pelunasan 14 Hari" required>
+              <label class="form-label" for="terminBayarInput">Termin Pembayaran <span class="text-danger">*</span></label>
+              <input type="text" id="terminBayarInput" class="form-control" name="termin_bayar" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.termin_bayar) ? poToCopy.termin_bayar : 'DP 30% / Transfer Bank' %>" placeholder="Contoh: DP 30% / Pelunasan 14 Hari" required>
             </div>
             <div class="col-md-6">
               <label class="form-label" for="mata-uang">Mata Uang</label>
@@ -428,9 +428,9 @@
                     <input type="hidden" name="subtotal" id="inputSubtotal" value="0">
                   </div>
                   <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted small fw-bold">PPN (%):</span>
+                    <label for="ppn_persen" class="text-muted small fw-bold m-0">PPN (%):</label>
                     <div class="input-group input-group-sm" style="width: 120px;">
-                      <input type="number" class="form-control text-end" name="ppn_persen" id="ppn_persen" min="0" max="100" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.ppn_persen != null) ? poToCopy.ppn_persen : 0 %>" onfocus="this.select()">
+                      <input type="number" class="form-control text-end" name="ppn_persen" id="ppn_persen" min="0" max="100" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.ppn_persen != null) ? poToCopy.ppn_persen : 0 %>" aria-label="Persentase PPN" onfocus="this.select()">
                       <span class="input-group-text">%</span>
                     </div>
                   </div>
@@ -440,8 +440,8 @@
                     <input type="hidden" name="ppn_nominal" id="inputPpnNominal" value="0">
                   </div>
                   <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted small fw-bold">Diskon (Rp):</span>
-                    <input type="number" class="form-control form-control-sm text-end" style="width: 140px;" name="diskon_nominal" id="diskon_nominal" min="0" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.diskon_nominal != null) ? poToCopy.diskon_nominal : 0 %>" onfocus="this.select()">
+                    <label for="diskon_nominal" class="text-muted small fw-bold m-0">Diskon (Rp):</label>
+                    <input type="number" class="form-control form-control-sm text-end" style="width: 140px;" name="diskon_nominal" id="diskon_nominal" min="0" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.diskon_nominal != null) ? poToCopy.diskon_nominal : 0 %>" aria-label="Nominal Diskon Rupiah" onfocus="this.select()">
                   </div>
                   <hr class="my-2">
                   <div class="d-flex justify-content-between align-items-center fs-5 fw-bold text-success">
@@ -587,23 +587,23 @@ Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Ter
           <span class="row-num-badge">${tbody.children.length + 1}</span>
         </td>
         <td>
-          <input type="text" class="form-control form-control-sm fw-semibold" name="item_nama_${itemIndex}" value="${kovEscAttr(nameVal)}" placeholder="Nama & Kode Barang" required>
+          <input type="text" class="form-control form-control-sm fw-semibold" name="item_nama_${itemIndex}" value="${kovEscAttr(nameVal)}" aria-label="Nama dan Kode Barang baris ${itemIndex}" placeholder="Nama & Kode Barang" required>
         </td>
         <td>
-          <input type="text" class="form-control form-control-sm" name="item_spec_${itemIndex}" value="${kovEscAttr(specVal)}" placeholder="Spesifikasi Detail (opsional)">
+          <input type="text" class="form-control form-control-sm" name="item_spec_${itemIndex}" value="${kovEscAttr(specVal)}" aria-label="Spesifikasi Detail baris ${itemIndex}" placeholder="Spesifikasi Detail (opsional)">
         </td>
         <td>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-sm item-qty text-center" name="item_qty_${itemIndex}" value="${kovEscAttr(qtyVal || 1)}" placeholder="1" required autocomplete="off">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-sm item-qty text-center" name="item_qty_${itemIndex}" value="${kovEscAttr(qtyVal || 1)}" aria-label="Kuantitas baris ${itemIndex}" placeholder="1" required autocomplete="off">
         </td>
         <td>
-          <input type="text" list="satuanList" class="form-control form-control-sm item-satuan text-center" name="item_satuan_${itemIndex}" value="${kovEscAttr(satuanVal)}" placeholder="PCS" required onfocus="this.select()">
+          <input type="text" list="satuanList" class="form-control form-control-sm item-satuan text-center" name="item_satuan_${itemIndex}" value="${kovEscAttr(satuanVal)}" aria-label="Satuan baris ${itemIndex}" placeholder="PCS" required onfocus="this.select()">
         </td>
         <td>
-          <input type="number" class="form-control form-control-sm item-harga text-end" name="item_harga_${itemIndex}" min="0" step="1" value="${kovEscAttr(hargaVal)}" required onfocus="this.select()" autocomplete="off">
+          <input type="number" class="form-control form-control-sm item-harga text-end" name="item_harga_${itemIndex}" min="0" step="1" value="${kovEscAttr(hargaVal)}" aria-label="Harga satuan baris ${itemIndex}" required onfocus="this.select()" autocomplete="off">
         </td>
         <td class="text-end fw-bold text-success font-monospace item-total-lbl">Rp 0</td>
         <td class="text-center pe-3">
-          <button type="button" class="btn btn-outline-danger btn-sm rounded-circle py-0 px-2" onclick="removeRow(${itemIndex})" title="Hapus baris">
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-circle py-0 px-2" onclick="removeRow(${itemIndex})" title="Hapus baris" aria-label="Hapus baris item ${itemIndex}">
             &times;
           </button>
         </td>

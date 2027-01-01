@@ -12,6 +12,7 @@ const { normalizeDateToIso } = require('../utils/dateFormatter');
 const { pushEmployeeProfileToAttendApp } = require('./attendAppSyncService');
 const { getDayColumnForDate, resolveShiftForEmployee } = require('./attendanceRecapService');
 const { resolveRecapDateRange } = require('./attendanceSummaryService');
+const { isDummyOrTestOutlet, normalizeOutletName } = require('./outletRegistry');
 
 const SELFIE_DIR = path.join(__dirname, '..', 'storage', 'selfies');
 const OTA_BUNDLES_DIR = path.join(__dirname, '..', 'public', 'ota-bundles');
@@ -1403,7 +1404,9 @@ function listSelfieLogsForValidation({
   }
 
   const outlets = getKovWhimsOutletsGeo();
-  const cleanOutlet = String(outlet || '').trim().toLowerCase();
+  const cleanOutletRaw = String(outlet || '').trim();
+  const cleanOutlet = cleanOutletRaw.toLowerCase();
+  const canonFilterOutlet = cleanOutletRaw ? (normalizeOutletName(cleanOutletRaw) || cleanOutletRaw).toLowerCase() : '';
   const cleanDiv = String(divisi || '').trim().toLowerCase();
   const cleanEmpId = employeeId ? Number(employeeId) : null;
   const cleanValStatus = String(validationStatus || '').trim().toLowerCase();
@@ -1413,7 +1416,12 @@ function listSelfieLogsForValidation({
   const enriched = rawRows.map((r) => {
     const empId = r.matched_emp_id || r.employee_id || r.u_emp_id || null;
     const empNo = r.emp_no_resmi || r.employee_no || r.u_emp_no || '';
-    const empOutlet = r.emp_outlet_resmi || r.outlet || r.u_outlet || '';
+    const rawEmpOutlet = r.emp_outlet_resmi || r.outlet || r.u_outlet || '';
+    const empOutlet = isDummyOrTestOutlet(rawEmpOutlet) ? '' : (normalizeOutletName(rawEmpOutlet) || rawEmpOutlet);
+    const rawSelfieOutlet = r.outlet || empOutlet || '';
+    const displayOutlet = isDummyOrTestOutlet(rawSelfieOutlet)
+      ? '-'
+      : (normalizeOutletName(rawSelfieOutlet) || rawSelfieOutlet || '-');
     const divisiVal = r.emp_divisi_resmi || r.divisi || '';
     const namaResmi = r.emp_nama_resmi || r.nama_karyawan || r.username || 'Karyawan';
 
@@ -1454,7 +1462,7 @@ function listSelfieLogsForValidation({
       employee_no: empNo,
       nama_karyawan: namaResmi,
       nama_resmi: namaResmi,
-      outlet: r.outlet || empOutlet || '-',
+      outlet: displayOutlet,
       expected_outlet: empOutlet,
       divisi: divisiVal,
       jabatan: r.emp_jabatan_resmi || '',
@@ -1474,8 +1482,13 @@ function listSelfieLogsForValidation({
 
   // Base dimension filtering (outlet, divisi, employeeId, search) before counting tabs
   const baseFiltered = enriched.filter((r) => {
-    if (cleanOutlet && String(r.outlet || '').toLowerCase() !== cleanOutlet && String(r.expected_outlet || '').toLowerCase() !== cleanOutlet) {
-      return false;
+    if (cleanOutlet) {
+      const rOut = String(r.outlet || '').toLowerCase();
+      const rExp = String(r.expected_outlet || '').toLowerCase();
+      const rOutCanon = (normalizeOutletName(r.outlet) || r.outlet || '').toLowerCase();
+      if (rOut !== cleanOutlet && rExp !== cleanOutlet && rOutCanon !== canonFilterOutlet && rExp !== canonFilterOutlet) {
+        return false;
+      }
     }
     if (cleanDiv && (String(r.divisi || '').toLowerCase() || '__unlinked__') !== cleanDiv) return false;
     if (cleanEmpId && Number(r.employee_id) !== cleanEmpId) return false;
@@ -1494,7 +1507,9 @@ function listSelfieLogsForValidation({
     within_radius: baseFiltered.filter((r) => r.within_radius === 1).length,
     outside_radius: baseFiltered.filter((r) => r.within_radius === 0).length,
     no_gps: baseFiltered.filter((r) => r.within_radius === null).length,
-    pending_within_radius: baseFiltered.filter((r) => r.validation_status === 'Pending' && r.within_radius === 1).length
+    pending_within_radius: baseFiltered.filter((r) => r.validation_status === 'Pending' && r.within_radius === 1).length,
+    pending_outside_radius: baseFiltered.filter((r) => r.validation_status === 'Pending' && r.within_radius === 0).length,
+    pending_no_gps: baseFiltered.filter((r) => r.validation_status === 'Pending' && r.within_radius === null).length
   };
 
   const finalRows = baseFiltered.filter((r) => {

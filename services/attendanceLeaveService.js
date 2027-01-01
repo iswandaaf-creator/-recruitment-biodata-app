@@ -17,6 +17,11 @@ const { buildAutoAttendanceRecap } = require('./attendanceRecapService');
 const { resolveRecapDateRange, buildRecapAggregations } = require('./attendanceSummaryService');
 const { findMatchingEmployee } = require('./selfieAttendanceService');
 const { dispatchRoleEvent } = require('./webNotificationService');
+const {
+  isDummyOrTestOutlet,
+  normalizeOutletName,
+  getCanonicalOutletsList
+} = require('./outletRegistry');
 
 const ALLOWED_PERMISSION_TYPES = new Set([
   'Sakit',
@@ -633,9 +638,15 @@ function getUnifiedAutoAttendanceRecap({
   const { startDate: effectiveStart, endDate: cleanEnd } = resolveRecapDateRange({ startDate, endDate, month, preset });
   const maxDatePlusOne = new Date(Date.parse(`${cleanEnd}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 
-  const employees = db.sqlite.prepare(
-    "SELECT id, employee_no, nama_resmi, raw_name, nama_outlet, divisi, jabatan, company_id FROM attendance_employees WHERE LOWER(COALESCE(nama_outlet, '')) != 'perusahaan 1' ORDER BY nama_outlet ASC, nama_resmi ASC"
+  const rawEmployees = db.sqlite.prepare(
+    "SELECT id, employee_no, nama_resmi, raw_name, nama_outlet, divisi, jabatan, company_id FROM attendance_employees WHERE LOWER(TRIM(COALESCE(employee_no, ''))) != 'r' AND LOWER(TRIM(COALESCE(nama_outlet, ''))) NOT IN ('perusahaan 1', 'divisi 1', 'test') ORDER BY nama_outlet ASC, nama_resmi ASC"
   ).all();
+  const employees = rawEmployees
+    .filter((e) => !e.nama_outlet || !isDummyOrTestOutlet(e.nama_outlet))
+    .map((e) => ({
+      ...e,
+      nama_outlet: e.nama_outlet ? (normalizeOutletName(e.nama_outlet) || e.nama_outlet) : ''
+    }));
   const schedules = db.sqlite.prepare('SELECT * FROM employee_schedules ORDER BY id ASC').all();
   const workingHours = db.sqlite.prepare('SELECT * FROM working_hours ORDER BY id ASC').all();
   const devicePins = db.sqlite.prepare('SELECT device_id, device_pin, employee_id FROM attendance_device_pins').all();
@@ -650,7 +661,10 @@ function getUnifiedAutoAttendanceRecap({
     WHERE substr(l.waktu_absen, 1, 10) BETWEEN ? AND ?
       AND COALESCE(l.merk, '') != 'Selfie GPS'
     ORDER BY l.waktu_absen ASC, l.id ASC
-  `).all(effectiveStart, maxDatePlusOne);
+  `).all(effectiveStart, maxDatePlusOne).map((l) => ({
+    ...l,
+    nama_outlet: isDummyOrTestOutlet(l.nama_outlet) ? '' : (normalizeOutletName(l.nama_outlet) || l.nama_outlet)
+  }));
 
   const selfieRows = db.sqlite.prepare(`
     SELECT s.id, s.user_id, s.username, s.employee_id, s.employee_no, s.nama_karyawan, s.outlet, s.status_absen, s.tanggal, s.waktu,
@@ -667,7 +681,7 @@ function getUnifiedAutoAttendanceRecap({
     id: `selfie-${s.id}`,
     selfie_id: s.id,
     device_id: 0,
-    nama_outlet: s.outlet || '',
+    nama_outlet: isDummyOrTestOutlet(s.outlet) ? '' : (normalizeOutletName(s.outlet) || s.outlet || ''),
     merk: 'Selfie GPS',
     employee_no: s.employee_no || `USR-${s.user_id || s.id}`,
     employee_id: s.employee_id || s.user_emp_id || null,
@@ -714,7 +728,9 @@ function getUnifiedAutoAttendanceRecap({
     toleranceMinutes: 3
   });
 
-  const cleanOutlet = String(outlet || '').trim().toLowerCase();
+  const cleanOutletRaw = String(outlet || '').trim();
+  const cleanOutlet = cleanOutletRaw.toLowerCase();
+  const canonOutletFilter = cleanOutletRaw ? (normalizeOutletName(cleanOutletRaw) || cleanOutletRaw).toLowerCase() : '';
   const cleanDiv = String(divisi || '').trim().toLowerCase();
   const cleanEmpId = employeeId ? Number(employeeId) : null;
   const cleanMerk = String(merk || '').trim().toLowerCase();
@@ -723,7 +739,11 @@ function getUnifiedAutoAttendanceRecap({
 
   const filtered = recap.rows.filter((r) => {
     if (r.tanggal < effectiveStart || r.tanggal > cleanEnd) return false;
-    if (cleanOutlet && String(r.nama_outlet || '').toLowerCase() !== cleanOutlet) return false;
+    if (cleanOutlet) {
+      const rOut = String(r.nama_outlet || '').toLowerCase();
+      const rOutCanon = (normalizeOutletName(r.nama_outlet) || r.nama_outlet || '').toLowerCase();
+      if (rOut !== cleanOutlet && rOut !== canonOutletFilter && rOutCanon !== canonOutletFilter) return false;
+    }
     if (cleanDiv) {
       const rDiv = (r.divisi || '__unlinked__').toLowerCase();
       if (rDiv !== cleanDiv) return false;
@@ -789,11 +809,12 @@ function getUnifiedAutoAttendanceRecap({
       .map(e => String(e.divisi || '').trim())
       .filter(d => d && d.toLowerCase() !== 'divisi 1')
   );
-  const outletsSet = new Set(
-    employees
-      .map(e => String(e.nama_outlet || '').trim())
-      .filter(o => o && o.toLowerCase() !== 'perusahaan 1')
-  );
+  const outletsSet = new Set([
+    ...getCanonicalOutletsList(),
+    ...employees
+      .map(e => normalizeOutletName(e.nama_outlet) || String(e.nama_outlet || '').trim())
+      .filter(o => o && !isDummyOrTestOutlet(o))
+  ]);
 
   return {
     startDate: effectiveStart,

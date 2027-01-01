@@ -38,6 +38,13 @@ const { generateITPDF } = require('./utils/itPdfGenerator');
 const { formatDate, formatDateTime, normalizeDateToIso } = require('./utils/dateFormatter');
 const { safeCompare, safeJsonParse, isSafeImg, safeHttpUrl, encryptSecret, assertSafeDeviceHost, detectFileKind } = require('./utils/securityHelpers');
 const { validateCandidateSubmission } = require('./utils/candidateValidation');
+const {
+  detectCanonicalOutletFromText,
+  normalizeOutletName,
+  getCanonicalOutletsList,
+  isDummyOrTestOutlet,
+  getWibDateStr
+} = require('./services/outletRegistry');
 const SqliteSessionStore = require('./services/sqliteSessionStore');
 const fs = require('fs');
 const multer = require('multer');
@@ -1597,17 +1604,7 @@ function mapITCategory(name = '', spec = '') {
 }
 
 function detectOutlet(lokasi = '', unitKerja = '', perihal = '') {
-  const text = (lokasi + ' ' + unitKerja + ' ' + perihal).toLowerCase();
-  if (text.includes('pekalongan')) return 'Outlet Pekalongan';
-  if (text.includes('rinjani')) return 'Outlet Rinjani';
-  if (text.includes('ngaliyan')) return 'Outlet Ngaliyan';
-  if (text.includes('purwokerto')) return 'Outlet Purwokerto';
-  if (text.includes('solo')) return 'Outlet Solo';
-  if (text.includes('lab')) return 'KOV Lab Semarang';
-  if (unitKerja && !unitKerja.toUpperCase().includes('SUMBER CITA INDONESIA')) {
-    return unitKerja.trim();
-  }
-  return 'Kantor Pusat Semarang';
+  return detectCanonicalOutletFromText(lokasi, unitKerja, perihal);
 }
 
 function syncPOToITExpenses(po, poId, cb = () => {}) {
@@ -1748,7 +1745,9 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
   db.all(sql, params, async (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');
 
-    const expenses = (rows || []).map(row => {
+    const expenses = (rows || [])
+      .filter(row => !String(row.no_transaksi || '').startsWith('PO/TEST/'))
+      .map(row => {
       let parsedItems = [];
       if (row.items_json) {
         try {
@@ -1767,8 +1766,10 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
           subtotal: Number(row.total_biaya || 0)
         }];
       }
+      const normOutlet = normalizeOutletName(row.unit_outlet) || 'KOV Koffie Sula / Holding';
       return {
         ...row,
+        unit_outlet: normOutlet,
         parsedItems
       };
     });
@@ -1776,9 +1777,12 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
     let totalPengeluaran = 0;
     let pengeluaranBulanIni = 0;
     let totalPending = 0;
-    const currentYearMonth = new Date().toISOString().slice(0, 7); // 'YYYY-MM'
+    const currentYearMonth = getWibDateStr(0).slice(0, 7); // 'YYYY-MM' in WIB
 
     const outletStats = {};
+    for (const cName of getCanonicalOutletsList()) {
+      outletStats[cName] = { count: 0, total: 0 };
+    }
     const kategoriStats = {};
 
     expenses.forEach(item => {
@@ -1792,7 +1796,7 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
       }
 
       // Outlet stats
-      const outlet = item.unit_outlet || 'Kantor Pusat Semarang';
+      const outlet = item.unit_outlet || 'KOV Koffie Sula / Holding';
       if (!outletStats[outlet]) {
         outletStats[outlet] = { count: 0, total: 0 };
       }
@@ -1838,7 +1842,7 @@ app.get('/admin/it', requireAuth, requireITAuth, (req, res) => {
       totalPending,
       outletStats,
       kategoriStats,
-      outletList: Object.keys(outletStats),
+      outletList: getCanonicalOutletsList(),
       vendorList,
       hasGeminiKey: !!(geminiKey && geminiKey.trim() !== ''),
       geminiKeyPreview: geminiKey ? (geminiKey.slice(0, 6) + '...' + geminiKey.slice(-4)) : '',
@@ -2416,11 +2420,76 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                   (mapErr, employeeMappings) => {
                     db.all('SELECT id, nama_lengkap, divisi, posisi_dilamar FROM candidates ORDER BY id DESC LIMIT 200', [], (candErr, candidatesList) => {
                       const canManageRemarks = canManageAttendanceRemarks(req.session.user);
+                      const canonicalOutlets = getCanonicalOutletsList();
+                      const mergedOutletSumMap = new Map();
+                      for (const oName of canonicalOutlets) {
+                        mergedOutletSumMap.set(oName, {
+                          nama_outlet: oName,
+                          merkSet: new Set(),
+                          total_tap: 0,
+                          total_karyawan: 0,
+                          total_checkin: 0,
+                          total_checkout: 0,
+                          tap_terakhir: ''
+                        });
+                      }
+                      for (const row of (outletSummary || [])) {
+                        if (isDummyOrTestOutlet(row.nama_outlet)) continue;
+                        const canonName = normalizeOutletName(row.nama_outlet);
+                        if (!canonName) continue;
+                        if (!mergedOutletSumMap.has(canonName)) {
+                          mergedOutletSumMap.set(canonName, {
+                            nama_outlet: canonName,
+                            merkSet: new Set(),
+                            total_tap: 0,
+                            total_karyawan: 0,
+                            total_checkin: 0,
+                            total_checkout: 0,
+                            tap_terakhir: ''
+                          });
+                        }
+                        const m = mergedOutletSumMap.get(canonName);
+                        if (row.merk) m.merkSet.add(row.merk);
+                        m.total_tap += Number(row.total_tap || 0);
+                        m.total_karyawan += Number(row.total_karyawan || 0);
+                        m.total_checkin += Number(row.total_checkin || 0);
+                        m.total_checkout += Number(row.total_checkout || 0);
+                        if (row.tap_terakhir && (!m.tap_terakhir || row.tap_terakhir > m.tap_terakhir)) {
+                          m.tap_terakhir = row.tap_terakhir;
+                        }
+                      }
+                      const canonicalOutletSummary = Array.from(mergedOutletSumMap.values())
+                        .map((m) => ({
+                          nama_outlet: m.nama_outlet,
+                          merk: Array.from(m.merkSet).join(' / ') || 'Mesin',
+                          total_tap: m.total_tap,
+                          total_karyawan: m.total_karyawan,
+                          total_checkin: m.total_checkin,
+                          total_checkout: m.total_checkout,
+                          tap_terakhir: m.tap_terakhir
+                        }))
+                        .sort((a, b) => (b.tap_terakhir || '').localeCompare(a.tap_terakhir || '') || b.total_tap - a.total_tap);
+
+                      const cleanLogs = (logs || []).map((l) => ({
+                        ...l,
+                        nama_outlet: normalizeOutletName(l.nama_outlet) || l.nama_outlet
+                      }));
+                      const cleanDevices = (devices || []).map((d) => ({
+                        ...d,
+                        nama_outlet: normalizeOutletName(d.nama_outlet) || d.nama_outlet
+                      }));
+                      const cleanMappings = (employeeMappings || [])
+                        .filter((m) => !isDummyOrTestOutlet(m.nama_outlet))
+                        .map((m) => ({
+                          ...m,
+                          nama_outlet: normalizeOutletName(m.nama_outlet) || m.nama_outlet
+                        }));
+
                       res.render('absensi_admin', {
                         user: req.session.user,
-                        devices: devices || [],
-                        logs: logs || [],
-                        outletSummary: (outletSummary || []).filter(o => String(o.nama_outlet || '').toLowerCase() !== 'perusahaan 1'),
+                        devices: cleanDevices,
+                        logs: cleanLogs,
+                        outletSummary: canonicalOutletSummary,
                         dailyRecap,
                         recapSummary: recapData.summary || {},
                         recapAggregations: recapData.aggregations || {},
@@ -2436,9 +2505,9 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                         selfieValidationSummary: selfieValidation.summary || {},
                         canManageRemarks,
                         remarkOptions: [...ALLOWED_OVERRIDE_REMARKS],
-                        employeeMappings: employeeMappings || [],
+                        employeeMappings: cleanMappings,
                         candidatesList: candidatesList || [],
-                        outlets: (companies || []).map(c => c.nama_outlet).filter(o => String(o || '').toLowerCase() !== 'perusahaan 1'),
+                        outlets: canonicalOutlets,
                         activeTab: req.query.tab || 'tabDaily',
                         autoSyncMinutes: 1,
                         success: req.query.success || null,

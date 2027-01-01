@@ -5,6 +5,7 @@
  * and builds unified 360-degree employee payloads for interactive HR drawers.
  */
 const { cleanScheduleShiftName, resolveShiftForEmployee } = require('./attendanceRecapService');
+const { normalizeOutletName, isDummyOrTestOutlet, getWibWeekdayKey } = require('./outletRegistry');
 
 const DAY_COLS = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
 const DAY_LABELS = {
@@ -131,9 +132,7 @@ function cleanBonusCellSummary(rawCell = '') {
 }
 
 function getTodayWibColumn() {
-  const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const dayIdx = nowWib.getUTCDay();
-  return ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'][dayIdx] || 'senin';
+  return getWibWeekdayKey();
 }
 
 function computeEmployeeCompleteness(emp) {
@@ -189,8 +188,9 @@ function deduplicateWorkingHoursCatalog(workingHours = []) {
     const kode = cleanVal(w.kode, '');
     const jamMasuk = cleanVal(w.jam_masuk, '—');
     const jamPulang = cleanVal(w.jam_pulang, '—');
-    const outlet = cleanVal(w.nama_outlet, 'Semua Outlet');
-    if (isDummyCompanyOrEmployee(outlet)) continue;
+    const rawOutlet = cleanVal(w.nama_outlet, 'Semua Outlet');
+    if (isDummyCompanyOrEmployee(rawOutlet) || isDummyOrTestOutlet(rawOutlet)) continue;
+    const outlet = normalizeOutletName(rawOutlet) || rawOutlet;
     const key = `${outlet.toLowerCase()}::${nama.toLowerCase()}::${jamMasuk}::${jamPulang}`;
     if (!seen.has(key)) {
       seen.set(key, {
@@ -269,19 +269,20 @@ function buildKaryawanWorkspaceData({
   let dummyExcluded = 0;
 
   for (const rawEmp of employees) {
-    const outlet = cleanVal(rawEmp.nama_outlet, 'KOV Group');
+    const rawOutlet = cleanVal(rawEmp.nama_outlet, 'KOV Group');
     const nama = cleanVal(rawEmp.nama_resmi || rawEmp.raw_name, '');
-    if (isDummyCompanyOrEmployee(outlet, nama)) {
+    if (isDummyCompanyOrEmployee(rawOutlet, nama) || isDummyOrTestOutlet(rawOutlet)) {
       dummyExcluded += 1;
       continue;
     }
+    const outlet = normalizeOutletName(rawOutlet) || rawOutlet;
 
     const snapInfo = (rawEmp.attendapp_id && metaByAttendAppId.get(Number(rawEmp.attendapp_id))) ||
       (rawEmp.employee_no && rawEmp.employee_no !== 'R' && metaByEmpNoOutlet.get(`${outlet.toLowerCase()}::${rawEmp.employee_no}`)) ||
       null;
     const meta = snapInfo?.meta || {};
     const terminationDate = cleanVal(meta.termination || rawEmp.termination_date, '');
-    const isResigned = Boolean(terminationDate) || String(rawEmp.employee_no || '').trim().toUpperCase() === 'R';
+    const isResigned = Boolean(rawEmp.is_resigned) || Boolean(terminationDate) || String(rawEmp.employee_no || '').trim().toUpperCase() === 'R';
 
     const cleanEmp = {
       id: rawEmp.id,
@@ -338,16 +339,16 @@ function buildKaryawanWorkspaceData({
 
   const lookup = buildEmployeeLookup(normalizedEmployees);
 
-  // Build normalized weekly schedules (clean deduplicated DB source only — zero "M M-Morning Saving..." or unlinked ghost rows)
+  // Build normalized weekly schedules (strictly linked to verified employees, 1:1 reconciled, zero orphan ghosts)
   const cleanSchedules = [];
   const seenSchedKeys = new Set();
   let schedPeriodLabel = '';
   for (const s of orderedSchedules) {
     const matchedEmp = s.employee_id ? lookup.byId.get(Number(s.employee_id)) : null;
-    const parsedMeta = parseAttendAppNameMeta(s.employee_name_raw || '');
-    const outlet = cleanVal(matchedEmp?.nama_outlet || s.nama_outlet || parsedMeta.outlet, 'KOV Group');
-    const nama = cleanVal(matchedEmp?.nama_resmi || parsedMeta.nama || s.employee_name_raw, '');
-    if (isDummyCompanyOrEmployee(outlet, nama)) continue;
+    if (!matchedEmp) continue;
+    const outlet = cleanVal(matchedEmp.nama_outlet, '');
+    const nama = cleanVal(matchedEmp.nama_resmi, '');
+    if (!outlet || isDummyCompanyOrEmployee(outlet, nama) || isDummyOrTestOutlet(outlet)) continue;
 
     const days = {};
     let hasAnyDay = false;
@@ -356,24 +357,20 @@ function buildKaryawanWorkspaceData({
       if (cleanedShift) hasAnyDay = true;
       days[d] = cleanedShift || '—';
     }
-    // Skip legacy pre-migration unlinked ghost rows without any shift data
-    if (!matchedEmp && !s.employee_id && !hasAnyDay) continue;
 
-    const dedupKey = matchedEmp
-      ? `emp:${matchedEmp.id}`
-      : (s.employee_id ? `emp:${s.employee_id}` : `name:${outlet.toLowerCase()}::${normMatchKey(nama)}`);
+    const dedupKey = `emp:${matchedEmp.id}`;
     if (seenSchedKeys.has(dedupKey)) continue;
     seenSchedKeys.add(dedupKey);
 
     if (!schedPeriodLabel && s.periode_label) schedPeriodLabel = s.periode_label;
 
     cleanSchedules.push({
-      employee_id: matchedEmp?.id || s.employee_id || null,
-      employee_no: matchedEmp?.employee_no || '',
+      employee_id: matchedEmp.id,
+      employee_no: matchedEmp.employee_no || '',
       nama,
       outlet,
-      divisi: cleanVal(matchedEmp?.divisi || parsedMeta.divisi, 'Operasional'),
-      is_resigned: matchedEmp?.is_resigned || false,
+      divisi: cleanVal(matchedEmp.divisi, 'Operasional'),
+      is_resigned: matchedEmp.is_resigned || false,
       has_any_day: hasAnyDay,
       days
     });
@@ -385,9 +382,9 @@ function buildKaryawanWorkspaceData({
   for (const er of evalRowsRaw) {
     const parsed = parseAttendAppNameMeta(er['Nama'] || '');
     const emp = lookup.resolve(er['Nama'] || '');
-    const outlet = cleanVal(emp?.nama_outlet || parsed.outlet, '');
+    const outlet = normalizeOutletName(cleanVal(emp?.nama_outlet || parsed.outlet, '')) || '';
     const nama = cleanVal(emp?.nama_resmi || parsed.nama || er['Nama'], '');
-    if (!nama || isDummyCompanyOrEmployee(outlet, nama)) continue;
+    if (!nama || isDummyCompanyOrEmployee(outlet, nama) || isDummyOrTestOutlet(outlet)) continue;
     const kehad = cleanEvalKehadiranText(er['Kehadiran']);
     const attitude = cleanVal(er['Attitude'], '—');
     const jobdesc = cleanVal(er['Jobdesc'], '—');
@@ -421,9 +418,9 @@ function buildKaryawanWorkspaceData({
   for (const br of bonusRowsRaw) {
     const parsed = parseAttendAppNameMeta(br['Nama'] || '');
     const emp = lookup.resolve(br['Nama'] || '');
-    const outlet = cleanVal(emp?.nama_outlet || parsed.outlet, '');
+    const outlet = normalizeOutletName(cleanVal(emp?.nama_outlet || parsed.outlet, '')) || '';
     const nama = cleanVal(emp?.nama_resmi || parsed.nama || br['Nama'], '');
-    if (!nama || isDummyCompanyOrEmployee(outlet, nama)) continue;
+    if (!nama || isDummyCompanyOrEmployee(outlet, nama) || isDummyOrTestOutlet(outlet)) continue;
     const prevSum = cleanBonusCellSummary(br[prevMonthCol]);
     const currSum = cleanBonusCellSummary(br[currMonthCol]);
     cleanBonus.push({
@@ -497,6 +494,9 @@ function buildKaryawanWorkspaceData({
   const resignedEmps = normalizedEmployees.filter((e) => e.is_resigned);
   const activeCoreComplete = activeEmps.filter((e) => e.completeness.isComplete).length;
   const activeScheduled = activeEmps.filter((e) => e.has_schedule).length;
+  const activeTodayScheduled = activeEmps.filter((e) => Boolean(e.today_shift)).length;
+  const cleanActiveSchedulesCount = cleanSchedules.filter((s) => !s.is_resigned).length;
+  const cleanPopulatedSchedulesCount = cleanSchedules.filter((s) => !s.is_resigned && s.has_any_day).length;
   const avgCorePct = activeEmps.length
     ? Math.round(activeEmps.reduce((sum, e) => sum + e.completeness.pct, 0) / activeEmps.length)
     : 0;
@@ -541,6 +541,10 @@ function buildKaryawanWorkspaceData({
       active_core_incomplete: Math.max(0, activeEmps.length - activeCoreComplete),
       avg_core_pct: avgCorePct,
       active_scheduled: activeScheduled,
+      active_today_scheduled: activeTodayScheduled,
+      active_unscheduled: Math.max(0, activeEmps.length - activeScheduled),
+      clean_schedules_active: cleanActiveSchedulesCount,
+      clean_schedules_populated: cleanPopulatedSchedulesCount,
       accounts_active: accountsActive,
       accounts_pending: accountsPending,
       bonus_eligible_curr: cleanBonus.filter((b) => b.curr_eligible === true).length,

@@ -225,11 +225,11 @@
                 <div class="row g-2 align-items-center detail-signer-row">
                   <input type="hidden" name="signer_role_key" value="<%= s.role_key || 'custom' %>">
                   <input type="hidden" name="signer_signature" value="<%= s.signature || '' %>">
-                  <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_label" value="<%= s.label || '' %>" placeholder="Label (mis. Mengetahui)"></div>
-                  <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_nama" value="<%= s.nama || '' %>" placeholder="Nama penandatangan"></div>
-                  <div class="col-md-3"><input type="text" class="form-control form-control-sm" name="signer_jabatan" value="<%= s.jabatan || '' %>" placeholder="Jabatan / Divisi"></div>
+                  <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_label" aria-label="Label penandatangan" value="<%= s.label || '' %>" placeholder="Label (mis. Mengetahui)"></div>
+                  <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_nama" aria-label="Nama penandatangan" value="<%= s.nama || '' %>" placeholder="Nama penandatangan"></div>
+                  <div class="col-md-3"><input type="text" class="form-control form-control-sm" name="signer_jabatan" aria-label="Jabatan atau divisi penandatangan" value="<%= s.jabatan || '' %>" placeholder="Jabatan / Divisi"></div>
                   <div class="col-md-1 text-end">
-                    <button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="removeDetailSignerRow(this)" title="Hapus"><i class="fas fa-trash-can"></i></button>
+                    <button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="removeDetailSignerRow(this)" title="Hapus" aria-label="Hapus penandatangan"><i class="fas fa-trash-can" aria-hidden="true"></i></button>
                   </div>
                 </div>
               <% }); %>
@@ -275,11 +275,11 @@
             row.innerHTML = `
               <input type="hidden" name="signer_role_key" value="custom">
               <input type="hidden" name="signer_signature" value="">
-              <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_label" value="Mengetahui" placeholder="Label (mis. Mengetahui)"></div>
-              <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_nama" value="" placeholder="Nama penandatangan"></div>
-              <div class="col-md-3"><input type="text" class="form-control form-control-sm" name="signer_jabatan" value="" placeholder="Jabatan / Divisi"></div>
+              <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_label" aria-label="Label penandatangan" value="Mengetahui" placeholder="Label (mis. Mengetahui)"></div>
+              <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="signer_nama" aria-label="Nama penandatangan" value="" placeholder="Nama penandatangan"></div>
+              <div class="col-md-3"><input type="text" class="form-control form-control-sm" name="signer_jabatan" aria-label="Jabatan atau divisi penandatangan" value="" placeholder="Jabatan / Divisi"></div>
               <div class="col-md-1 text-end">
-                <button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="removeDetailSignerRow(this)" title="Hapus"><i class="fas fa-trash-can"></i></button>
+                <button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="removeDetailSignerRow(this)" title="Hapus" aria-label="Hapus penandatangan"><i class="fas fa-trash-can" aria-hidden="true"></i></button>
               </div>
             `;
             box.appendChild(row);
@@ -508,65 +508,66 @@
             </div>
             <div class="row g-2 mb-2">
               <div class="col-md-6">
-                <label class="form-label small mb-1">Nama Pelapor / Petugas <span class="text-danger">*</span></label>
-                <input type="text" class="form-control form-control-sm" name="nama_pelapor" required placeholder="Nama petugas">
+                <label class="form-label small mb-1" for="lpjPersonNamaPelapor">Nama Pelapor / Petugas <span class="text-danger">*</span></label>
+                <input type="text" id="lpjPersonNamaPelapor" class="form-control form-control-sm" name="nama_pelapor" required placeholder="Nama petugas">
               </div>
               <div class="col-md-6">
-                <label class="form-label small mb-1">Jabatan / Divisi</label>
-                <input type="text" class="form-control form-control-sm" name="jabatan_divisi" placeholder="Jabatan / Divisi">
+                <label class="form-label small mb-1" for="lpjPersonJabatanDivisi">Jabatan / Divisi</label>
+                <input type="text" id="lpjPersonJabatanDivisi" class="form-control form-control-sm" name="jabatan_divisi" placeholder="Jabatan / Divisi">
               </div>
               <div class="col-md-6">
-                <label class="form-label small mb-1">Ringkasan Tugas</label>
-                <input type="text" class="form-control form-control-sm" name="tugas_item" placeholder="Tugas yang dikerjakan">
+                <label class="form-label small mb-1" for="lpjPersonTugasItem">Ringkasan Tugas</label>
+                <input type="text" id="lpjPersonTugasItem" class="form-control form-control-sm" name="tugas_item" placeholder="Tugas yang dikerjakan">
               </div>
               <div class="col-md-6">
-                <label class="form-label small mb-1">Hasil Pelaksanaan</label>
-                <input type="text" class="form-control form-control-sm" name="tugas_hasil" placeholder="Hasil yang dicapai">
+                <label class="form-label small mb-1" for="lpjPersonTugasHasil">Hasil Pelaksanaan</label>
+                <input type="text" id="lpjPersonTugasHasil" class="form-control form-control-sm" name="tugas_hasil" placeholder="Hasil yang dicapai">
                 <div class="mt-2">
-                  <label class="form-label small text-muted mb-1" style="font-size: 11px;">
-                    <i class="fas fa-camera me-1 text-success"></i>Upload Foto Hasil (JPG, PNG, WEBP)
+                  <label class="form-label small text-muted mb-1" style="font-size: 11px;" for="lpjPersonHasilFoto">
+                    <i class="fas fa-camera me-1 text-success" aria-hidden="true"></i>Upload Foto Hasil (JPG, PNG, WEBP)
                   </label>
-                  <input type="file" class="form-control form-control-sm" name="lpj_hasil_foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
+                  <input type="file" id="lpjPersonHasilFoto" class="form-control form-control-sm" name="lpj_hasil_foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
                 </div>
               </div>
               <div class="col-md-6">
-                <label class="form-label small mb-1">Keterangan Bukti / Dokumen Hasil Pelaksanaan</label>
-                <input type="text" class="form-control form-control-sm" name="bukti_dokumen_keterangan" placeholder="Contoh: Terlampir foto dokumentasi & berita acara serah terima">
+                <label class="form-label small mb-1" for="lpjPersonBuktiKet">Keterangan Bukti / Dokumen Hasil Pelaksanaan</label>
+                <input type="text" id="lpjPersonBuktiKet" class="form-control form-control-sm" name="bukti_dokumen_keterangan" placeholder="Contoh: Terlampir foto dokumentasi & berita acara serah terima">
               </div>
               <div class="col-md-6">
-                <label class="form-label small mb-1">Link Bukti / Cloud (Opsional)</label>
-                <input type="url" class="form-control form-control-sm" name="bukti_dokumen_link" placeholder="https://drive.google.com/...">
+                <label class="form-label small mb-1" for="lpjPersonBuktiLink">Link Bukti / Cloud (Opsional)</label>
+                <input type="url" id="lpjPersonBuktiLink" class="form-control form-control-sm" name="bukti_dokumen_link" placeholder="https://drive.google.com/...">
               </div>
             </div>
             <div class="row g-2 mt-1 pt-2 border-top">
               <div class="col-6 col-md-2">
-                <label class="form-label small mb-1">Hari Dinas</label>
-                <input type="number" class="form-control form-control-sm" name="uang_dinas_hari" value="1" min="0">
+                <label class="form-label small mb-1" for="lpjPersonDinasHari">Hari Dinas</label>
+                <input type="number" id="lpjPersonDinasHari" class="form-control form-control-sm" name="uang_dinas_hari" value="1" min="0">
               </div>
               <div class="col-6 col-md-2">
-                <label class="form-label small mb-1">Malam Inap</label>
-                <input type="number" class="form-control form-control-sm" name="uang_menginap_malam" value="0" min="0">
+                <label class="form-label small mb-1" for="lpjPersonInapMalam">Malam Inap</label>
+                <input type="number" id="lpjPersonInapMalam" class="form-control form-control-sm" name="uang_menginap_malam" value="0" min="0">
               </div>
               <div class="col-4 col-md-3">
-                <label class="form-label small mb-1">Transport (Rp)</label>
-                <input type="number" class="form-control form-control-sm" name="biaya_transportasi" value="0" min="0">
+                <label class="form-label small mb-1" for="lpjPersonBiayaTrans">Transport (Rp)</label>
+                <input type="number" id="lpjPersonBiayaTrans" class="form-control form-control-sm" name="biaya_transportasi" value="0" min="0">
                 <div class="mt-1">
-                  <label class="form-label small text-muted mb-1" style="font-size: 11.5px;">
-                    <i class="fas fa-camera me-1 text-success"></i>Foto Bukti (bensin, tol, tiket)
+                  <label class="form-label small text-muted mb-1" style="font-size: 11.5px;" for="lpjPersonBuktiFiles">
+                    <i class="fas fa-camera me-1 text-success" aria-hidden="true"></i>Foto Bukti (bensin, tol, tiket)
                   </label>
-                  <input type="file" class="form-control form-control-sm" name="lpj_bukti_files" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple>
+                  <input type="file" id="lpjPersonBuktiFiles" class="form-control form-control-sm" name="lpj_bukti_files" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple>
                 </div>
               </div>
               <div class="col-4 col-md-3">
-                <label class="form-label small mb-1">Penginapan (Rp)</label>
-                <input type="number" class="form-control form-control-sm" name="biaya_penginapan" value="0" min="0">
+                <label class="form-label small mb-1" for="lpjPersonBiayaInap">Penginapan (Rp)</label>
+                <input type="number" id="lpjPersonBiayaInap" class="form-control form-control-sm" name="biaya_penginapan" value="0" min="0">
               </div>
               <div class="col-4 col-md-2">
-                <label class="form-label small mb-1">Lainnya (Rp)</label>
-                <input type="number" class="form-control form-control-sm" name="biaya_lainnya" value="0" min="0">
+                <label class="form-label small mb-1" for="lpjPersonBiayaLain">Lainnya (Rp)</label>
+                <input type="number" id="lpjPersonBiayaLain" class="form-control form-control-sm" name="biaya_lainnya" value="0" min="0">
               </div>
               <div class="col-md-8">
-                <input type="text" class="form-control form-control-sm" name="keterangan_biaya_lain" placeholder="Keterangan biaya lain (opsional)">
+                <label for="lpjPersonKetLain" class="visually-hidden">Keterangan biaya lain</label>
+                <input type="text" id="lpjPersonKetLain" class="form-control form-control-sm" name="keterangan_biaya_lain" aria-label="Keterangan biaya lain" placeholder="Keterangan biaya lain (opsional)">
               </div>
               <div class="col-md-4 text-end">
                 <button type="submit" class="btn-kov-primary btn-kov-sm w-100">
@@ -702,56 +703,56 @@
           <h6 class="fw-bold text-dark mb-3"><i class="fas fa-coins text-primary me-2"></i>Update / Input Rincian LPJ Biaya</h6>
           <div class="row g-3">
             <div class="col-md-3">
-              <label class="kov-label small">Tgl Berangkat Realisasi (dd/mm/yyyy):</label>
+              <label class="kov-label small" for="realisasiTglBerangkat">Tgl Berangkat Realisasi (dd/mm/yyyy):</label>
               <div class="input-group kov-dmy-group">
                 <% const dispTglBerangkat = formatDate(item.realisasi_tgl_berangkat || item.tanggal_berangkat); %>
-                <input type="text" class="form-control kov-dmy-input" name="realisasi_tgl_berangkat" value="<%= dispTglBerangkat === '-' ? '' : dispTglBerangkat %>" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
-                <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="text" id="realisasiTglBerangkat" class="form-control kov-dmy-input" name="realisasi_tgl_berangkat" value="<%= dispTglBerangkat === '-' ? '' : dispTglBerangkat %>" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal" aria-label="Pilih tanggal berangkat"><i class="fas fa-calendar-alt" aria-hidden="true"></i></button>
                 <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
               </div>
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Jam Berangkat:</label>
-              <input type="time" class="form-control" name="realisasi_jam_berangkat" value="<%= item.realisasi_jam_berangkat || '08:00' %>">
+              <label class="kov-label small" for="realisasiJamBerangkat">Jam Berangkat:</label>
+              <input type="time" id="realisasiJamBerangkat" class="form-control" name="realisasi_jam_berangkat" value="<%= item.realisasi_jam_berangkat || '08:00' %>">
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Tgl Kembali Realisasi (dd/mm/yyyy):</label>
+              <label class="kov-label small" for="realisasiTglKembali">Tgl Kembali Realisasi (dd/mm/yyyy):</label>
               <div class="input-group kov-dmy-group">
                 <% const dispTglKembali = formatDate(item.realisasi_tgl_kembali || item.tanggal_kembali); %>
-                <input type="text" class="form-control kov-dmy-input" name="realisasi_tgl_kembali" value="<%= dispTglKembali === '-' ? '' : dispTglKembali %>" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
-                <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal"><i class="fas fa-calendar-alt"></i></button>
+                <input type="text" id="realisasiTglKembali" class="form-control kov-dmy-input" name="realisasi_tgl_kembali" value="<%= dispTglKembali === '-' ? '' : dispTglKembali %>" placeholder="dd/mm/yyyy" maxlength="10" inputmode="numeric" autocomplete="off">
+                <button type="button" class="btn btn-outline-secondary kov-dmy-picker-btn" tabindex="-1" title="Pilih tanggal" aria-label="Pilih tanggal kembali"><i class="fas fa-calendar-alt" aria-hidden="true"></i></button>
                 <input type="date" class="kov-dmy-native" tabindex="-1" aria-hidden="true">
               </div>
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Jam Kembali:</label>
-              <input type="time" class="form-control" name="realisasi_jam_kembali" value="<%= item.realisasi_jam_kembali || '18:00' %>">
+              <label class="kov-label small" for="realisasiJamKembali">Jam Kembali:</label>
+              <input type="time" id="realisasiJamKembali" class="form-control" name="realisasi_jam_kembali" value="<%= item.realisasi_jam_kembali || '18:00' %>">
             </div>
 
             <div class="col-md-3">
-              <label class="kov-label small">Jumlah Hari (Uang Dinas Rp 50k):</label>
-              <input type="number" class="form-control" name="uang_dinas_hari" value="<%= item.uang_dinas_hari || item.realisasi_jumlah_hari || 1 %>">
+              <label class="kov-label small" for="realisasiDinasHari">Jumlah Hari (Uang Dinas Rp 50k):</label>
+              <input type="number" id="realisasiDinasHari" class="form-control" name="uang_dinas_hari" value="<%= item.uang_dinas_hari || item.realisasi_jumlah_hari || 1 %>">
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Jumlah Malam (Uang Inap Rp 25k):</label>
-              <input type="number" class="form-control" name="uang_menginap_malam" value="<%= item.uang_menginap_malam || 0 %>">
+              <label class="kov-label small" for="realisasiInapMalam">Jumlah Malam (Uang Inap Rp 25k):</label>
+              <input type="number" id="realisasiInapMalam" class="form-control" name="uang_menginap_malam" value="<%= item.uang_menginap_malam || 0 %>">
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Transportasi (Rp):</label>
-              <input type="number" class="form-control" name="biaya_transportasi" value="<%= item.biaya_transportasi || 0 %>">
+              <label class="kov-label small" for="realisasiBiayaTrans">Transportasi (Rp):</label>
+              <input type="number" id="realisasiBiayaTrans" class="form-control" name="biaya_transportasi" value="<%= item.biaya_transportasi || 0 %>">
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Penginapan / Hotel (Rp):</label>
-              <input type="number" class="form-control" name="biaya_penginapan" value="<%= item.biaya_penginapan || 0 %>">
+              <label class="kov-label small" for="realisasiBiayaInap">Penginapan / Hotel (Rp):</label>
+              <input type="number" id="realisasiBiayaInap" class="form-control" name="biaya_penginapan" value="<%= item.biaya_penginapan || 0 %>">
             </div>
 
             <div class="col-md-6">
-              <label class="kov-label small">Keterangan Biaya Lainnya:</label>
-              <input type="text" class="form-control" name="keterangan_biaya_lain" value="<%= item.keterangan_biaya_lain || '' %>" placeholder="Parkir, tol, dll">
+              <label class="kov-label small" for="realisasiKetLain">Keterangan Biaya Lainnya:</label>
+              <input type="text" id="realisasiKetLain" class="form-control" name="keterangan_biaya_lain" value="<%= item.keterangan_biaya_lain || '' %>" placeholder="Parkir, tol, dll">
             </div>
             <div class="col-md-3">
-              <label class="kov-label small">Biaya Lainnya (Rp):</label>
-              <input type="number" class="form-control" name="biaya_lainnya" value="<%= item.biaya_lainnya || 0 %>">
+              <label class="kov-label small" for="realisasiBiayaLain">Biaya Lainnya (Rp):</label>
+              <input type="number" id="realisasiBiayaLain" class="form-control" name="biaya_lainnya" value="<%= item.biaya_lainnya || 0 %>">
             </div>
             <div class="col-md-3">
               <label class="kov-label small" for="status-lpj">Status LPJ:</label>
@@ -762,10 +763,10 @@
               </select>
             </div>
             <div class="col-md-12">
-              <label class="kov-label small">Bukti Dokumen / Catatan Hasil Tugas:</label>
-              <input type="text" class="form-control mb-2" name="bukti_dokumen_keterangan" value="<%= item.bukti_dokumen_keterangan || '' %>" placeholder="Keterangan dokumen hasil penugasan...">
-              <label class="kov-label small">Upload Foto / Bukti Dokumen (JPG, PNG, WEBP, PDF — bisa lebih dari 1 file):</label>
-              <input type="file" class="form-control" name="lpj_bukti_files" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple>
+              <label class="kov-label small" for="realisasiBuktiKet">Bukti Dokumen / Catatan Hasil Tugas:</label>
+              <input type="text" id="realisasiBuktiKet" class="form-control mb-2" name="bukti_dokumen_keterangan" value="<%= item.bukti_dokumen_keterangan || '' %>" placeholder="Keterangan dokumen hasil penugasan...">
+              <label class="kov-label small" for="realisasiBuktiFiles">Upload Foto / Bukti Dokumen (JPG, PNG, WEBP, PDF — bisa lebih dari 1 file):</label>
+              <input type="file" id="realisasiBuktiFiles" class="form-control" name="lpj_bukti_files" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple>
             </div>
           </div>
 

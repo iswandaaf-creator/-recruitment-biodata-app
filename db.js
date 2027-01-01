@@ -733,10 +733,21 @@ db.serialize(() => {
             for (const c of initialCompanies) {
               stmt.run(c.nama_outlet, c.nama_perusahaan, c.alamat, c.is_holding, c.telepon, c.email);
             }
-            console.log('[DATABASE] Berhasil memasukkan 8 master data outlet & perusahaan.');
+            console.log('[DATABASE] Berhasil memasukkan master data outlet & perusahaan.');
           } catch (insertErr) {
             console.error('[DATABASE ERROR] Gagal melakukan seeder companies:', insertErr);
           }
+        }
+        try {
+          const hasYard = sqlite.prepare("SELECT id FROM companies WHERE LOWER(TRIM(nama_outlet)) = 'kov yard' LIMIT 1").get();
+          if (!hasYard) {
+            sqlite.prepare(`
+              INSERT INTO companies (nama_outlet, nama_perusahaan, alamat, is_holding, telepon, email, status, brand)
+              VALUES ('KOV YARD', 'KOV Group Solo (KOV Yard)', 'Jl. Dr. Rajiman, Kemlayan, Kec. Serengan, Kota Surakarta, Jawa Tengah 57152', 0, '', 'yard@kovgroups.com', 'Aktif', 'KOV')
+            `).run();
+          }
+        } catch (yardErr) {
+          console.warn('[DATABASE] Seeder KOV YARD warning:', yardErr.message);
         }
       });
     }
@@ -908,6 +919,8 @@ db.serialize(() => {
       `ALTER TABLE attendance_employees ADD COLUMN tanggal_lahir TEXT DEFAULT ''`,
       `ALTER TABLE attendance_employees ADD COLUMN tgl_gajian INTEGER DEFAULT 25`,
       `ALTER TABLE attendance_employees ADD COLUMN profile_updated_at DATETIME DEFAULT NULL`,
+      `ALTER TABLE attendance_employees ADD COLUMN is_resigned INTEGER DEFAULT 0`,
+      `ALTER TABLE attendance_employees ADD COLUMN termination_date TEXT DEFAULT ''`,
       `ALTER TABLE attendance_devices ADD COLUMN company_id INTEGER DEFAULT NULL`,
       `ALTER TABLE attendance_logs ADD COLUMN employee_id INTEGER DEFAULT NULL`,
       `ALTER TABLE attendance_logs ADD COLUMN company_id INTEGER DEFAULT NULL`

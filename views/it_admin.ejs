@@ -270,8 +270,7 @@
         </div>
 
     <% 
-      const defaultOutlets = ['Kantor Pusat Semarang', 'KOV Lab Semarang', 'Outlet Pekalongan', 'Outlet Rinjani', 'Outlet Semarang', 'Outlet Ngaliyan', 'Outlet Purwokerto', 'Outlet Solo'];
-      const allOutletKeys = Array.from(new Set([...defaultOutlets, ...(outletList || [])]));
+      const allOutletKeys = Array.isArray(outletList) ? outletList : [];
     %>
 
     <!-- Unified Filter, Outlet Tabs & Action Card -->
@@ -554,9 +553,9 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="modal-header pigment-celadon py-3 px-4">
             <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2">
-              <i class="fas fa-cart-plus text-success"></i>Catat Belanja Baru (Multi-Item per Outlet)
+              <i class="fas fa-cart-plus text-success" aria-hidden="true"></i>Catat Belanja Baru (Multi-Item per Outlet)
             </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <div class="modal-body p-4">
             
@@ -581,8 +580,8 @@
               <div class="row g-2 align-items-center">
                 <div class="col-md-9">
                   <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-white text-muted"><i class="fas fa-upload text-success"></i></span>
-                    <input type="file" id="aiInvoiceFileInput" class="form-control" accept="image/*,application/pdf">
+                    <span class="input-group-text bg-white text-muted"><i class="fas fa-upload text-success" aria-hidden="true"></i></span>
+                    <input type="file" id="aiInvoiceFileInput" class="form-control" aria-label="Unggah foto struk, nota toko, atau faktur PDF" accept="image/*,application/pdf">
                   </div>
                 </div>
                 <div class="col-md-3">
@@ -615,28 +614,23 @@
             <!-- Header Nota Form -->
             <div class="row g-3 mb-4 p-3 rounded-3 bg-light border">
               <div class="col-md-4">
-                <label class="form-label small fw-bold text-dark" for="tambahOutlet"><i class="fas fa-store text-success me-1"></i>Outlet / Unit Tujuan <span class="text-danger">*</span></label>
+                <label class="form-label small fw-bold text-dark" for="tambahOutlet"><i class="fas fa-store text-success me-1" aria-hidden="true"></i>Outlet / Unit Tujuan <span class="text-danger">*</span></label>
                 <select name="unit_outlet" id="tambahOutlet" class="form-select form-select-sm" required>
-                  <option value="Kantor Pusat Semarang">Kantor Pusat Semarang</option>
-                  <option value="KOV Lab Semarang">KOV Lab Semarang</option>
-                  <option value="Outlet Pekalongan">Outlet Pekalongan</option>
-                  <option value="Outlet Rinjani">Outlet Rinjani</option>
-                  <option value="Outlet Semarang">Outlet Semarang</option>
-                  <option value="Outlet Ngaliyan">Outlet Ngaliyan</option>
-                  <option value="Outlet Purwokerto">Outlet Purwokerto</option>
-                  <option value="Outlet Solo">Outlet Solo</option>
+                  <% allOutletKeys.forEach(oName => { %>
+                    <option value="<%= oName %>"><%= oName %></option>
+                  <% }); %>
                   <option value="All Outlet / Umum">All Outlet / Umum</option>
                 </select>
               </div>
 
               <div class="col-md-4">
-                <label class="form-label small fw-bold text-dark" for="tambahVendor"><i class="fas fa-shop text-success me-1"></i>Nama Vendor / Toko <span class="text-danger">*</span></label>
+                <label class="form-label small fw-bold text-dark" for="tambahVendor"><i class="fas fa-shop text-success me-1" aria-hidden="true"></i>Nama Vendor / Toko <span class="text-danger">*</span></label>
                 <input type="text" name="vendor_toko" id="tambahVendor" class="form-control form-control-sm" placeholder="Tokopedia, Shopee, Agres Komputer..." required>
               </div>
 
               <div class="col-md-4">
-                <label class="form-label small fw-semibold text-secondary"><i class="fas fa-calendar me-1"></i>Tanggal Belanja</label>
-                <input type="date" name="tanggal" id="tambahTanggal" class="form-control form-control-sm" value="<%= new Date().toISOString().slice(0, 10) %>" required>
+                <label class="form-label small fw-semibold text-secondary" for="tambahTanggal"><i class="fas fa-calendar me-1" aria-hidden="true"></i>Tanggal Belanja</label>
+                <input type="date" name="tanggal" id="tambahTanggal" class="form-control form-control-sm" value="<%= new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10) %>" required>
               </div>
 
               <div class="col-md-3">
@@ -732,9 +726,9 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="modal-header pigment-celadon py-3 px-4">
             <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2">
-              <i class="fas fa-edit text-success"></i>Edit Catatan Belanja
+              <i class="fas fa-edit text-success" aria-hidden="true"></i>Edit Catatan Belanja
             </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <div class="modal-body p-4">
             
@@ -747,13 +741,9 @@
               <div class="col-md-3">
                 <label class="form-label small fw-bold text-dark" for="editOutlet">Outlet / Unit <span class="text-danger">*</span></label>
                 <select id="editOutlet" name="unit_outlet" class="form-select form-select-sm" required>
-                  <option value="Kantor Pusat Semarang">Kantor Pusat Semarang</option>
-                  <option value="Outlet Pekalongan">Outlet Pekalongan</option>
-                  <option value="Outlet Rinjani">Outlet Rinjani</option>
-                  <option value="Outlet Semarang">Outlet Semarang</option>
-                  <option value="Outlet Ngaliyan">Outlet Ngaliyan</option>
-                  <option value="Outlet Purwokerto">Outlet Purwokerto</option>
-                  <option value="Outlet Solo">Outlet Solo</option>
+                  <% allOutletKeys.forEach(oName => { %>
+                    <option value="<%= oName %>"><%= oName %></option>
+                  <% }); %>
                   <option value="All Outlet / Umum">All Outlet / Umum</option>
                 </select>
               </div>
@@ -862,7 +852,7 @@
             <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2">
               <i class="fas fa-key text-warning"></i>Konfigurasi Google Gemini API Key
             </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <div class="modal-body p-4">
             <p class="text-muted small mb-3">
@@ -899,9 +889,9 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="modal-header pigment-celadon py-3 px-4">
             <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2">
-              <i class="fas fa-key text-warning"></i>Ganti Password Akun IT
+              <i class="fas fa-key text-warning" aria-hidden="true"></i>Ganti Password Akun IT
             </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <div class="modal-body p-4">
             <div class="mb-3">
@@ -925,14 +915,14 @@
   </div>
 
   <!-- MODAL 4: EXPORT LAPORAN KUSTOM -->
-  <div class="modal fade" id="modalExportKustom" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="modalExportKustom" tabindex="-1" aria-labelledby="modalExportKustomLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
         <div class="modal-header pigment-celadon py-3 px-4">
-          <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2">
-            <i class="fas fa-file-export text-warning"></i>Export Rekap Belanja IT
+          <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2" id="modalExportKustomLabel">
+            <i class="fas fa-file-export text-warning" aria-hidden="true"></i>Export Rekap Belanja IT
           </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body p-4">
           <p class="text-muted small mb-3">
@@ -1057,23 +1047,23 @@
       tr.innerHTML = `
         <td class="text-center text-muted small row-num font-monospace">${rowIndex}</td>
         <td>
-          <input type="text" class="form-control form-control-sm item-name" placeholder="Contoh: Kabel LAN Cat6 / SSD 512GB" required>
+          <input type="text" class="form-control form-control-sm item-name" aria-label="Nama barang IT" placeholder="Contoh: Kabel LAN Cat6 / SSD 512GB" required>
         </td>
         <td>
-          <select class="form-select form-select-sm item-kat">
+          <select class="form-select form-select-sm item-kat" aria-label="Kategori barang IT">
             ${KAT_OPTIONS}
           </select>
         </td>
         <td>
-          <input type="number" class="form-control form-control-sm item-qty text-center" value="${qty}" min="1" required>
+          <input type="number" class="form-control form-control-sm item-qty text-center" value="${qty}" min="1" aria-label="Jumlah barang IT" required>
         </td>
         <td>
-          <select class="form-select form-select-sm item-satuan">
+          <select class="form-select form-select-sm item-satuan" aria-label="Satuan barang IT">
             ${SATUAN_OPTIONS}
           </select>
         </td>
         <td>
-          <input type="number" class="form-control form-control-sm item-harga text-end" value="${harga}" min="0" placeholder="0" required>
+          <input type="number" class="form-control form-control-sm item-harga text-end" value="${harga}" min="0" placeholder="0" aria-label="Harga satuan barang IT" required>
         </td>
         <td class="text-end fw-bold text-success item-subtotal font-monospace">
           ${Number(subtotal).toLocaleString('id-ID')}
