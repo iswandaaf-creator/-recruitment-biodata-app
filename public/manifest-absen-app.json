@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#E6EFE8",
-  "theme_color": "#1D5635",
+  "background_color": "#F6F7F9",
+  "theme_color": "#18181B",
   "icons": [
     {
       "src": "/logo_kov_2.jpg",
