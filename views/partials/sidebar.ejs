@@ -163,6 +163,14 @@
       </svg>
       <span class="hide-on-collapse">Ijin &amp; Terlambat</span>
     </a>
+    <button type="button" class="nav-btn dd-nav-item kov-nav-item w-100 text-start" id="kovSidebarNotifBtn" title="Kotak Notifikasi Portal">
+      <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
+        <path d="M18 8.5C18 5.2 15.3 2.5 12 2.5C8.7 2.5 6 5.2 6 8.5C6 14.5 3.5 16.5 3.5 16.5H20.5C20.5 16.5 18 14.5 18 8.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M10 19.5C10.5 20.4 11.2 21 12 21C12.8 21 13.5 20.4 14 19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span class="hide-on-collapse">Notifikasi</span>
+      <span class="kov-sidebar-notif-badge d-none hide-on-collapse" data-kov-notif-badge>0</span>
+    </button>
     <% if (canTicket) { %>
       <a href="/admin/tickets" class="nav-btn dd-nav-item kov-nav-item <%= (typeof active !== 'undefined' && active === 'tickets') ? 'active' : '' %>" title="Open Ticket &amp; Job Order">
         <svg class="hand-icon" viewBox="0 0 24 24" fill="none">
@@ -381,5 +389,12 @@
 
 <!-- Human-Crafted Toast & Micro-Interaction System -->
 <script src="/assets/js/kov-toast.js"></script>
+<!-- Role-Targeted Web App Notification Center & Web Push -->
+<div id="kovWebNotifMount"
+  data-user-id="<%= (typeof user !== 'undefined' && user && user.id) ? user.id : '' %>"
+  data-user-role="<%= userRole %>"
+  data-role-label="<%= activeRoleLabel %>"
+  data-csrf="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>"></div>
+<script src="/assets/js/kov-web-notif.js?v=20270102_wn1" defer></script>
 <!-- Pastel Theme Engine -->
 <script src="/assets/js/kov-theme.js"></script>

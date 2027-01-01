@@ -1008,6 +1008,14 @@ app.post('/api/submit', publicFormLimiter, (req, res) => {
           console.error(err);
           return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
         }
+        try {
+          require('./services/webNotificationService').dispatchRoleEvent('candidate_applied', {
+            id: this.lastID,
+            nama_lengkap: norm.nama_lengkap,
+            posisi_dilamar: body.posisi_dilamar || '',
+            divisi: calculatedDivisi
+          }).catch(() => {});
+        } catch {}
         return res.json({
           success: true,
           id: this.lastID,
@@ -1154,8 +1162,20 @@ app.post('/admin/candidate/:id/update-division', requireHRAuth, (req, res) => {
   if (!divisi) {
     return res.redirect(`/admin/candidate/${candidateId}`);
   }
-  db.run('UPDATE candidates SET divisi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [divisi, candidateId], (err) => {
-    res.redirect(`/admin/candidate/${candidateId}`);
+  db.get('SELECT nama_lengkap, posisi_dilamar FROM candidates WHERE id = ?', [candidateId], (_gErr, candRow) => {
+    db.run('UPDATE candidates SET divisi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [divisi, candidateId], (err) => {
+      if (!err) {
+        try {
+          require('./services/webNotificationService').dispatchRoleEvent('candidate_division_assigned', {
+            id: candidateId,
+            divisi,
+            nama_lengkap: candRow?.nama_lengkap || '',
+            posisi_dilamar: candRow?.posisi_dilamar || ''
+          }).catch(() => {});
+        } catch {}
+      }
+      res.redirect(`/admin/candidate/${candidateId}`);
+    });
   });
 });
 
@@ -1231,6 +1251,7 @@ app.use('/', require('./routes/selfieAttendance')());
 app.use('/', require('./routes/mobileHr')());
 // Open Ticket & Job Order (routes/tickets.js)
 app.use('/', require('./routes/tickets')());
+app.use('/', require('./routes/webNotifications')());
 // Mail Server Integration (routes/mail.js)
 app.use('/', require('./routes/mail')());
 // Attendance Permissions (Izin / Terlambat), Realtime Recap & PDF/Excel Export
@@ -1381,6 +1402,16 @@ app.post('/api/operasional/submit', publicFormLimiter, (req, res) => {
       console.error('Error inserting pengajuan_barang:', err);
       return res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server.' });
     }
+    try {
+      require('./services/webNotificationService').dispatchRoleEvent('operasional_ba', {
+        id: this.lastID,
+        no_ba: generatedNoBa,
+        outlet_divisi: outletDivisi,
+        nama_barang: namaBarang,
+        prioritas: body.prioritas || 'Normal',
+        pic_pengajuan: picPengajuan
+      }).catch(() => {});
+    } catch {}
     res.json({
       success: true,
       id: this.lastID,

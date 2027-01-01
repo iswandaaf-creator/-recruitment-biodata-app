@@ -35,6 +35,7 @@ const {
   getNtfyTopicsForUser,
   sendNtfyPush
 } = require('../services/pushNotificationService');
+const { notifyUsers } = require('../services/webNotificationService');
 const { sendTicketNotificationEmail } = require('../services/mailService');
 
 function notifyOnTicketCreated(ticket) {
@@ -56,14 +57,23 @@ function notifyOnTicketCreated(ticket) {
   const managerIds = listTicketManagerIds();
   if (ticket.assigned_to_id) {
     const recipients = Array.from(new Set([ticket.assigned_to_id, ...managerIds]));
-    sendPushToUsers(recipients, {
-      title: `Job Order ${ticket.target_divisi}: ${ticket.no_ticket}`,
-      body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
-      priority: priorityLevel,
-      tag: `ticket-${ticket.id}`,
-      url: '/absen-app/',
-      data: { type: 'ticket_jo', ticketId: ticket.id, priority: priorityLevel }
-    }).catch(() => {});
+    notifyUsers(
+      recipients.map((id) => ({ userId: id, targetUrl: '/admin/tickets' })),
+      {
+        eventType: 'ticket_jo',
+        category: 'ticket',
+        title: `Job Order ${ticket.target_divisi}: ${ticket.no_ticket}`,
+        body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
+        priority: priorityLevel,
+        entityType: 'ticket',
+        entityId: ticket.id,
+        actorId: ticket.created_by_id || null,
+        actorNama: ticket.created_by_nama || ticket.created_by_username || '',
+        tag: `ticket-${ticket.id}`,
+        mobileUrl: '/absen-app/',
+        data: { type: 'ticket_jo', ticketId: ticket.id, priority: priorityLevel }
+      }
+    ).catch(() => {});
     return;
   }
 
@@ -71,14 +81,23 @@ function notifyOnTicketCreated(ticket) {
   const techs = listAssignableTechnicians().filter((t) => t.role === targetRole);
   const recipients = Array.from(new Set([...techs.map((t) => t.id), ...managerIds]));
   if (recipients.length) {
-    sendPushToUsers(recipients, {
-      title: `Ticket Baru ${ticket.target_divisi}: ${ticket.no_ticket}`,
-      body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
-      priority: priorityLevel,
-      tag: `ticket-${ticket.id}`,
-      url: '/absen-app/',
-      data: { type: 'ticket_new', ticketId: ticket.id, priority: priorityLevel }
-    }).catch(() => {});
+    notifyUsers(
+      recipients.map((id) => ({ userId: id, targetUrl: '/admin/tickets' })),
+      {
+        eventType: 'ticket_created',
+        category: 'ticket',
+        title: `Ticket Baru ${ticket.target_divisi}: ${ticket.no_ticket}`,
+        body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
+        priority: priorityLevel,
+        entityType: 'ticket',
+        entityId: ticket.id,
+        actorId: ticket.created_by_id || null,
+        actorNama: ticket.created_by_nama || ticket.created_by_username || '',
+        tag: `ticket-${ticket.id}`,
+        mobileUrl: '/absen-app/',
+        data: { type: 'ticket_new', ticketId: ticket.id, priority: priorityLevel }
+      }
+    ).catch(() => {});
   }
 }
 
@@ -97,28 +116,68 @@ function notifyOnTicketAssigned(ticket) {
       clickUrl: `https://internal.kovgroups.com/admin/tickets/${ticket.id}/report`
     }).catch(() => {});
   }
-  sendPushToUsers([ticket.assigned_to_id], {
-    title: `Job Order Baru: ${ticket.no_ticket}`,
-    body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
-    priority: priorityLevel,
-    tag: `ticket-${ticket.id}`,
-    url: '/absen-app/',
-    data: { type: 'ticket_jo', ticketId: ticket.id, priority: priorityLevel }
-  }).catch(() => {});
+  notifyUsers(
+    [{ userId: ticket.assigned_to_id, targetUrl: '/admin/tickets' }],
+    {
+      eventType: 'ticket_jo',
+      category: 'ticket',
+      title: `Job Order Baru: ${ticket.no_ticket}`,
+      body: `${ticket.kategori} (${ticket.prioritas}) · ${ticket.outlet} — ${ticket.judul}`,
+      priority: priorityLevel,
+      entityType: 'ticket',
+      entityId: ticket.id,
+      tag: `ticket-${ticket.id}`,
+      mobileUrl: '/absen-app/',
+      data: { type: 'ticket_jo', ticketId: ticket.id, priority: priorityLevel }
+    }
+  ).catch(() => {});
+}
+
+function notifyOnTicketStarted(ticket) {
+  if (!ticket) return;
+  const recipients = Array.from(new Set([ticket.created_by_id, ...listTicketManagerIds()].filter(Boolean)));
+  if (!recipients.length) return;
+  notifyUsers(
+    recipients.map((id) => ({ userId: id, targetUrl: '/admin/tickets' })),
+    {
+      eventType: 'ticket_started',
+      category: 'ticket',
+      title: `Ticket Diproses: ${ticket.no_ticket}`,
+      body: `${ticket.outlet} — ${ticket.judul} sedang ditangani oleh ${ticket.assigned_to_nama || ticket.assigned_to_username || 'Teknisi'}.`,
+      priority: 'normal',
+      entityType: 'ticket',
+      entityId: ticket.id,
+      actorId: ticket.assigned_to_id || null,
+      actorNama: ticket.assigned_to_nama || ticket.assigned_to_username || '',
+      tag: `ticket-start-${ticket.id}`,
+      mobileUrl: '/absen-app/',
+      data: { type: 'ticket_started', ticketId: ticket.id }
+    }
+  ).catch(() => {});
 }
 
 function notifyOnTicketClosed(ticket) {
   if (!ticket) return;
   sendTicketNotificationEmail({ ticket, eventLabel: 'Ticket Selesai (Closed)' }).catch(() => {});
-  if (!ticket.created_by_id) return;
-  sendPushToUsers([ticket.created_by_id], {
-    title: `Ticket Selesai: ${ticket.no_ticket}`,
-    body: `${ticket.outlet} — ${ticket.judul} telah diselesaikan.`,
-    priority: 'normal',
-    tag: `ticket-${ticket.id}`,
-    url: '/absen-app/',
-    data: { type: 'ticket_closed', ticketId: ticket.id }
-  }).catch(() => {});
+  const recipients = Array.from(new Set([ticket.created_by_id, ...listTicketManagerIds()].filter(Boolean)));
+  if (!recipients.length) return;
+  notifyUsers(
+    recipients.map((id) => ({ userId: id, targetUrl: `/admin/tickets/${ticket.id}/report` })),
+    {
+      eventType: 'ticket_closed',
+      category: 'ticket',
+      title: `Ticket Selesai: ${ticket.no_ticket}`,
+      body: `${ticket.outlet} — ${ticket.judul} telah diselesaikan.`,
+      priority: 'normal',
+      entityType: 'ticket',
+      entityId: ticket.id,
+      actorId: ticket.assigned_to_id || null,
+      actorNama: ticket.assigned_to_nama || ticket.assigned_to_username || '',
+      tag: `ticket-${ticket.id}`,
+      mobileUrl: '/absen-app/',
+      data: { type: 'ticket_closed', ticketId: ticket.id }
+    }
+  ).catch(() => {});
 }
 
 const requireMobileBearer = (req, res, next) => {
@@ -213,6 +272,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/tickets/:id/start', requireAuth, requireTicketAuth, (req, res) => {
     try {
       const ticket = startTicket(req.params.id, req.session.user);
+      notifyOnTicketStarted(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);
@@ -288,7 +348,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/mobile/notifications/register-web-push', requireMobileBearer, (req, res) => {
     try {
       const sub = req.body?.subscription || req.body || {};
-      const saved = registerWebPushSubscription(req.mobileUser, sub, req.headers['user-agent'] || '');
+      const saved = registerWebPushSubscription(req.mobileUser, sub, req.headers['user-agent'] || '', 'mobile');
       res.json({ success: true, ...saved });
     } catch (err) {
       handleError(res, err);
@@ -333,7 +393,8 @@ module.exports = function createTicketRoutes() {
   router.post('/api/notifications/register-web-push', requireAuth, (req, res) => {
     try {
       const sub = req.body?.subscription || req.body || {};
-      const saved = registerWebPushSubscription(req.session.user, sub, req.headers['user-agent'] || '');
+      const appScope = String(req.body?.app_scope || 'portal').toLowerCase() === 'mobile' ? 'mobile' : 'portal';
+      const saved = registerWebPushSubscription(req.session.user, sub, req.headers['user-agent'] || '', appScope);
       res.json({ success: true, ...saved });
     } catch (err) {
       handleError(res, err);
@@ -342,16 +403,18 @@ module.exports = function createTicketRoutes() {
 
   router.post('/api/notifications/test', requireAuth, async (req, res) => {
     try {
-      const result = await sendPushToUsers([req.session.user.id], {
-        title: 'Tes Notifikasi KOV Absen',
-        body: `Notifikasi push aktif untuk @${req.session.user.username}.`,
+      const out = await notifyUsers([{ userId: req.session.user.id }], {
+        eventType: 'web_notif_test',
+        category: 'sistem',
+        title: 'Tes Notifikasi KOV Portal',
+        body: `Notifikasi aktif untuk @${req.session.user.username} (${req.session.user.role}).`,
         priority: 'high',
         channelId: 'tickets',
         tag: `test-${req.session.user.id}`,
-        url: '/absen-selfie',
+        mobileUrl: '/absen-app/',
         data: { type: 'test_push' }
       });
-      res.json({ success: true, result });
+      res.json({ success: true, result: { sent: out.count } });
     } catch (err) {
       handleError(res, err);
     }
@@ -445,6 +508,7 @@ module.exports = function createTicketRoutes() {
   router.post('/api/mobile/tickets/:id/start', requireMobileBearer, (req, res) => {
     try {
       const ticket = startTicket(req.params.id, req.mobileUser);
+      notifyOnTicketStarted(ticket);
       res.json({ success: true, ticket });
     } catch (err) {
       handleError(res, err);

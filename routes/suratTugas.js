@@ -464,14 +464,29 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
         }];
       }
 
-      const sendOk = () => res.json({
-        success: true,
-        id: newStId,
-        no_surat: generatedNoSurat,
-        share_token: stShareToken,
-        lpj_count: lpjEntries.length,
-        message: 'Surat Tugas & Form Pertanggungjawaban berhasil tersimpan.'
-      });
+      const sendOk = () => {
+        try {
+          require('../services/webNotificationService').dispatchRoleEvent(
+            lpjEntries.length > 0 ? 'operasional_lpj' : 'operasional_st',
+            {
+              id: newStId,
+              no_surat: generatedNoSurat,
+              lokasi_tujuan: lokasi,
+              keperluan,
+              pemberi_tugas_nama: pemberiNama,
+              nama_pelapor: lpjEntries[0]?.nama_pelapor || pembuatNama || ''
+            }
+          ).catch(() => {});
+        } catch {}
+        return res.json({
+          success: true,
+          id: newStId,
+          no_surat: generatedNoSurat,
+          share_token: stShareToken,
+          lpj_count: lpjEntries.length,
+          message: 'Surat Tugas & Form Pertanggungjawaban berhasil tersimpan.'
+        });
+      };
 
       if (lpjEntries.length > 0) {
         return insertLpjEntries(newStId, lpjEntries, filesByField, () => {
@@ -635,6 +650,12 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
       }], filesByField, (insErr) => {
         if (insErr) console.error('Error inserting LPJ entry:', insErr);
         syncSuratTugasLpjSummary(stId, () => {
+          try {
+            require('../services/webNotificationService').dispatchRoleEvent('operasional_lpj', {
+              id: stId,
+              nama_pelapor: body.nama_pelapor || ''
+            }).catch(() => {});
+          } catch {}
           res.redirect(`/admin/operasional/surat-tugas/detail/${stId}`);
         });
       });

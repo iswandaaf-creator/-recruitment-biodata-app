@@ -5,6 +5,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { requireAuth, requireSuperAdmin, requireAccountApprover } = require('../middleware/auth');
+const { dispatchRoleEvent } = require('../services/webNotificationService');
 
 const router = express.Router();
 
@@ -161,15 +162,23 @@ router.post('/admin/users/:id/status', requireAuth, requireAccountApprover, (req
     return res.redirect('/admin/users?error=' + encodeURIComponent('Status akun tidak valid.'));
   }
   const approver = req.session?.user?.username || 'system';
-  db.run(
-    'UPDATE users SET account_status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [nextStatus, approver, targetId],
-    (err) => {
-      if (err) return res.redirect('/admin/users?error=' + encodeURIComponent('Gagal memperbarui status akun.'));
-      const label = nextStatus === 'active' ? 'disetujui (Aktif)' : 'ditolak';
-      res.redirect('/admin/users?success=' + encodeURIComponent(`Akun #${targetId} berhasil ${label} oleh @${approver}.`));
-    }
-  );
+  db.get('SELECT username FROM users WHERE id = ?', [targetId], (_uErr, uRow) => {
+    db.run(
+      'UPDATE users SET account_status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [nextStatus, approver, targetId],
+      (err) => {
+        if (err) return res.redirect('/admin/users?error=' + encodeURIComponent('Gagal memperbarui status akun.'));
+        const label = nextStatus === 'active' ? 'disetujui (Aktif)' : 'ditolak';
+        dispatchRoleEvent('account_request_reviewed', {
+          userId: targetId,
+          username: uRow?.username || `#${targetId}`,
+          statusLabel: label,
+          approver
+        }).catch(() => {});
+        res.redirect('/admin/users?success=' + encodeURIComponent(`Akun #${targetId} berhasil ${label} oleh @${approver}.`));
+      }
+    );
+  });
 });
 
 // User Management: Delete User (Super Admin Only)

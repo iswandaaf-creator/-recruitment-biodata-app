@@ -65,10 +65,11 @@ function ensurePushTables() {
     CREATE INDEX IF NOT EXISTS idx_push_logs_created ON push_delivery_logs(created_at DESC);
   `);
 
-  // Safe schema evolution for pre-existing mobile_push_tokens tables
+  // Safe schema evolution for pre-existing tables
   try { db.sqlite.exec("ALTER TABLE mobile_push_tokens ADD COLUMN token_type TEXT DEFAULT 'auto';"); } catch {}
   try { db.sqlite.exec("ALTER TABLE mobile_push_tokens ADD COLUMN app_env TEXT DEFAULT 'production';"); } catch {}
   try { db.sqlite.exec("ALTER TABLE mobile_push_tokens ADD COLUMN app_version TEXT DEFAULT '';"); } catch {}
+  try { db.sqlite.exec("ALTER TABLE web_push_subscriptions ADD COLUMN app_scope TEXT DEFAULT 'mobile';"); } catch {}
 }
 
 ensurePushTables();
@@ -217,31 +218,33 @@ function registerPushToken(user, { push_token, platform = '', token_type = '', a
 }
 
 /**
- * Register or update a W3C Web Push (VAPID) subscription for Safari iOS PWA / browsers.
+ * Register or update a W3C Web Push (VAPID) subscription for Safari iOS PWA / Web browsers.
  */
-function registerWebPushSubscription(user, subscription = {}, userAgent = '') {
+function registerWebPushSubscription(user, subscription = {}, userAgent = '', appScope = 'mobile') {
   if (!user || !user.id) {
     throw new Error('User wajib terautentikasi.');
   }
   const endpoint = String(subscription.endpoint || '').trim();
   const p256dh = String(subscription.keys?.p256dh || '').trim();
   const auth = String(subscription.keys?.auth || '').trim();
+  const cleanScope = String(appScope || '').toLowerCase().trim() === 'portal' ? 'portal' : 'mobile';
   if (!endpoint || !/^https:\/\//i.test(endpoint) || !p256dh || !auth) {
     throw new Error('Subscription Web Push tidak lengkap (endpoint https, p256dh, auth wajib diisi).');
   }
   db.sqlite.prepare(
-    `INSERT INTO web_push_subscriptions (user_id, username, endpoint, p256dh, auth, user_agent, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    `INSERT INTO web_push_subscriptions (user_id, username, endpoint, p256dh, auth, user_agent, app_scope, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
      ON CONFLICT(endpoint) DO UPDATE SET
        user_id = excluded.user_id,
        username = excluded.username,
        p256dh = excluded.p256dh,
        auth = excluded.auth,
        user_agent = excluded.user_agent,
+       app_scope = excluded.app_scope,
        updated_at = CURRENT_TIMESTAMP`
-  ).run(user.id, String(user.username || ''), endpoint, p256dh, auth, String(userAgent || '').slice(0, 200));
+  ).run(user.id, String(user.username || ''), endpoint, p256dh, auth, String(userAgent || '').slice(0, 200), cleanScope);
 
-  return { user_id: user.id, endpoint: maskTarget(endpoint) };
+  return { user_id: user.id, endpoint: maskTarget(endpoint), app_scope: cleanScope };
 }
 
 // =============================================================================
@@ -383,10 +386,13 @@ function sendHttpsRequest(targetUrl, { method = 'POST', headers = {}, body = nul
 
 async function sendWebPushMessage(subRow, msg) {
   const prio = normalizePriority(msg.priority);
+  const resolvedUrl = (subRow.app_scope === 'portal' && msg.webUrl)
+    ? String(msg.webUrl)
+    : String(msg.url || '/absen-app/');
   const payloadObj = {
-    title: String(msg.title || 'Internal KOV Absen').slice(0, 140),
+    title: String(msg.title || 'Internal KOV').slice(0, 140),
     body: truncateTextBytes(msg.body || '', 1800),
-    url: msg.url || '/absen-app/',
+    url: resolvedUrl,
     tag: String(msg.tag || msg.channelId || 'kov-notif'),
     priority: prio,
     data: msg.data || {}
@@ -967,7 +973,7 @@ async function dispatchToTargets(mobileRows, webRows, msg) {
   return { sent, failed, pruned, skipped };
 }
 
-async function sendPushToUsers(userIds, { title, body, data = {}, channelId = 'tickets', priority = 'normal', url = '/absen-app/', tag = '' } = {}) {
+async function sendPushToUsers(userIds, { title, body, data = {}, channelId = 'tickets', priority = 'normal', url = '/absen-app/', webUrl = '', tag = '' } = {}) {
   const cleanIds = Array.from(new Set((userIds || []).map((id) => parseInt(id, 10)).filter(Number.isFinite)));
   if (!cleanIds.length) return { sent: 0, failed: 0, pruned: 0, skipped: 0 };
   const placeholders = cleanIds.map(() => '?').join(',');
@@ -975,21 +981,21 @@ async function sendPushToUsers(userIds, { title, body, data = {}, channelId = 't
     `SELECT user_id, username, push_token, platform, token_type, app_env FROM mobile_push_tokens WHERE user_id IN (${placeholders})`
   ).all(...cleanIds);
   const webRows = db.sqlite.prepare(
-    `SELECT user_id, username, endpoint, p256dh, auth FROM web_push_subscriptions WHERE user_id IN (${placeholders})`
+    `SELECT user_id, username, endpoint, p256dh, auth, COALESCE(app_scope, 'mobile') AS app_scope FROM web_push_subscriptions WHERE user_id IN (${placeholders})`
   ).all(...cleanIds);
 
-  return dispatchToTargets(mobileRows, webRows, { title, body, data, channelId, priority, url, tag });
+  return dispatchToTargets(mobileRows, webRows, { title, body, data, channelId, priority, url, webUrl, tag });
 }
 
-async function sendPushToAll({ title, body, data = {}, channelId = 'updates', priority = 'normal', url = '/absen-app/', tag = '' } = {}) {
+async function sendPushToAll({ title, body, data = {}, channelId = 'updates', priority = 'normal', url = '/absen-app/', webUrl = '', tag = '' } = {}) {
   const mobileRows = db.sqlite.prepare(
     'SELECT user_id, username, push_token, platform, token_type, app_env FROM mobile_push_tokens'
   ).all();
   const webRows = db.sqlite.prepare(
-    'SELECT user_id, username, endpoint, p256dh, auth FROM web_push_subscriptions'
+    "SELECT user_id, username, endpoint, p256dh, auth, COALESCE(app_scope, 'mobile') AS app_scope FROM web_push_subscriptions"
   ).all();
 
-  return dispatchToTargets(mobileRows, webRows, { title, body, data, channelId, priority, url, tag });
+  return dispatchToTargets(mobileRows, webRows, { title, body, data, channelId, priority, url, webUrl, tag });
 }
 
 function getPushConfigStatus() {

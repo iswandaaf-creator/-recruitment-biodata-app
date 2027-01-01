@@ -16,7 +16,7 @@ const { readKovLogoBase64, renderHtmlToPdf } = require('../utils/pdfRenderer');
 const { buildAutoAttendanceRecap } = require('./attendanceRecapService');
 const { resolveRecapDateRange, buildRecapAggregations } = require('./attendanceSummaryService');
 const { findMatchingEmployee } = require('./selfieAttendanceService');
-const { sendPushToUsers } = require('./pushNotificationService');
+const { dispatchRoleEvent } = require('./webNotificationService');
 
 const ALLOWED_PERMISSION_TYPES = new Set([
   'Sakit',
@@ -354,18 +354,7 @@ function submitAttendancePermission(actorUser = {}, payload = {}, uploadedFile =
     employee_id: empId
   });
 
-  const hrRecipientIds = getRemarkNotificationRecipients();
-  if (hrRecipientIds.length) {
-    sendPushToUsers(hrRecipientIds, {
-      title: `Pengajuan ${jenis}: ${namaKaryawan}`,
-      body: `${namaOutlet || 'Outlet'} (${tanggalMulai}) — ${alasan.slice(0, 80)}`,
-      priority: jenis === 'Terlambat' ? 'high' : 'normal',
-      channelId: 'tickets',
-      tag: `izin-${created.id}`,
-      url: '/absen-app/',
-      data: { type: 'hr_izin_request', permissionId: created.id, employeeId: empId }
-    }).catch(() => {});
-  }
+  dispatchRoleEvent('izin_submitted', created).catch(() => {});
 
   return created;
 }
@@ -527,14 +516,12 @@ function reviewAttendancePermission(actorUser = {}, permissionId, { action, appr
 
   const targetUserId = findUserIdForEmployee(updated.employee_id, updated.user_id);
   if (targetUserId) {
-    sendPushToUsers([targetUserId], {
-      title: `Pengajuan ${updated.jenis_ijin} ${updated.status}`,
-      body: `${updated.tanggal_mulai}${updated.approved_keterangan ? ' · Keterangan: ' + updated.approved_keterangan : ''}${note ? ' — ' + note : ''}`,
-      priority: 'normal',
-      channelId: 'tickets',
-      tag: `izin-review-${updated.id}`,
-      url: '/absen-app/',
-      data: { type: 'izin_reviewed', permissionId: updated.id, status: updated.status }
+    dispatchRoleEvent('izin_reviewed', {
+      ...updated,
+      targetUserId,
+      reviewerId: actorUser.id || null,
+      reviewerName: reviewerName,
+      note
     }).catch(() => {});
   }
 
@@ -619,14 +606,11 @@ function upsertAttendanceRecapOverride(actorUser = {}, payload = {}) {
 
   const targetUserId = findUserIdForEmployee(saved.employee_id);
   if (targetUserId) {
-    sendPushToUsers([targetUserId], {
-      title: `Keterangan Absensi Diperbarui: ${saved.keterangan}`,
-      body: `Tanggal ${tanggal}${catatan ? ' — ' + catatan : ''} (oleh ${actorName})`,
-      priority: 'normal',
-      channelId: 'tickets',
-      tag: `att-ov-${saved.id}`,
-      url: '/absen-app/',
-      data: { type: 'attendance_remark_updated', tanggal, keterangan: saved.keterangan }
+    dispatchRoleEvent('attendance_remark_updated', {
+      ...saved,
+      targetUserId,
+      catatan,
+      actorName
     }).catch(() => {});
   }
 

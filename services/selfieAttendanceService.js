@@ -986,6 +986,9 @@ async function createSelfieLog(payload = {}, user = {}) {
               validation_status: row.validation_status || 'Pending'
             });
           } catch {}
+          try {
+            require('./webNotificationService').dispatchRoleEvent('selfie_submitted', row).catch(() => {});
+          } catch {}
           resolve(row);
         });
       }
@@ -1204,14 +1207,11 @@ function validateSelfieLog(actorUser = {}, selfieId, { action, validation_note =
     const targetUid = resolveSelfieTargetUserId(updated);
     if (targetUid) {
       try {
-        require('./pushNotificationService').sendPushToUsers([targetUid], {
-          title: `Absen Selfie ${updated.validation_status}: ${updated.status_absen}`,
-          body: `${updated.tanggal} ${updated.waktu}${note ? ' — ' + note : ''} (${actorName})`,
-          priority: nextStatus === 'Ditolak' ? 'high' : 'normal',
-          channelId: 'tickets',
-          tag: `selfie-val-${updated.id}`,
-          url: '/absen-app/',
-          data: { type: 'selfie_validated', selfieId: updated.id, validation_status: updated.validation_status }
+        require('./webNotificationService').dispatchRoleEvent('selfie_validated', {
+          ...updated,
+          targetUserId: targetUid,
+          actorName,
+          note
         }).catch(() => {});
       } catch {}
     }
@@ -1301,6 +1301,21 @@ function batchValidateSelfieLogs(actorUser = {}, { ids = [], within_radius_only 
       type: 'selfie_validated_batch',
       count: updatedRows.length
     });
+  } catch {}
+
+  try {
+    const { dispatchRoleEvent } = require('./webNotificationService');
+    for (const row of updatedRows) {
+      const targetUid = resolveSelfieTargetUserId(row);
+      if (targetUid) {
+        dispatchRoleEvent('selfie_validated', {
+          ...row,
+          targetUserId: targetUid,
+          actorName,
+          note
+        }).catch(() => {});
+      }
+    }
   } catch {}
 
   return {

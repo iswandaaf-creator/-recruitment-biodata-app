@@ -128,7 +128,7 @@ router.post('/reviewer/candidate/:id/review', requireReviewerAuth, (req, res) =>
   const roleLower = (user.role || '').toLowerCase().trim();
   const isSuperOrAdmin = (roleLower === 'superadmin' || roleLower === 'admin');
 
-  db.get('SELECT id, divisi, posisi_dilamar FROM candidates WHERE id = ?', [candidateId], (err, candidate) => {
+  db.get('SELECT id, nama_lengkap, divisi, posisi_dilamar FROM candidates WHERE id = ?', [candidateId], (err, candidate) => {
     if (err || !candidate) {
       return res.status(404).send('Data pelamar tidak ditemukan.');
     }
@@ -162,6 +162,16 @@ router.post('/reviewer/candidate/:id/review', requireReviewerAuth, (req, res) =>
         'UPDATE candidates SET catatan_reviewer = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
         [`[${reviewDiv} - ${rekomendasi}] ${catatan.trim()}`, candidateId],
         () => {
+          try {
+            require('../services/webNotificationService').dispatchRoleEvent('candidate_reviewed', {
+              id: candidateId,
+              nama_lengkap: candidate.nama_lengkap || '',
+              divisi: reviewDiv,
+              rekomendasi: rekomendasi || 'Catatan Review',
+              reviewerId: user.id,
+              reviewerName
+            }).catch(() => {});
+          } catch {}
           res.redirect(`/reviewer/candidate/${candidateId}?success=` + encodeURIComponent('Catatan evaluasi review berhasil disimpan!'));
         }
       );

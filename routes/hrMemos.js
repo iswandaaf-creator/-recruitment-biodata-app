@@ -6,6 +6,7 @@ const express = require('express');
 const db = require('../db');
 const { requireHRAuth } = require('../middleware/auth');
 const { parsePagination, limitClause, limitParams } = require('../utils/pagination');
+const { dispatchRoleEvent } = require('../services/webNotificationService');
 
 module.exports = function ({ createCandidateInviteToken }) {
   const router = express.Router();
@@ -52,19 +53,21 @@ module.exports = function ({ createCandidateInviteToken }) {
       [cleanTanggal, cleanWaktu, cleanKategori, cleanJudul, cleanCatatan, cleanPic, createdById],
       function(err) {
         if (err) return res.status(500).json({ ok: false, error: 'Terjadi kesalahan pada server.' });
+        const memo = {
+          id: this.lastID,
+          tanggal: cleanTanggal,
+          waktu: cleanWaktu,
+          kategori: cleanKategori,
+          judul: cleanJudul,
+          catatan: cleanCatatan,
+          pic: cleanPic,
+          selesai: 0,
+          created_by_id: createdById
+        };
+        dispatchRoleEvent('hr_memo_created', memo).catch(() => {});
         res.json({
           ok: true,
-          memo: {
-            id: this.lastID,
-            tanggal: cleanTanggal,
-            waktu: cleanWaktu,
-            kategori: cleanKategori,
-            judul: cleanJudul,
-            catatan: cleanCatatan,
-            pic: cleanPic,
-            selesai: 0,
-            created_by_id: createdById
-          }
+          memo
         });
       }
     );

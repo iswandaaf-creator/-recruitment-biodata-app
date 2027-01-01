@@ -12878,3 +12878,322 @@ button, a, select, input, [role="button"] {
   border-bottom: 0 !important;
 }
 
+/* =========================================================================
+   KOV Role-Targeted Web Notification Center (framed-sheet)
+   ========================================================================= */
+.kov-notif-bell-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.kov-notif-bell-btn:hover {
+  background: #f1f5f9;
+  color: #166534;
+  border-color: #cbd5e1;
+}
+.kov-notif-bell-float {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 1045;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+.kov-notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 1.5px solid #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.kov-sidebar-notif-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #166534;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.kov-notif-panel {
+  position: fixed;
+  width: 390px;
+  max-width: calc(100vw - 24px);
+  max-height: 78vh;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  z-index: 1060;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.kov-notif-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.kov-notif-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kov-notif-heading {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.kov-notif-role-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #166534;
+  background: #dcfce7;
+  border: 1px solid #bbf7d0;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.kov-notif-scope-line {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+.kov-notif-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.kov-notif-mini-btn {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.kov-notif-mini-btn:hover {
+  background: #f1f5f9;
+  color: #166534;
+}
+.kov-notif-close-btn {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  border-radius: 7px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.kov-notif-push-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #fffbeb;
+  border-bottom: 1px solid #e2e8f0;
+}
+.kov-notif-push-bar.is-active {
+  background: #f0fdf4;
+}
+.kov-notif-push-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.kov-notif-push-copy strong {
+  font-size: 12px;
+  color: #0f172a;
+}
+.kov-notif-push-copy span {
+  font-size: 11px;
+  color: #475569;
+  line-height: 1.3;
+}
+.kov-notif-push-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.kov-notif-push-cta {
+  border: 1px solid #166534;
+  background: #166534;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.kov-notif-filter-row {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.kov-notif-tab {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.kov-notif-tab.active {
+  background: #166534;
+  border-color: #166534;
+  color: #ffffff;
+}
+.kov-notif-tab-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  opacity: 0.9;
+}
+.kov-notif-list {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  background: #ffffff;
+}
+.kov-notif-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748b;
+}
+.kov-notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.kov-notif-item:hover {
+  background: #f8fafc;
+}
+.kov-notif-item.is-unread {
+  background: #f0fdf4;
+}
+.kov-notif-item.is-unread:hover {
+  background: #dcfce7;
+}
+.kov-notif-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #166534;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+.kov-notif-dot.is-read {
+  background: #cbd5e1;
+}
+.kov-notif-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.kov-notif-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.kov-notif-cat {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+.kov-notif-cat.cat-absensi { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.kov-notif-cat.cat-ticket { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+.kov-notif-cat.cat-rekrutmen { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.kov-notif-cat.cat-operasional { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
+.kov-notif-cat.cat-akun { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+.kov-notif-prio {
+  font-size: 10px;
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fee2e2;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.kov-notif-time {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.kov-notif-item-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+}
+.kov-notif-item-desc {
+  font-size: 11.5px;
+  color: #475569;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+.kov-notif-del-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.kov-notif-del-btn:hover {
+  color: #dc2626;
+}
+
+

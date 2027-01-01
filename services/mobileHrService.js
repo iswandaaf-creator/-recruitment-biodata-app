@@ -768,6 +768,17 @@ async function submitEmployeeAccountRequest(actorUser = {}, payload = {}) {
     'SELECT id, username, nama, role, employee_no, nama_outlet, account_status, created_at FROM users WHERE id = ?'
   ).get(Number(info.lastInsertRowid));
 
+  if (!isSuper) {
+    try {
+      require('./webNotificationService').dispatchRoleEvent('account_request_pending', {
+        userId: created.id,
+        username: created.username,
+        nama: created.nama,
+        nama_outlet: created.nama_outlet
+      }).catch(() => {});
+    } catch {}
+  }
+
   return {
     account: created,
     message: isSuper
@@ -807,6 +818,15 @@ function reviewEmployeeAccountRequest(actorUser = {}, targetId, decision) {
     'SELECT id, username, nama, role, employee_no, nama_outlet, account_status, approved_by, approved_at FROM users WHERE id = ?'
   ).get(uid);
 
+  try {
+    require('./webNotificationService').dispatchRoleEvent('account_request_reviewed', {
+      userId: updated.id,
+      username: updated.username,
+      statusLabel: nextStatus === 'active' ? 'disetujui (Aktif)' : 'ditolak',
+      approver
+    }).catch(() => {});
+  } catch {}
+
   return {
     account: updated,
     message: nextStatus === 'active'
@@ -835,7 +855,11 @@ function createHrMemo(actorUser = {}, payload = {}) {
     'INSERT INTO hr_memos (tanggal, waktu, kategori, judul, catatan, pic, selesai, created_by_id) VALUES (?, ?, ?, ?, ?, ?, 0, ?)'
   ).run(tanggal, waktu, kategori, judul, catatan, pic, actorUser.id || null);
 
-  return db.sqlite.prepare('SELECT * FROM hr_memos WHERE id = ?').get(Number(info.lastInsertRowid));
+  const memo = db.sqlite.prepare('SELECT * FROM hr_memos WHERE id = ?').get(Number(info.lastInsertRowid));
+  try {
+    require('./webNotificationService').dispatchRoleEvent('hr_memo_created', memo).catch(() => {});
+  } catch {}
+  return memo;
 }
 
 function toggleHrMemo(actorUser = {}, memoId) {

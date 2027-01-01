@@ -37,8 +37,9 @@ const {
   getUserByMobileToken
 } = require('../services/selfieAttendanceService');
 const { getTicketPermissions } = require('../services/ticketService');
-const { getHrPermissions, getHrPushRecipientIds } = require('../services/mobileHrService');
-const { sendPushToAll, sendPushToUsers } = require('../services/pushNotificationService');
+const { getHrPermissions } = require('../services/mobileHrService');
+const { sendPushToAll } = require('../services/pushNotificationService');
+const { dispatchRoleEvent } = require('../services/webNotificationService');
 
 function buildMobileUserPayload(userRow, alreadyProfiled = false) {
   const baseProfile = alreadyProfiled ? userRow : getMobileUserProfile(userRow);
@@ -47,24 +48,6 @@ function buildMobileUserPayload(userRow, alreadyProfiled = false) {
     ticket_permissions: getTicketPermissions(baseProfile),
     hr_permissions: getHrPermissions(baseProfile)
   };
-}
-
-function notifyHrNonBlocking({ title, body, data = {}, tag = '' }) {
-  try {
-    const hrIds = getHrPushRecipientIds();
-    if (!hrIds.length) return;
-    sendPushToUsers(hrIds, {
-      title,
-      body,
-      priority: 'normal',
-      channelId: 'tickets',
-      tag,
-      url: '/absen-app/',
-      data
-    }).catch(() => {});
-  } catch {
-    // Non-fatal push guard
-  }
 }
 
 const requireCanEditSelfie = (req, res, next) => {
@@ -434,12 +417,11 @@ module.exports = function () {
         success: true,
         message: 'Pendaftaran berhasil! Akun menunggu ACC dari Super Admin / HRD sebelum bisa login.'
       });
-      notifyHrNonBlocking({
-        title: 'Pengajuan Akun Karyawan Baru',
-        body: `${nama} (@${username})${outlet || matchedEmp?.nama_outlet ? ` · ${outlet || matchedEmp?.nama_outlet}` : ''}`,
-        tag: `acc-${username}`,
-        data: { type: 'hr_account_request', username }
-      });
+      dispatchRoleEvent('account_request_pending', {
+        username,
+        nama,
+        nama_outlet: outlet || matchedEmp?.nama_outlet || ''
+      }).catch(() => {});
     } catch (err) {
       res.status(500).json({ success: false, error: 'Gagal mendaftarkan akun.' });
     }
@@ -496,12 +478,12 @@ module.exports = function () {
         user: profile
       });
       if (req.body?.no_rekening || req.body?.bank || req.body?.no_hp) {
-        notifyHrNonBlocking({
-          title: 'Pembaruan Data Karyawan Core',
-          body: `${profile.nama || profile.username} memperbarui data kontak/rekening`,
-          tag: `core-${profile.id}`,
-          data: { type: 'hr_profile_updated', employeeId: profile.employee_id || null }
-        });
+        dispatchRoleEvent('profile_updated', {
+          userId: profile.id,
+          employeeId: profile.employee_id || null,
+          nama: profile.nama,
+          username: profile.username
+        }).catch(() => {});
       }
     } catch (err) {
       res.status(400).json({ success: false, error: err?.message || 'Gagal memperbarui profil karyawan.' });

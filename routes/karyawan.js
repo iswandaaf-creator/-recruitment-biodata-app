@@ -17,6 +17,7 @@ const { syncAllFromAttendApp, getSnapshot, getSyncStatus } = require('../service
 const { buildAutoAttendanceRecap } = require('../services/attendanceRecapService');
 const { getUnifiedAutoAttendanceRecap, listAttendancePermissions } = require('../services/attendanceLeaveService');
 const { updateMobileEmployeeProfile } = require('../services/selfieAttendanceService');
+const { dispatchRoleEvent } = require('../services/webNotificationService');
 
 function normName(s) {
   return String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
@@ -359,6 +360,9 @@ module.exports = function ({ loginLimiter } = {}) {
     const msg = isSuper
       ? `Akun karyawan @${username} langsung aktif (di-ACC oleh Super Admin).`
       : `Pengajuan akun @${username} dibuat dan menunggu ACC Super Admin.`;
+    if (!isSuper) {
+      dispatchRoleEvent('account_request_pending', { username, nama, nama_outlet: namaOutlet }).catch(() => {});
+    }
     res.redirect('/admin/karyawan?success=' + encodeURIComponent(msg));
   });
 
@@ -366,12 +370,19 @@ module.exports = function ({ loginLimiter } = {}) {
   router.post('/admin/karyawan/account-requests/:id/approve', requireAuth, requireExactSuperAdmin, (req, res) => {
     const id = parseInt(req.params.id, 10);
     if (!Number.isFinite(id)) return res.redirect('/admin/karyawan?error=ID+tidak+valid');
+    const existingAcc = db.sqlite.prepare("SELECT id, username FROM users WHERE id = ? AND role = 'karyawan'").get(id);
     const info = db.sqlite.prepare(`
       UPDATE users
       SET account_status = 'active', approved_by = ?, approved_at = CURRENT_TIMESTAMP
       WHERE id = ? AND role = 'karyawan'
     `).run(req.session.user.username, id);
     if (info.changes === 0) return res.redirect('/admin/karyawan?error=Akun+karyawan+tidak+ditemukan');
+    dispatchRoleEvent('account_request_reviewed', {
+      userId: id,
+      username: existingAcc?.username || `#${id}`,
+      statusLabel: 'disetujui (Aktif)',
+      approver: req.session.user.username
+    }).catch(() => {});
     res.redirect('/admin/karyawan?success=' + encodeURIComponent('Akun karyawan telah di-ACC Super Admin dan sekarang aktif.'));
   });
 
@@ -379,11 +390,18 @@ module.exports = function ({ loginLimiter } = {}) {
   router.post('/admin/karyawan/account-requests/:id/reject', requireAuth, requireExactSuperAdmin, (req, res) => {
     const id = parseInt(req.params.id, 10);
     if (!Number.isFinite(id)) return res.redirect('/admin/karyawan?error=ID+tidak+valid');
+    const existingAcc = db.sqlite.prepare("SELECT id, username FROM users WHERE id = ? AND role = 'karyawan'").get(id);
     db.sqlite.prepare(`
       UPDATE users
       SET account_status = 'rejected', approved_by = ?, approved_at = CURRENT_TIMESTAMP
       WHERE id = ? AND role = 'karyawan'
     `).run(req.session.user.username, id);
+    dispatchRoleEvent('account_request_reviewed', {
+      userId: id,
+      username: existingAcc?.username || `#${id}`,
+      statusLabel: 'ditolak',
+      approver: req.session.user.username
+    }).catch(() => {});
     res.redirect('/admin/karyawan?success=' + encodeURIComponent('Pengajuan akun karyawan ditolak.'));
   });
 
@@ -440,6 +458,8 @@ module.exports = function ({ loginLimiter } = {}) {
       INSERT INTO users (username, password, nama, role, reviewer_divisions, account_status, employee_no, nama_outlet, employee_id, company_id)
       VALUES (?, ?, ?, 'karyawan', '', 'pending', ?, ?, ?, ?)
     `).run(username, hash, nama, employeeNo, namaOutlet, matchedEmp ? matchedEmp.id : null, matchedEmp ? matchedEmp.company_id : null);
+
+    dispatchRoleEvent('account_request_pending', { username, nama, nama_outlet: namaOutlet }).catch(() => {});
 
     res.redirect('/karyawan/daftar?success=' + encodeURIComponent('Pengajuan akun berhasil dikirim! Akun Anda dapat digunakan setelah di-ACC oleh Super Admin.'));
   });
@@ -639,6 +659,12 @@ module.exports = function ({ loginLimiter } = {}) {
   router.post('/api/karyawan/profile/update', requireAuth, requireKaryawanAuth, (req, res) => {
     try {
       const updated = updateMobileEmployeeProfile(req.session.user, req.body || {});
+      dispatchRoleEvent('profile_updated', {
+        userId: req.session.user.id,
+        employeeId: updated.employee_id || req.session.user.employee_id || null,
+        nama: updated.nama || req.session.user.nama,
+        username: req.session.user.username
+      }).catch(() => {});
       res.json({ success: true, message: 'Data profil karyawan berhasil diperbarui.', profile: updated });
     } catch (err) {
       res.status(400).json({ success: false, error: err?.message || 'Gagal memperbarui profil karyawan.' });

@@ -7,6 +7,7 @@ const db = require('../db');
 const { requireAuth, requireOperasionalAuth, requireSuperAdmin } = require('../middleware/auth');
 const { generatePOPDF } = require('../utils/poPdfGenerator');
 const { generatePOExcel } = require('../utils/poExcelGenerator');
+const { dispatchRoleEvent } = require('../services/webNotificationService');
 
 module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
   const router = express.Router();
@@ -158,6 +159,13 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
         if (syncErr) {
           console.error('Warning: Gagal otomatis mencatat PO ke Rekap IT:', syncErr);
         }
+        dispatchRoleEvent('operasional_po', {
+          id: newId,
+          no_po: newNoPo,
+          vendor_nama: body.vendor_nama,
+          perihal: body.perihal,
+          dibuat_oleh_nama: body.dibuat_oleh_nama
+        }).catch(() => {});
         res.json({
           success: true,
           id: newId,
@@ -205,6 +213,11 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
           db.get('SELECT * FROM purchase_orders WHERE id = ?', [req.params.id], (getErr, row) => {
             if (!getErr && row) {
               syncPOToITExpenses(row, req.params.id);
+              dispatchRoleEvent('operasional_po_status', {
+                id: row.id,
+                no_po: row.no_po,
+                status_po
+              }).catch(() => {});
             }
           });
     
