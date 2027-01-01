@@ -321,12 +321,32 @@
                           <span class="badge <%= item.status_absen === 'Check-In' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' %>">
                             <%= item.status_absen %>
                           </span>
+                          <%
+                            const vStat = item.validation_status || 'Pending';
+                            const vBadgeCls = vStat === 'Valid' ? 'bg-success text-white' : (vStat === 'Ditolak' ? 'bg-danger text-white' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+                          %>
+                          <span class="badge <%= vBadgeCls %> ms-1">
+                            Validasi: <%= vStat %>
+                          </span>
+                          <% if (item.within_radius === 1) { %>
+                            <div class="text-success" style="font-size: 11px;">Dalam Radius (<%= item.distance_m !== null && item.distance_m !== undefined ? item.distance_m + ' m' : 'OK' %>)</div>
+                          <% } else if (item.within_radius === 0) { %>
+                            <div class="text-danger" style="font-size: 11px;">Luar Radius (<%= item.distance_m !== null && item.distance_m !== undefined ? item.distance_m + ' m' : '?' %>)</div>
+                          <% } %>
+                          <% if (item.validation_note) { %>
+                            <div class="text-muted" style="font-size: 11px;">Catatan: <%= item.validation_note %></div>
+                          <% } %>
                           <% if (item.is_edited) { %>
                             <div class="text-muted" style="font-size: 11px;">Diedit (<%= item.edited_by %>)</div>
                           <% } %>
                         </td>
                         <% if (typeof canEditSelfie !== 'undefined' && canEditSelfie) { %>
                           <td class="text-end text-nowrap">
+                            <% if (typeof canValidateSelfie !== 'undefined' && canValidateSelfie) { %>
+                              <a href="/admin/absensi?tab=tabSelfieValidation" class="btn btn-sm btn-outline-success me-1" title="Validasi di Rekap Absensi">
+                                <i class="fas fa-check-double" aria-hidden="true"></i>
+                              </a>
+                            <% } %>
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick='openEditSelfieModal(<%- JSON.stringify(item) %>)' title="Edit Tanggal, Jam & Lokasi">
                               <i class="fas fa-pen" aria-hidden="true"></i>
                             </button>

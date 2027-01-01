@@ -11,6 +11,7 @@ const {
 } = require('./attendanceRecapService');
 const {
   detectKovWhimsLocation,
+  evaluateSelfieGeolocation,
   findMatchingEmployee
 } = require('./selfieAttendanceService');
 
@@ -159,15 +160,17 @@ function getCombinedDateLogsForRecap(targetDate) {
   const machineLogs = db.sqlite.prepare(
     `SELECT id, device_id, nama_outlet, merk, employee_no, employee_id, nama_karyawan, waktu_absen, status_absen, verify_mode
      FROM attendance_logs
-     WHERE waktu_absen LIKE ?
+     WHERE waktu_absen LIKE ? AND COALESCE(merk, '') != 'Selfie GPS'
      ORDER BY waktu_absen ASC, id ASC`
   ).all(`${targetDate}%`);
 
   const selfieLogs = db.sqlite.prepare(
-    `SELECT id, user_id, username, nama_karyawan, outlet, status_absen, tanggal, waktu, employee_no
-     FROM selfie_attendance_logs
-     WHERE tanggal = ?
-     ORDER BY waktu ASC, id ASC`
+    `SELECT s.id, s.user_id, s.username, s.employee_id, s.nama_karyawan, s.outlet, s.status_absen, s.tanggal, s.waktu, s.employee_no,
+            s.validation_status, u.employee_id AS user_emp_id
+     FROM selfie_attendance_logs s
+     LEFT JOIN users u ON u.id = s.user_id
+     WHERE s.tanggal = ? AND COALESCE(s.validation_status, 'Pending') != 'Ditolak'
+     ORDER BY s.waktu ASC, s.id ASC`
   ).all(targetDate);
 
   const normalizedSelfies = selfieLogs.map((s) => ({
@@ -176,7 +179,7 @@ function getCombinedDateLogsForRecap(targetDate) {
     nama_outlet: s.outlet || '',
     merk: 'Selfie GPS',
     employee_no: s.employee_no || `USR-${s.user_id || s.id}`,
-    employee_id: null,
+    employee_id: s.employee_id || s.user_emp_id || null,
     nama_karyawan: s.nama_karyawan || s.username || '',
     waktu_absen: `${s.tanggal} ${s.waktu}`,
     status_absen: s.status_absen || 'Check-In',
@@ -332,6 +335,13 @@ function getHrOverview({ outlet = '', date = '' } = {}) {
     );
   } catch {}
 
+  let pendingSelfieCount = 0;
+  try {
+    pendingSelfieCount = Number(
+      db.sqlite.prepare("SELECT COUNT(*) AS c FROM selfie_attendance_logs WHERE COALESCE(validation_status, 'Pending') = 'Pending'").get()?.c || 0
+    );
+  } catch {}
+
   return {
     date: targetDate,
     outlet_filter: filterOutlet || 'ALL',
@@ -347,6 +357,7 @@ function getHrOverview({ outlet = '', date = '' } = {}) {
       devices_offline: devicesOfflineCount,
       pending_accounts_count: pendingAccounts.length,
       pending_izin_count: pendingIzinCount,
+      pending_selfie_count: pendingSelfieCount,
       memos_open_count: memos.filter((m) => Number(m.selesai) === 0).length,
       candidates_active_count: activeCandidatesCount,
       incomplete_core_count: incompleteCoreCount
@@ -379,13 +390,18 @@ function getHrTeamAttendance({ outlet = '', date = '', source = 'ALL', status = 
       : db.sqlite.prepare(selfieSql).all();
 
     for (const s of selfieRows) {
-      let distanceM = null;
-      let withinRadius = null;
-      if (s.latitude !== null && s.latitude !== undefined && s.longitude !== null && s.longitude !== undefined) {
-        const det = detectKovWhimsLocation(s.latitude, s.longitude, { preferredOutlet: s.outlet });
-        if (det) {
-          distanceM = det.distance_m;
-          withinRadius = det.distance_m <= (Number(det.radius_m) || 350);
+      let distanceM = s.distance_m !== null && s.distance_m !== undefined ? Number(s.distance_m) : null;
+      let withinRadius = s.within_radius !== null && s.within_radius !== undefined ? Number(s.within_radius) === 1 : null;
+      let detectedOutlet = s.detected_outlet || '';
+      if ((distanceM === null || withinRadius === null) && s.latitude !== null && s.latitude !== undefined && s.longitude !== null && s.longitude !== undefined) {
+        const geo = evaluateSelfieGeolocation(s.latitude, s.longitude, {
+          accuracyM: s.accuracy_m || 0,
+          preferredOutlet: s.outlet
+        });
+        if (geo) {
+          distanceM = geo.distance_m;
+          withinRadius = geo.within_radius === 1;
+          detectedOutlet = detectedOutlet || geo.detected_outlet;
         }
       }
       items.push({
@@ -394,20 +410,28 @@ function getHrTeamAttendance({ outlet = '', date = '', source = 'ALL', status = 
         source: 'Selfie',
         user_id: s.user_id || null,
         username: s.username || '',
+        employee_id: s.employee_id || null,
         employee_no: s.employee_no || '',
         nama_karyawan: s.nama_karyawan || s.username || 'Karyawan',
         outlet: normalizeOutletAlias(s.outlet) || s.outlet || '-',
+        detected_outlet: detectedOutlet,
         status_absen: s.status_absen === 'Check-Out' ? 'Check-Out' : 'Check-In',
         tanggal: s.tanggal,
         waktu: s.waktu,
         lokasi: s.lokasi || s.outlet || '-',
         latitude: s.latitude,
         longitude: s.longitude,
+        accuracy_m: s.accuracy_m ?? null,
         distance_m: distanceM,
+        radius_m: Number(s.radius_m || 350),
         within_radius: withinRadius,
         verify_mode: 'Selfie GPS',
         foto_selfie: s.foto_selfie || '',
         catatan: s.catatan || '',
+        validation_status: s.validation_status || 'Pending',
+        validated_by_nama: s.validated_by_nama || '',
+        validated_by_role: s.validated_by_role || '',
+        validation_note: s.validation_note || '',
         is_edited: Number(s.is_edited) || 0,
         edited_by: s.edited_by || ''
       });
@@ -491,7 +515,8 @@ function getHrTeamAttendance({ outlet = '', date = '', source = 'ALL', status = 
       mesin_count: sliced.filter((x) => x.source === 'Mesin').length,
       check_in_count: sliced.filter((x) => x.status_absen === 'Check-In').length,
       check_out_count: sliced.filter((x) => x.status_absen === 'Check-Out').length,
-      outside_radius_count: sliced.filter((x) => x.source === 'Selfie' && x.within_radius === false).length
+      outside_radius_count: sliced.filter((x) => x.source === 'Selfie' && x.within_radius === false).length,
+      pending_validation_count: sliced.filter((x) => x.source === 'Selfie' && x.validation_status === 'Pending').length
     },
     logs: sliced
   };
@@ -622,12 +647,13 @@ function getHrEmployeeDetail(empId) {
   ).all(numId, emp.employee_no || '', emp.nama_outlet || '', emp.nama_outlet || '');
 
   const recentSelfies = db.sqlite.prepare(
-    `SELECT id, tanggal, waktu, status_absen, lokasi, outlet, foto_selfie
+    `SELECT id, tanggal, waktu, status_absen, lokasi, outlet, foto_selfie, distance_m, within_radius, validation_status, validation_note
      FROM selfie_attendance_logs
-     WHERE (employee_no != '' AND employee_no = ?)
+     WHERE (employee_id IS NOT NULL AND employee_id = ?)
+        OR (employee_no != '' AND employee_no = ?)
         OR LOWER(nama_karyawan) = LOWER(?)
      ORDER BY tanggal DESC, waktu DESC LIMIT 15`
-  ).all(emp.employee_no || '', emp.nama_resmi || '');
+  ).all(numId, emp.employee_no || '', emp.nama_resmi || '');
 
   const missingFields = getCoreMissingFields(emp);
 
@@ -652,14 +678,19 @@ function getHrEmployeeDetail(empId) {
     recent_logs: [
       ...recentSelfies.map((s) => ({
         uid: `s-${s.id}`,
+        id: s.id,
         source: 'Selfie',
         waktu_absen: `${s.tanggal} ${s.waktu}`,
         status_absen: s.status_absen,
         lokasi: s.lokasi || s.outlet || '-',
-        foto_selfie: s.foto_selfie || ''
+        foto_selfie: s.foto_selfie || '',
+        distance_m: s.distance_m ?? null,
+        within_radius: s.within_radius ?? null,
+        validation_status: s.validation_status || 'Pending',
+        validation_note: s.validation_note || ''
       })),
       ...recentMachine
-        .filter((m) => String(m.verify_mode || '') !== 'Selfie GPS')
+        .filter((m) => !String(m.verify_mode || '').startsWith('Selfie GPS'))
         .map((m, idx) => ({
           uid: `m-${idx}-${m.waktu_absen}`,
           source: 'Mesin',

@@ -131,6 +131,12 @@ test('Attendance Leave (Izin / Terlambat + Doc Photo), Auto-Recap, RBAC, SSE & E
     const empBudi = sqlite.prepare("SELECT id FROM attendance_employees WHERE employee_no = '102'").get();
 
     sqlite.prepare(
+      `INSERT INTO attendance_employees (nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run('KOV HERITAGE', '103', 'Candra Selfie', 'Candra Selfie', 'Bar', 'Barista');
+    const empCandra = sqlite.prepare("SELECT id FROM attendance_employees WHERE employee_no = '103'").get();
+
+    sqlite.prepare(
       `INSERT INTO working_hours (nama_jadwal, kode, jam_masuk, jam_pulang, terkait_dengan, nama_outlet)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run('Morning', 'M', '08:00', '16:00', 'KOV HERITAGE->Bar', 'KOV HERITAGE');
@@ -156,6 +162,10 @@ test('Attendance Leave (Izin / Terlambat + Doc Photo), Auto-Recap, RBAC, SSE & E
        VALUES (?, ?, ?, 'karyawan', 'active', ?, '102', 'KOV HERITAGE')`
     ).run('budi.kar', passHash, 'Budi Kitchen', empBudi.id);
     sqlite.prepare(
+      `INSERT INTO users (username, password, nama, role, account_status, employee_id, employee_no, nama_outlet)
+       VALUES (?, ?, ?, 'karyawan', 'active', ?, '103', 'KOV HERITAGE')`
+    ).run('candra.kar', passHash, 'Candra Selfie', empCandra.id);
+    sqlite.prepare(
       `INSERT INTO users (username, password, nama, role, account_status)
        VALUES (?, ?, ?, 'hr', 'active')`
     ).run('hr.kov', passHash, 'HRD KOV');
@@ -168,9 +178,10 @@ test('Attendance Leave (Izin / Terlambat + Doc Photo), Auto-Recap, RBAC, SSE & E
        VALUES (?, ?, ?, 'operasional', 'active')`
     ).run('ops.kov', passHash, 'Ops KOV');
 
-    const [tokSinta, tokBudi, tokHr, tokMgr] = await Promise.all([
+    const [tokSinta, tokBudi, tokCandra, tokHr, tokMgr] = await Promise.all([
       httpRequest({ port, method: 'POST', reqPath: '/api/mobile/auth/login', body: { username: 'sinta.kar', password: 'TestPass!123' } }),
       httpRequest({ port, method: 'POST', reqPath: '/api/mobile/auth/login', body: { username: 'budi.kar', password: 'TestPass!123' } }),
+      httpRequest({ port, method: 'POST', reqPath: '/api/mobile/auth/login', body: { username: 'candra.kar', password: 'TestPass!123' } }),
       httpRequest({ port, method: 'POST', reqPath: '/api/mobile/auth/login', body: { username: 'hr.kov', password: 'TestPass!123' } }),
       httpRequest({ port, method: 'POST', reqPath: '/api/mobile/auth/login', body: { username: 'mgr.kov', password: 'TestPass!123' } })
     ]).then(rs => rs.map(r => r.json.token));
@@ -337,6 +348,86 @@ test('Attendance Leave (Izin / Terlambat + Doc Photo), Auto-Recap, RBAC, SSE & E
     assert.equal(adminAbsenPage.statusCode, 200);
     assert.ok(adminAbsenPage.text.includes('Per Karyawan'));
     assert.ok(adminAbsenPage.text.includes('Bulanan'));
+    assert.ok(adminAbsenPage.text.includes('Validasi Selfie'));
+
+    // 7. Native Selfie Attendance -> Connected to Attendance Recap & HR Validation
+    const selfieSubmit = await httpRequest({
+      port,
+      method: 'POST',
+      reqPath: '/api/mobile/absen-selfie/submit',
+      token: tokCandra,
+      body: {
+        nama_karyawan: 'Candra Selfie',
+        status_absen: 'Check-In',
+        latitude: -6.96875,
+        longitude: 110.42598,
+        accuracy_m: 12,
+        foto_selfie: SAMPLE_PNG,
+        catatan: 'Absen selfie pagi'
+      }
+    });
+    assert.equal(selfieSubmit.statusCode, 200);
+    assert.equal(selfieSubmit.json.log.validation_status, 'Pending');
+    const selfieId = selfieSubmit.json.log.id;
+
+    // Connected to recap & validation queue immediately
+    const hrValQueue = await httpRequest({
+      port,
+      reqPath: `/api/mobile/hr/absensi/selfie-validation?start_date=${wibToday}&end_date=${wibToday}&employee_id=${empCandra.id}`,
+      token: tokHr
+    });
+    assert.equal(hrValQueue.statusCode, 200);
+    assert.ok(hrValQueue.json.logs.some(x => x.id === selfieId));
+
+    const recapPendingSelfie = await httpRequest({
+      port,
+      reqPath: `/api/absensi/recap?start_date=${wibToday}&end_date=${wibToday}&employee_id=${empCandra.id}`,
+      cookie: mgrSession.cookie
+    });
+    assert.equal(recapPendingSelfie.statusCode, 200);
+    assert.equal(recapPendingSelfie.json.rows[0].selfie_validation_status, 'Pending');
+    assert.ok(recapPendingSelfie.json.rows[0].selfie_foto_url);
+
+    // RBAC: karyawan cannot validate own selfie
+    const karValBlocked = await httpRequest({
+      port,
+      method: 'POST',
+      reqPath: `/api/mobile/hr/absensi/selfie/${selfieId}/validate`,
+      token: tokCandra,
+      body: { action: 'valid' }
+    });
+    assert.equal(karValBlocked.statusCode, 403);
+
+    // HR approves selfie -> then Manager rejects it so recap marks Selfie Ditolak
+    const hrValApprove = await httpRequest({
+      port,
+      method: 'POST',
+      reqPath: `/api/mobile/hr/absensi/selfie/${selfieId}/validate`,
+      token: tokHr,
+      body: { action: 'valid', validation_note: 'Sesuai foto outlet' }
+    });
+    assert.equal(hrValApprove.statusCode, 200);
+    assert.equal(hrValApprove.json.log.validation_status, 'Valid');
+
+    const mgrRejectSelfie = await httpRequest({
+      port,
+      method: 'POST',
+      reqPath: `/api/absensi/selfie/${selfieId}/validate`,
+      cookie: mgrSession.cookie,
+      headers: { 'X-CSRF-Token': mgrSession.csrf },
+      body: { action: 'reject', validation_note: 'Foto buram tidak jelas' }
+    });
+    assert.equal(mgrRejectSelfie.statusCode, 200);
+    assert.equal(mgrRejectSelfie.json.log.validation_status, 'Ditolak');
+
+    const recapRejectedSelfie = await httpRequest({
+      port,
+      reqPath: `/api/absensi/recap?start_date=${wibToday}&end_date=${wibToday}&employee_id=${empCandra.id}`,
+      cookie: mgrSession.cookie
+    });
+    assert.equal(recapRejectedSelfie.statusCode, 200);
+    assert.equal(recapRejectedSelfie.json.rows[0].status_masuk, 'Selfie Ditolak');
+    assert.equal(recapRejectedSelfie.json.rows[0].jam_masuk_aktual, '—');
 
     const monthRecapRes = await httpRequest({
       port,

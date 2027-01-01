@@ -11,7 +11,13 @@ const {
   canManageAttendanceRemarks,
   requireAttendanceRemarkManager
 } = require('../middleware/auth');
-const { getUserByMobileToken, findMatchingEmployee } = require('../services/selfieAttendanceService');
+const {
+  getUserByMobileToken,
+  findMatchingEmployee,
+  validateSelfieLog,
+  batchValidateSelfieLogs,
+  listSelfieLogsForValidation
+} = require('../services/selfieAttendanceService');
 const {
   ALLOWED_OVERRIDE_REMARKS,
   subscribeAttendanceStream,
@@ -155,12 +161,24 @@ module.exports = function ({ requireAttendanceAuth, verifyCsrfMiddleware, pdfExp
         endDate: data.endDate,
         limit: 200
       });
+      const selfieValidation = listSelfieLogsForValidation({
+        startDate: data.startDate,
+        endDate: data.endDate,
+        outlet: req.query.outlet || '',
+        divisi: req.query.divisi || '',
+        employeeId: req.query.employee_id || '',
+        validationStatus: req.query.validation_status || '',
+        radiusFilter: req.query.radius_filter || '',
+        search: req.query.search || '',
+        limit: 400
+      });
       res.json({
         success: true,
         can_manage_remarks: canManageAttendanceRemarks(req.session.user),
         remark_options: [...ALLOWED_OVERRIDE_REMARKS],
         ...data,
-        permissions
+        permissions,
+        selfieValidation
       });
     } catch (err) {
       handleErr(res, err);
@@ -262,6 +280,59 @@ module.exports = function ({ requireAttendanceAuth, verifyCsrfMiddleware, pdfExp
         success: true,
         message: `Pengajuan ${updated.jenis_ijin} (${updated.nama_karyawan}) berhasil ${updated.status === 'Disetujui' ? 'disetujui' : 'ditolak'}.`,
         permission: updated
+      });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.get('/api/absensi/selfie-validation', guardView, (req, res) => {
+    try {
+      const data = listSelfieLogsForValidation({
+        startDate: req.query.start_date || req.query.startDate || '',
+        endDate: req.query.end_date || req.query.endDate || '',
+        month: req.query.month || '',
+        preset: req.query.preset || '',
+        outlet: req.query.outlet || '',
+        divisi: req.query.divisi || '',
+        employeeId: req.query.employee_id || req.query.employeeId || '',
+        validationStatus: req.query.validation_status || '',
+        radiusFilter: req.query.radius_filter || '',
+        search: req.query.search || '',
+        limit: req.query.limit || 400
+      });
+      res.json({
+        success: true,
+        can_manage_remarks: canManageAttendanceRemarks(req.session.user),
+        ...data
+      });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.post('/api/absensi/selfie/:id/validate', requireAttendanceRemarkManager, (req, res) => {
+    try {
+      const updated = validateSelfieLog(req.session.user, req.params.id, req.body || {});
+      res.json({
+        success: true,
+        message: `Absen selfie (${updated.nama_karyawan}) ditandai ${updated.validation_status}.`,
+        log: updated
+      });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.post('/api/absensi/selfie/validate-batch', requireAttendanceRemarkManager, (req, res) => {
+    try {
+      const result = batchValidateSelfieLogs(req.session.user, req.body || {});
+      res.json({
+        success: true,
+        message: result.updated_count > 0
+          ? `${result.updated_count} absen selfie berhasil divalidasi.`
+          : 'Tidak ada data absen selfie pending yang cocok untuk divalidasi.',
+        ...result
       });
     } catch (err) {
       handleErr(res, err);
@@ -376,6 +447,57 @@ module.exports = function ({ requireAttendanceAuth, verifyCsrfMiddleware, pdfExp
         success: true,
         message: `Pengajuan ${updated.jenis_ijin} berhasil ${updated.status === 'Disetujui' ? 'disetujui' : 'ditolak'}.`,
         permission: updated
+      });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.get('/api/mobile/hr/absensi/selfie-validation', requireMobileBearer, requireMobileRemarkManager, (req, res) => {
+    try {
+      const data = listSelfieLogsForValidation({
+        startDate: req.query.start_date || '',
+        endDate: req.query.end_date || '',
+        month: req.query.month || '',
+        preset: req.query.preset || '',
+        outlet: req.query.outlet || '',
+        divisi: req.query.divisi || '',
+        employeeId: req.query.employee_id || '',
+        validationStatus: req.query.validation_status || '',
+        radiusFilter: req.query.radius_filter || '',
+        search: req.query.search || '',
+        limit: req.query.limit || 200
+      });
+      res.json({
+        success: true,
+        can_manage_remarks: true,
+        ...data
+      });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.post('/api/mobile/hr/absensi/selfie/:id/validate', requireMobileBearer, requireMobileRemarkManager, (req, res) => {
+    try {
+      const updated = validateSelfieLog(req.mobileUser, req.params.id, req.body || {});
+      res.json({
+        success: true,
+        message: `Absen selfie (${updated.nama_karyawan}) ditandai ${updated.validation_status}.`,
+        log: updated
+      });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  });
+
+  router.post('/api/mobile/hr/absensi/selfie/validate-batch', requireMobileBearer, requireMobileRemarkManager, (req, res) => {
+    try {
+      const result = batchValidateSelfieLogs(req.mobileUser, req.body || {});
+      res.json({
+        success: true,
+        message: `${result.updated_count} absen selfie berhasil divalidasi.`,
+        ...result
       });
     } catch (err) {
       handleErr(res, err);

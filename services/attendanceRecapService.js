@@ -287,16 +287,42 @@ function buildAutoAttendanceRecap({
         jabatan: (emp && emp.jabatan) || '-',
         merk: log.merk || '-',
         hasExplicitLink: Boolean(emp),
-        taps: []
+        taps: [],
+        selfies: []
       });
     }
-    groups.get(groupKey).taps.push({
-      jam,
-      waktu_absen: waktu,
-      status_absen: String(log.status_absen || 'Check-In').trim(),
-      verify_mode: String(log.verify_mode || 'Fingerprint').trim(),
-      device_id: log.device_id
-    });
+    const grp = groups.get(groupKey);
+    const isRejectedSelfie = Boolean(log.selfie_id) && String(log.validation_status || '') === 'Ditolak';
+    if (log.selfie_id) {
+      grp.selfies.push({
+        id: Number(log.selfie_id),
+        status_absen: String(log.status_absen || 'Check-In').trim(),
+        waktu: jam,
+        foto_selfie: log.foto_selfie || '',
+        foto_url: log.foto_selfie ? `/api/absen-selfie/photo/${encodeURIComponent(log.foto_selfie)}` : '',
+        lokasi: log.lokasi || outlet || '-',
+        detected_outlet: log.detected_outlet || '',
+        distance_m: log.distance_m !== undefined && log.distance_m !== null ? Number(log.distance_m) : null,
+        radius_m: Number(log.radius_m || 350),
+        within_radius: log.within_radius !== undefined && log.within_radius !== null ? Number(log.within_radius) : null,
+        latitude: log.latitude !== undefined && log.latitude !== null ? Number(log.latitude) : null,
+        longitude: log.longitude !== undefined && log.longitude !== null ? Number(log.longitude) : null,
+        validation_status: log.validation_status || 'Pending',
+        validated_by_nama: log.validated_by_nama || '',
+        validated_by_role: log.validated_by_role || '',
+        validation_note: log.validation_note || '',
+        catatan: log.catatan || ''
+      });
+    }
+    if (!isRejectedSelfie) {
+      grp.taps.push({
+        jam,
+        waktu_absen: waktu,
+        status_absen: String(log.status_absen || 'Check-In').trim(),
+        verify_mode: String(log.verify_mode || 'Fingerprint').trim(),
+        device_id: log.device_id
+      });
+    }
   }
 
   // Pair cross-midnight early-morning Check-Outs (00:00-09:30) back to previous day's unclosed shift
@@ -348,6 +374,7 @@ function buildAutoAttendanceRecap({
         merk: emp ? 'Izin / HR' : '-',
         hasExplicitLink: Boolean(emp),
         taps: [],
+        selfies: [],
         synthesizedFromPermissionOrOverride: true
       });
     }
@@ -428,8 +455,10 @@ function buildAutoAttendanceRecap({
 
   const recapRows = [];
   for (const g of groups.values()) {
+    const selfies = Array.isArray(g.selfies) ? g.selfies : [];
     const hasTaps = g.taps.length > 0 || Boolean(g.crossMidnightOuts && g.crossMidnightOuts.length);
-    if (!hasTaps && !g.synthesizedFromPermissionOrOverride) continue;
+    const hasSelfieRecords = selfies.length > 0;
+    if (!hasTaps && !hasSelfieRecords && !g.synthesizedFromPermissionOrOverride) continue;
     g.taps.sort((a, b) => (parseTimeToSeconds(a.jam) || 0) - (parseTimeToSeconds(b.jam) || 0));
     const rawTapCount = g.taps.length + (g.crossMidnightOuts ? g.crossMidnightOuts.length : 0);
     const clusters = deduplicateTaps(g.taps);
@@ -471,7 +500,9 @@ function buildAutoAttendanceRecap({
       dalam_toleransi: false
     };
 
-    if (shiftInfo && shiftInfo.is_off && jamMasukAktual) {
+    if (!hasTaps && hasSelfieRecords && selfies.every((s) => s.validation_status === 'Ditolak')) {
+      evalResult.status_masuk = 'Selfie Ditolak';
+    } else if (shiftInfo && shiftInfo.is_off && jamMasukAktual) {
       evalResult.status_masuk = 'Hadir (Hari Libur)';
     } else if (shiftInfo && shiftInfo.jam_masuk && jamMasukAktual) {
       evalResult = evaluateClockIn(jamMasukAktual, shiftInfo.jam_masuk, toleranceSeconds);
@@ -484,7 +515,7 @@ function buildAutoAttendanceRecap({
       || (g.emp && overrideByEmpDate.get(`${g.emp.id}::${g.tanggal}`))
       || null;
 
-    if (!hasTaps && !overrideRow && (!perm || String(perm.status || '').toLowerCase() === 'ditolak')) {
+    if (!hasTaps && !hasSelfieRecords && !overrideRow && (!perm || String(perm.status || '').toLowerCase() === 'ditolak')) {
       continue;
     }
 
@@ -516,7 +547,17 @@ function buildAutoAttendanceRecap({
 
     const verifyMode = firstTap
       ? firstTap.verify_mode
-      : (crossClusters[0]?.first.verify_mode || (perm ? `Izin: ${perm.jenis_ijin}` : (overrideRow ? 'Manual HRD' : '—')));
+      : (crossClusters[0]?.first.verify_mode || (selfies[0] ? 'Selfie GPS' : (perm ? `Izin: ${perm.jenis_ijin}` : (overrideRow ? 'Manual HRD' : '—'))));
+
+    const primarySelfie = selfies.find((s) => s.validation_status === 'Pending')
+      || selfies.find((s) => s.validation_status === 'Valid')
+      || selfies[0]
+      || null;
+    const daySelfieValStatus = !selfies.length
+      ? ''
+      : (selfies.every((s) => s.validation_status === 'Ditolak')
+        ? 'Ditolak'
+        : (selfies.some((s) => s.validation_status === 'Pending') ? 'Pending' : 'Valid'));
 
     recapRows.push({
       identity_key: g.identityKey,
@@ -543,6 +584,18 @@ function buildAutoAttendanceRecap({
       terlambat_menit: evalResult.terlambat_menit,
       dalam_toleransi: evalResult.dalam_toleransi,
       verify_mode: verifyMode,
+      selfie_count: selfies.length,
+      selfies,
+      selfie_primary_id: primarySelfie ? primarySelfie.id : null,
+      selfie_validation_status: daySelfieValStatus,
+      selfie_foto_url: primarySelfie ? primarySelfie.foto_url : '',
+      selfie_distance_m: primarySelfie ? primarySelfie.distance_m : null,
+      selfie_within_radius: primarySelfie ? primarySelfie.within_radius : null,
+      selfie_lokasi: primarySelfie ? primarySelfie.lokasi : '',
+      selfie_lat: primarySelfie ? primarySelfie.latitude : null,
+      selfie_lng: primarySelfie ? primarySelfie.longitude : null,
+      selfie_validated_by: primarySelfie ? primarySelfie.validated_by_nama : '',
+      selfie_validation_note: primarySelfie ? primarySelfie.validation_note : '',
       izin_id: perm ? perm.id : null,
       izin_jenis: perm ? perm.jenis_ijin : '',
       izin_status: perm ? perm.status : '',

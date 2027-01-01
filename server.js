@@ -50,6 +50,7 @@ const {
   getUnifiedAutoAttendanceRecap,
   buildRecapExcelBuffer
 } = require('./services/attendanceLeaveService');
+const { listSelfieLogsForValidation } = require('./services/selfieAttendanceService');
 const { canManageAttendanceRemarks } = require('./middleware/auth');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
@@ -2307,6 +2308,7 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
               divisions: []
             };
             let permissionsList = [];
+            let selfieValidation = { summary: {}, logs: [] };
             try {
               recapData = getUnifiedAutoAttendanceRecap({
                 startDate: req.query.start_date || '',
@@ -2324,6 +2326,15 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                 actorUser: req.session.user,
                 limit: 200
               });
+              selfieValidation = listSelfieLogsForValidation({
+                startDate: recapData.startDate,
+                endDate: recapData.endDate,
+                outlet: req.query.outlet || '',
+                divisi: req.query.divisi || '',
+                employeeId: req.query.employee_id || '',
+                search: req.query.search || '',
+                limit: 400
+              });
             } catch (recErr) {
               console.error('[ABSENSI DAILY RECAP ERROR]', recErr.message);
             }
@@ -2335,11 +2346,28 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
               `SELECT l.*,
                       COALESCE(NULLIF(TRIM(l.nama_outlet), ''), d.nama_outlet, '') AS nama_outlet,
                       COALESCE(NULLIF(TRIM(l.merk), ''), d.merk, '') AS merk,
-                      ae.nama_resmi, ae.divisi, ae.jabatan
+                      ae.nama_resmi, ae.divisi, ae.jabatan,
+                      sal.id AS selfie_id,
+                      sal.foto_selfie,
+                      sal.lokasi AS selfie_lokasi,
+                      sal.latitude AS selfie_lat,
+                      sal.longitude AS selfie_lng,
+                      sal.distance_m AS selfie_distance_m,
+                      sal.within_radius AS selfie_within_radius,
+                      COALESCE(sal.validation_status, '') AS selfie_validation_status,
+                      sal.validation_note AS selfie_validation_note
                FROM attendance_logs l
                LEFT JOIN attendance_devices d ON d.id = l.device_id
                LEFT JOIN attendance_device_pins adp ON adp.device_id = l.device_id AND adp.device_pin = l.employee_no
                LEFT JOIN attendance_employees ae ON ae.id = COALESCE(l.employee_id, adp.employee_id)
+               LEFT JOIN selfie_attendance_logs sal ON sal.id = (
+                 SELECT s2.id FROM selfie_attendance_logs s2
+                 WHERE l.device_id = 0 AND l.merk = 'Selfie GPS'
+                   AND s2.tanggal = substr(l.waktu_absen, 1, 10)
+                   AND s2.waktu = substr(l.waktu_absen, 12, 8)
+                   AND (COALESCE(s2.employee_no, '') = l.employee_no OR l.employee_no = ('USR-' || COALESCE(s2.user_id, s2.id)))
+                 ORDER BY s2.id DESC LIMIT 1
+               )
                ORDER BY l.waktu_absen DESC, l.id DESC LIMIT 300`,
               [],
               (logErr, logs) => {
@@ -2373,6 +2401,8 @@ app.get('/admin/absensi', requireAttendanceAuth, (req, res) => {
                         recapEmployees: recapData.employees || [],
                         recapDivisions: recapData.divisions || [],
                         permissionsList,
+                        selfieValidationList: selfieValidation.logs || [],
+                        selfieValidationSummary: selfieValidation.summary || {},
                         canManageRemarks,
                         remarkOptions: [...ALLOWED_OVERRIDE_REMARKS],
                         employeeMappings: employeeMappings || [],

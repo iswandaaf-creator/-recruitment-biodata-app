@@ -16,6 +16,10 @@ const {
   updateMobileEmployeeProfile,
   getMobileUserProfile,
   detectKovWhimsLocation,
+  evaluateSelfieGeolocation,
+  validateSelfieLog,
+  batchValidateSelfieLogs,
+  listSelfieLogsForValidation,
   getKovWhimsOutletsGeo
 } = require('./selfieAttendanceService');
 
@@ -247,6 +251,101 @@ describe('selfieAttendanceService', () => {
       assert.equal(picked.nama_outlet, `WHIMS Test B ${uniq}`);
     } finally {
       db.sqlite.prepare('DELETE FROM companies WHERE id IN (?, ?)').run(Number(ins1.lastInsertRowid), Number(ins2.lastInsertRowid));
+    }
+  });
+
+  it('syncs selfie attendance to attendance_logs even without PIN and supports HR/Manager validation + batch approval', async () => {
+    const uniq = Date.now();
+    const prev = await getSelfieSettings();
+    const insEmp = db.sqlite.prepare(
+      `INSERT INTO attendance_employees (nama_outlet, employee_no, raw_name, nama_resmi, divisi, jabatan)
+       VALUES ('KOV Heritage Kota Lama', '', 'Selfie Unlinked', 'Selfie Tester ${uniq}', 'Barista', 'Barista')`
+    ).run();
+    const empId = Number(insEmp.lastInsertRowid);
+    const insUser = db.sqlite.prepare(
+      `INSERT INTO users (username, password, nama, role, account_status, employee_id, nama_outlet)
+       VALUES (?, 'hash', ?, 'karyawan', 'active', ?, 'KOV Heritage Kota Lama')`
+    ).run(`selfie_usr_${uniq}`, `Selfie Tester ${uniq}`, empId);
+    const userId = Number(insUser.lastInsertRowid);
+    const hrActor = { id: 999001, username: 'hr.test', nama: 'HR Test', role: 'hr' };
+
+    let createdInside = null;
+    let createdOutside = null;
+    try {
+      await saveSelfieSettings({ allow_location_edit: false, allow_time_edit: false, default_location: 'Outlet KOV' });
+
+      // 1. Inside radius of KOV Heritage Kota Lama
+      createdInside = await createSelfieLog({
+        nama_karyawan: `Selfie Tester ${uniq}`,
+        status_absen: 'Check-In',
+        latitude: -6.96875,
+        longitude: 110.42598,
+        accuracy_m: 15,
+        foto_selfie: VALID_PNG_BASE64
+      }, { id: userId, username: `selfie_usr_${uniq}`, nama: `Selfie Tester ${uniq}`, role: 'karyawan', employee_id: empId, nama_outlet: 'KOV Heritage Kota Lama' });
+
+      assert.equal(createdInside.validation_status, 'Pending');
+      assert.equal(createdInside.within_radius, 1);
+      assert.ok(createdInside.distance_m <= 25);
+
+      // Verify synced to attendance_logs using USR-<userId> fallback since employee_no was blank
+      const syncedRow = db.sqlite.prepare(
+        "SELECT * FROM attendance_logs WHERE device_id = 0 AND merk = 'Selfie GPS' AND employee_no = ? AND waktu_absen = ?"
+      ).get(`USR-${userId}`, `${createdInside.tanggal} ${createdInside.waktu}`);
+      assert.ok(syncedRow, 'Expected selfie without PIN to still sync to attendance_logs');
+      assert.equal(syncedRow.verify_mode, 'Selfie GPS');
+
+      // 2. Far outside radius (>5km away)
+      createdOutside = await createSelfieLog({
+        nama_karyawan: `Selfie Tester ${uniq}`,
+        status_absen: 'Check-Out',
+        latitude: -7.0500,
+        longitude: 110.4800,
+        accuracy_m: 10,
+        foto_selfie: VALID_PNG_BASE64
+      }, { id: userId, username: `selfie_usr_${uniq}`, nama: `Selfie Tester ${uniq}`, role: 'karyawan', employee_id: empId, nama_outlet: 'KOV Heritage Kota Lama' });
+      assert.equal(createdOutside.within_radius, 0);
+      assert.ok(createdOutside.distance_m > 1000);
+
+      const listRes = listSelfieLogsForValidation({
+        startDate: createdInside.tanggal,
+        endDate: createdInside.tanggal,
+        employeeId: empId
+      });
+      assert.equal(listRes.summary.pending, 2);
+      assert.equal(listRes.summary.within_radius, 1);
+      assert.equal(listRes.summary.outside_radius, 1);
+
+      // 3. Batch validate within_radius_only must approve ONLY createdInside, leaving createdOutside Pending
+      const batchRes = batchValidateSelfieLogs(hrActor, {
+        within_radius_only: true,
+        startDate: createdInside.tanggal,
+        endDate: createdInside.tanggal
+      });
+      assert.ok(batchRes.updated_count >= 1);
+
+      const afterInside = db.sqlite.prepare('SELECT validation_status FROM selfie_attendance_logs WHERE id = ?').get(createdInside.id);
+      const afterOutside = db.sqlite.prepare('SELECT validation_status FROM selfie_attendance_logs WHERE id = ?').get(createdOutside.id);
+      assert.equal(afterInside.validation_status, 'Valid');
+      assert.equal(afterOutside.validation_status, 'Pending');
+
+      // 4. Reject createdOutside explicitly -> updates attendance_logs verify_mode
+      assert.throws(() => {
+        validateSelfieLog({ id: userId, role: 'karyawan', username: 'kar' }, createdOutside.id, { action: 'valid' });
+      }, /Akses ditolak/);
+
+      const rejected = validateSelfieLog(hrActor, createdOutside.id, { action: 'reject', validation_note: 'Terlalu jauh dari outlet' });
+      assert.equal(rejected.validation_status, 'Ditolak');
+      const syncedRejected = db.sqlite.prepare(
+        "SELECT verify_mode FROM attendance_logs WHERE device_id = 0 AND merk = 'Selfie GPS' AND employee_no = ? AND waktu_absen = ?"
+      ).get(`USR-${userId}`, `${createdOutside.tanggal} ${createdOutside.waktu}`);
+      assert.equal(syncedRejected.verify_mode, 'Selfie GPS (Ditolak)');
+    } finally {
+      if (createdInside?.id) await deleteSelfieLog(createdInside.id).catch(() => {});
+      if (createdOutside?.id) await deleteSelfieLog(createdOutside.id).catch(() => {});
+      db.sqlite.prepare('DELETE FROM users WHERE id = ?').run(userId);
+      db.sqlite.prepare('DELETE FROM attendance_employees WHERE id = ?').run(empId);
+      await saveSelfieSettings(prev);
     }
   });
 });

@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const { requireAuth, requireRoles, requireSuperAdmin, requireExactSuperAdmin } = require('../middleware/auth');
+const { requireAuth, requireRoles, requireSuperAdmin, requireExactSuperAdmin, canManageAttendanceRemarks } = require('../middleware/auth');
 const {
   SELFIE_DIR,
   KOV_WHIMS_OUTLETS,
@@ -134,6 +134,7 @@ module.exports = function () {
         user,
         isExactSuperAdmin,
         canEditSelfie,
+        canValidateSelfie: canManageAttendanceRemarks(user),
         canManageGlobalRules,
         canViewAll,
         canCreateAccount,
@@ -554,9 +555,12 @@ module.exports = function () {
   router.post('/api/mobile/absen-selfie/submit', requireMobileBearer, async (req, res) => {
     try {
       const row = await createSelfieLog(req.body || {}, req.mobileUser);
+      const radiusNote = row.within_radius === 1
+        ? `Dalam radius${row.distance_m !== null && row.distance_m !== undefined ? ` (${row.distance_m} m)` : ''}`
+        : (row.within_radius === 0 ? `Di luar radius (${row.distance_m} m)` : 'Tanpa koordinat GPS');
       res.json({
         success: true,
-        message: `${row.status_absen} selfie berhasil dicatat!`,
+        message: `${row.status_absen} selfie berhasil dicatat & terhubung ke rekap absensi (${radiusNote} · Menunggu validasi HRD).`,
         log: row
       });
     } catch (err) {

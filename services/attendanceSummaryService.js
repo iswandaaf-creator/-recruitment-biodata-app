@@ -102,7 +102,7 @@ function classifyRecapStatusBucket(row) {
   if (st === 'Sakit') return 'sakit';
   if (['Izin', 'Cuti', 'Dinas Luar'].includes(st)) return 'izin_cuti';
   if (st === 'Hadir (Hari Libur)') return 'hadir_libur';
-  if (['Alpa', 'Tanpa Keterangan'].includes(st)) return 'alpa';
+  if (['Alpa', 'Tanpa Keterangan', 'Selfie Ditolak'].includes(st)) return 'alpa';
   return 'tanpa_jadwal';
 }
 

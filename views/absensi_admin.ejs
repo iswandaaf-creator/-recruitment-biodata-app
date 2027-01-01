@@ -310,6 +310,9 @@
   const rSum = (typeof recapSummary !== 'undefined' && recapSummary) ? recapSummary : {};
   const rAgg = (typeof recapAggregations !== 'undefined' && recapAggregations) ? recapAggregations : {};
   const permsData = (typeof permissionsList !== 'undefined' && Array.isArray(permissionsList)) ? permissionsList : [];
+  const selfieValData = (typeof selfieValidationList !== 'undefined' && Array.isArray(selfieValidationList)) ? selfieValidationList : [];
+  const selfieValSum = (typeof selfieValidationSummary !== 'undefined' && selfieValidationSummary) ? selfieValidationSummary : {};
+  const pendingSelfieCount = Number(selfieValSum.pending || selfieValData.filter(s => (s.validation_status || 'Pending') === 'Pending').length || 0);
   const pendingIzinCount = permsData.filter(p => p.status === 'Pending').length;
   const canEditRemarks = Boolean(typeof canManageRemarks !== 'undefined' && canManageRemarks);
   const empOpts = (typeof recapEmployees !== 'undefined' && Array.isArray(recapEmployees)) ? recapEmployees : [];
@@ -396,10 +399,10 @@
           </div>
           <div class="ab-kpi-sub" id="kpiLateSub"><%= rSum.terlambat || 0 %> telat (<%= rSum.total_terlambat_menit || 0 %>m) &bull; <%= (rSum.izin_terlambat || 0) + (rSum.izin || 0) + (rSum.sakit || 0) %> ijin/sakit</div>
         </div>
-        <div class="ab-kpi-cell" onclick="switchTopTab('tabIzin')">
-          <div class="ab-kpi-label">Pending Ijin &amp; Belum Terjadwal</div>
-          <div class="ab-kpi-value" id="kpiPendingIzin"><%= pendingIzinCount %></div>
-          <div class="ab-kpi-sub" id="kpiPendingSub"><%= permsData.length %> pengajuan &bull; <%= rSum.tanpa_jadwal || 0 %> tanpa jadwal</div>
+        <div class="ab-kpi-cell" onclick="switchTopTab(<%= pendingSelfieCount > 0 ? "'tabSelfieValidation'" : "'tabIzin'" %>)">
+          <div class="ab-kpi-label">Perlu Validasi &amp; Ijin</div>
+          <div class="ab-kpi-value" id="kpiPendingIzin"><%= pendingIzinCount + pendingSelfieCount %></div>
+          <div class="ab-kpi-sub" id="kpiPendingSub"><%= pendingSelfieCount %> selfie pending &bull; <%= pendingIzinCount %> ijin pending</div>
         </div>
       </section>
 
@@ -409,6 +412,11 @@
           <i class="fas fa-calendar-check" aria-hidden="true"></i>
           <span>Rekap Kehadiran</span>
           <span class="ab-count-pill" id="tabDailyCount"><%= rSum.total_rekap || recapList.length %></span>
+        </button>
+        <button type="button" class="ab-tab-btn" data-tab="tabSelfieValidation" onclick="switchTopTab('tabSelfieValidation')">
+          <i class="fas fa-camera-retro" aria-hidden="true"></i>
+          <span>Validasi Selfie</span>
+          <span class="ab-count-pill <%= pendingSelfieCount > 0 ? 'warn' : '' %>" id="tabSelfieCount"><%= pendingSelfieCount > 0 ? pendingSelfieCount + ' pending' : selfieValData.length %></span>
         </button>
         <button type="button" class="ab-tab-btn" data-tab="tabIzin" onclick="switchTopTab('tabIzin')">
           <i class="fas fa-file-signature" aria-hidden="true"></i>
@@ -506,6 +514,7 @@
                 <option value="cuti">Cuti</option>
                 <option value="dinas luar">Dinas Luar</option>
                 <option value="alpa">Alpa</option>
+                <option value="selfie ditolak">Selfie Ditolak</option>
                 <option value="hadir (hari libur)">Hadir (Libur)</option>
                 <option value="tanpa jadwal">Tanpa Jadwal</option>
                 <option value="pending">Pending Approval</option>
@@ -580,7 +589,58 @@
       </section>
 
       <!-- ===============================================================
-           TAB 2: IJIN & TERLAMBAT
+           TAB 2: VALIDASI ABSEN SELFIE APLIKASI NATIVE
+           =============================================================== -->
+      <section id="tabSelfieValidation" class="ab-sheet ab-tab-pane d-none">
+        <div class="ab-mode-bar">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-bold text-dark">Status Validasi:</span>
+            <div class="ab-seg-group" role="group" aria-label="Filter status validasi selfie">
+              <button type="button" class="ab-seg-btn active" data-sval="" onclick="setSelfieFilter('status', '')">Semua</button>
+              <button type="button" class="ab-seg-btn" data-sval="pending" onclick="setSelfieFilter('status', 'pending')">Pending</button>
+              <button type="button" class="ab-seg-btn" data-sval="valid" onclick="setSelfieFilter('status', 'valid')">Valid</button>
+              <button type="button" class="ab-seg-btn" data-sval="ditolak" onclick="setSelfieFilter('status', 'ditolak')">Ditolak</button>
+            </div>
+            <div class="ab-seg-group" role="group" aria-label="Filter lokasi GPS selfie">
+              <button type="button" class="ab-seg-btn active" data-srad="" onclick="setSelfieFilter('radius', '')">Semua GPS</button>
+              <button type="button" class="ab-seg-btn" data-srad="within" onclick="setSelfieFilter('radius', 'within')">Dalam Radius</button>
+              <button type="button" class="ab-seg-btn" data-srad="outside" onclick="setSelfieFilter('radius', 'outside')">Luar Radius</button>
+              <button type="button" class="ab-seg-btn" data-srad="nogps" onclick="setSelfieFilter('radius', 'nogps')">Tanpa GPS</button>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="small text-muted font-monospace" id="selfieValStatsStrip"></span>
+            <% if (canEditRemarks) { %>
+              <button type="button" id="btnBatchValidateSelfie" class="btn-kov-primary btn-kov-sm" onclick="batchApproveSelfiesWithinRadius()">
+                <i class="fas fa-check-double" aria-hidden="true"></i>
+                <span>Validasi Semua Dalam Radius</span>
+              </button>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="ab-table">
+            <thead>
+              <tr>
+                <th>Foto</th>
+                <th>Waktu &amp; Status</th>
+                <th>Karyawan &amp; Outlet</th>
+                <th>Lokasi &amp; Validasi GPS</th>
+                <th>Shift vs Tap Mesin</th>
+                <th>Status Validasi</th>
+                <th class="num">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="selfieValidationBody"></tbody>
+          </table>
+        </div>
+        <div class="ab-pagination" id="selfieValPagination"></div>
+      </section>
+
+      <!-- ===============================================================
+           TAB 3: IJIN & TERLAMBAT
            =============================================================== -->
       <section id="tabIzin" class="ab-sheet ab-tab-pane d-none">
         <div class="px-3 py-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #fcfcfb;">
@@ -628,6 +688,7 @@
                 <th>Waktu Absen</th>
                 <th>Status</th>
                 <th>Verifikasi</th>
+                <th>Bukti / Validasi</th>
               </tr>
             </thead>
             <tbody id="logsTableBody"></tbody>
@@ -1018,6 +1079,78 @@
   </div>
 </div>
 
+<!-- Modal Validasi Absen Selfie & Preview Foto -->
+<div class="modal fade" id="modalValidateSelfie" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0">Validasi Absen Selfie</h5>
+          <div class="small text-muted" id="valSelfieModalSub">—</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="valSelfieIdInput">
+        <div class="row g-3">
+          <div class="col-md-5 text-center">
+            <div class="border rounded bg-light p-2">
+              <img id="valSelfieImg" src="" alt="Foto Selfie" class="img-fluid rounded d-none" style="max-height: 320px; width: 100%; object-fit: cover;">
+              <div id="valSelfieNoImg" class="py-5 text-muted small d-none">Foto tidak tersedia</div>
+            </div>
+            <a id="valSelfieMapLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-kov-outline btn-kov-sm mt-2 d-none text-decoration-none w-100 justify-content-center">
+              <i class="fas fa-map-location-dot" aria-hidden="true"></i>
+              <span>Buka Koordinat GPS di Peta</span>
+            </a>
+          </div>
+          <div class="col-md-7">
+            <div class="p-2 bg-light border rounded small mb-2">
+              <div><strong>Karyawan:</strong> <span id="valSelfieNama">—</span></div>
+              <div><strong>Outlet / Divisi:</strong> <span id="valSelfieOutlet">—</span></div>
+              <div><strong>Waktu &amp; Jenis:</strong> <span id="valSelfieTime" class="font-monospace">—</span></div>
+              <div><strong>Lokasi GPS:</strong> <span id="valSelfieLokasi">—</span></div>
+              <div><strong>Status Radius:</strong> <span id="valSelfieRadiusBadge">—</span></div>
+              <div><strong>Shift &amp; Tap Mesin:</strong> <span id="valSelfieShiftMesin">—</span></div>
+              <div id="valSelfieNotePrevWrap" class="mt-1 d-none"><strong>Catatan Karyawan:</strong> <span id="valSelfieCatatan" class="fst-italic">—</span></div>
+            </div>
+            <div class="mb-2">
+              <span class="small fw-bold text-muted">Status Saat Ini:</span>
+              <span id="valSelfieCurrentBadge" class="ab-pill ab-pill-slate ms-1">—</span>
+            </div>
+            <% if (canEditRemarks) { %>
+              <div class="mt-2">
+                <label for="valSelfieReasonInput" class="form-label small fw-bold">Catatan Validasi / Alasan Penolakan</label>
+                <textarea id="valSelfieReasonInput" rows="2" class="form-control form-control-sm" placeholder="Contoh: Selfie sesuai di area bar, atau: Di luar radius outlet tanpa surat tugas"></textarea>
+              </div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <% if (canEditRemarks) { %>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn-kov-outline btn-sm text-danger" onclick="submitSelfieValidationModal('reject')">
+              <i class="fas fa-xmark me-1" aria-hidden="true"></i>Tolak Selfie
+            </button>
+            <button type="button" class="btn-kov-outline btn-sm" onclick="submitSelfieValidationModal('pending')">
+              Reset Pending
+            </button>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn-kov-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
+            <button type="button" class="btn-kov-primary btn-sm" onclick="submitSelfieValidationModal('valid')">
+              <i class="fas fa-check me-1" aria-hidden="true"></i>Tandai Valid
+            </button>
+          </div>
+        <% } else { %>
+          <div class="small text-muted">Hanya HRD, Manager, atau Superadmin yang dapat memvalidasi.</div>
+          <button type="button" class="btn-kov-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Lightbox Foto -->
 <div class="modal fade" id="modalDocPreview" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -1151,6 +1284,7 @@
   aggregations: rAgg,
   rows: recapList,
   permissions: permsData,
+  selfieValidation: { summary: selfieValSum, logs: selfieValData },
   logs: logs || []
 }) %></script>
 
@@ -1174,8 +1308,10 @@
     aggregations: INIT_PAYLOAD.aggregations || {},
     rows: INIT_PAYLOAD.rows || [],
     permissions: INIT_PAYLOAD.permissions || [],
+    selfieValidation: INIT_PAYLOAD.selfieValidation || { summary: {}, logs: [] },
+    selfieFilter: { status: '', radius: '' },
     logs: INIT_PAYLOAD.logs || [],
-    pages: { main: 1, logs: 1 },
+    pages: { main: 1, logs: 1, selfie: 1 },
     drawerIdentity: ''
   };
 
@@ -1199,9 +1335,9 @@
 
   function badgeClassFor(st) {
     const low = String(st || '').toLowerCase();
-    if (st === 'Tepat Waktu') return 'ab-pill-green';
+    if (st === 'Tepat Waktu' || st === 'Valid') return 'ab-pill-green';
     if (st === 'Toleransi' || low.includes('pending')) return 'ab-pill-amber';
-    if (st === 'Terlambat' || st === 'Alpa' || low.includes('sakit')) return 'ab-pill-rose';
+    if (st === 'Terlambat' || st === 'Alpa' || low.includes('sakit') || low.includes('ditolak')) return 'ab-pill-rose';
     if (low.includes('izin') || st === 'Cuti' || st === 'Dinas Luar') return 'ab-pill-blue';
     return 'ab-pill-slate';
   }
@@ -1221,6 +1357,7 @@
 
     if (tabId === 'tabOutlet') return setViewMode('outlet');
     if (mapped === 'tabDaily') renderMainRecap();
+    if (mapped === 'tabSelfieValidation') renderSelfieValidationTable();
     if (mapped === 'tabIzin') renderPermissionsTable();
     if (mapped === 'tabLogs') renderLogsTable();
   }
@@ -1268,6 +1405,7 @@
     textDebounceTimer = setTimeout(() => {
       state.pages.main = 1;
       state.pages.logs = 1;
+      state.pages.selfie = 1;
       fetchFilteredRecap();
     }, 320);
   }
@@ -1290,6 +1428,7 @@
     }
     state.pages.main = 1;
     state.pages.logs = 1;
+    state.pages.selfie = 1;
     fetchFilteredRecap();
   }
 
@@ -1370,6 +1509,9 @@
         state.aggregations = data.aggregations || {};
         state.rows = data.rows || [];
         state.permissions = data.permissions || [];
+        if (data.selfieValidation) {
+          state.selfieValidation = data.selfieValidation;
+        }
 
         if (state.startDate) document.getElementById('filterStartDate').value = state.startDate;
         if (state.endDate) document.getElementById('filterEndDate').value = state.endDate;
@@ -1377,6 +1519,7 @@
         syncKpisAndBadges();
         updateExportLinks();
         if (state.topTab === 'tabDaily') renderMainRecap();
+        if (state.topTab === 'tabSelfieValidation') renderSelfieValidationTable();
         if (state.topTab === 'tabIzin') renderPermissionsTable();
         if (state.topTab === 'tabLogs') renderLogsTable();
         if (state.drawerIdentity && document.getElementById('empRecapDrawer').classList.contains('open')) {
@@ -1409,9 +1552,17 @@
     setTxt('kpiLateIzin', (s.terlambat || 0) + (s.izin_terlambat || 0) + (s.izin || 0) + (s.sakit || 0));
     setTxt('kpiLateSub', `${s.terlambat || 0} telat (${s.total_terlambat_menit || 0}m) · ${(s.izin_terlambat || 0) + (s.izin || 0) + (s.sakit || 0)} ijin/sakit`);
     const pend = state.permissions.filter((p) => p.status === 'Pending').length;
-    setTxt('kpiPendingIzin', pend);
-    setTxt('kpiPendingSub', `${state.permissions.length} pengajuan · ${s.tanpa_jadwal || 0} tanpa jadwal`);
+    const svSum = (state.selfieValidation && state.selfieValidation.summary) || {};
+    const pendSelfie = Number(svSum.pending || 0);
+    setTxt('kpiPendingIzin', pend + pendSelfie);
+    setTxt('kpiPendingSub', `${pendSelfie} selfie pending · ${pend} ijin pending`);
     setTxt('tabDailyCount', s.total_rekap || state.rows.length);
+
+    const selfiePill = document.getElementById('tabSelfieCount');
+    if (selfiePill) {
+      selfiePill.textContent = pendSelfie > 0 ? `${pendSelfie} pending` : (svSum.total || 0);
+      selfiePill.classList.toggle('warn', pendSelfie > 0);
+    }
 
     const izinPill = document.getElementById('tabIzinCount');
     if (izinPill) {
@@ -1452,6 +1603,7 @@
     state.pages[key] = Math.max(1, num);
     if (key === 'main') renderMainRecap();
     if (key === 'logs') renderLogsTable();
+    if (key === 'selfie') renderSelfieValidationTable();
   }
 
   function pctPill(pct) {
@@ -1591,11 +1743,36 @@
       const dispName = r.nama_resmi || r.raw_name || `PIN #${r.employee_no}`;
       const st = r.status_masuk || 'Tanpa Jadwal';
       const pill = badgeClassFor(st);
+      const hasSelfie = Number(r.selfie_count || 0) > 0 && r.selfie_primary_id;
+      const radBadge = hasSelfie
+        ? (r.selfie_within_radius === 1
+          ? `<span class="ab-pill ab-pill-green">Radius ${r.selfie_distance_m !== null && r.selfie_distance_m !== undefined ? r.selfie_distance_m + 'm' : 'OK'}</span>`
+          : (r.selfie_within_radius === 0
+            ? `<span class="ab-pill ab-pill-rose">Luar Radius ${r.selfie_distance_m !== null && r.selfie_distance_m !== undefined ? '(' + r.selfie_distance_m + 'm)' : ''}</span>`
+            : '<span class="ab-pill ab-pill-slate">Tanpa GPS</span>'))
+        : '';
+      const sValSt = r.selfie_validation_status || '';
+      const sValPill = hasSelfie
+        ? `<span class="ab-pill ${sValSt === 'Valid' ? 'ab-pill-green' : (sValSt === 'Ditolak' ? 'ab-pill-rose' : 'ab-pill-amber')}">Selfie: ${escHtml(sValSt || 'Pending')}</span>`
+        : '';
+
+      const selfieBlock = hasSelfie
+        ? `<div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+             ${sValPill} ${radBadge}
+             <button type="button" class="btn btn-link p-0 small text-success fw-semibold" onclick="openSelfieValidateModalById(${Number(r.selfie_primary_id)})">
+               ${CAN_MANAGE_REMARKS ? 'Foto &amp; Validasi' : 'Lihat Selfie'}
+             </button>
+           </div>`
+        : '';
+
       const bukti = r.izin_jenis
         ? `<div><strong>${escHtml(r.izin_jenis)}</strong> <span class="text-muted">(${escHtml(r.izin_status)})</span></div>`
           + (r.izin_alasan ? `<div class="small text-muted text-truncate" style="max-width:190px;" title="${escHtml(r.izin_alasan)}">${escHtml(r.izin_alasan)}</div>` : '')
           + (r.izin_dokumen_url ? `<button type="button" class="btn btn-link p-0 small text-success fw-semibold" onclick="openDocLightbox('${escHtml(r.izin_dokumen_url)}','${escHtml(dispName + ' — ' + r.izin_jenis)}')">Lihat Foto</button>` : '')
-        : (r.override_note ? `<div class="small text-muted">${escHtml(r.override_note)}</div>` : `<span class="small text-muted font-monospace">${escHtml(r.verify_mode || '—')}</span>`);
+          + selfieBlock
+        : (r.override_note
+          ? `<div class="small text-muted">${escHtml(r.override_note)}</div>${selfieBlock}`
+          : `<span class="small text-muted font-monospace">${escHtml(r.verify_mode || '—')}</span>${selfieBlock}`);
 
       const ubahBtn = CAN_MANAGE_REMARKS
         ? `<button type="button" class="btn-kov-outline btn-kov-sm"
@@ -1708,6 +1885,9 @@
                  data-date="${escHtml(r.tanggal)}" data-status="${escHtml(st)}" data-note="${escHtml(r.override_note || '')}" data-permid="${escHtml(r.izin_id || '')}"
                  onclick="openOverrideModal(this)">Ubah</button>`
             : '';
+          const sBtn = (r.selfie_primary_id && r.selfie_count > 0)
+            ? `<button type="button" class="btn-kov-outline btn-kov-sm ms-1" onclick="openSelfieValidateModalById(${Number(r.selfie_primary_id)})">Selfie (${escHtml(r.selfie_validation_status || 'Pending')})</button>`
+            : '';
           return `
             <tr>
               <td class="font-monospace small">${escHtml(r.tanggal)}</td>
@@ -1715,7 +1895,7 @@
               <td class="font-monospace text-success">${escHtml(r.jam_masuk_aktual || '—')}</td>
               <td class="font-monospace" style="color:#b45309;">${escHtml(r.jam_pulang_aktual || '—')}</td>
               <td><span class="ab-pill ${badgeClassFor(st)}">${escHtml(st)}${r.terlambat_menit ? ` (${r.terlambat_menit}m)` : ''}</span></td>
-              <td class="num">${ubah}</td>
+              <td class="num"><div class="d-inline-flex gap-1">${ubah}${sBtn}</div></td>
             </tr>
           `;
         }).join('')
@@ -1737,6 +1917,273 @@
       closeEmpRecapDrawer();
     }
   });
+
+  function formatDistLabel(m) {
+    if (m === null || m === undefined) return '—';
+    return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m} m`;
+  }
+
+  function setSelfieFilter(kind, value) {
+    if (kind === 'status') {
+      state.selfieFilter.status = value;
+      document.querySelectorAll('[data-sval]').forEach((b) => {
+        b.classList.toggle('active', (b.getAttribute('data-sval') || '') === value);
+      });
+    } else if (kind === 'radius') {
+      state.selfieFilter.radius = value;
+      document.querySelectorAll('[data-srad]').forEach((b) => {
+        b.classList.toggle('active', (b.getAttribute('data-srad') || '') === value);
+      });
+    }
+    state.pages.selfie = 1;
+    renderSelfieValidationTable();
+  }
+
+  function renderSelfieValidationTable() {
+    const tbody = document.getElementById('selfieValidationBody');
+    if (!tbody) return;
+    const sv = state.selfieValidation || { summary: {}, logs: [] };
+    const sum = sv.summary || {};
+    const allLogs = Array.isArray(sv.logs) ? sv.logs : [];
+
+    const stripEl = document.getElementById('selfieValStatsStrip');
+    if (stripEl) {
+      stripEl.textContent = `${sum.total || 0} total · ${sum.pending || 0} pending · ${sum.valid || 0} valid · ${sum.rejected || 0} ditolak · ${sum.outside_radius || 0} luar radius`;
+    }
+    const batchBtn = document.getElementById('btnBatchValidateSelfie');
+    if (batchBtn) {
+      const nReady = Number(sum.pending_within_radius || 0);
+      batchBtn.disabled = nReady === 0;
+      const lbl = batchBtn.querySelector('span');
+      if (lbl) lbl.textContent = `Validasi Semua Dalam Radius (${nReady})`;
+    }
+
+    const fStatus = (state.selfieFilter.status || '').toLowerCase();
+    const fRad = (state.selfieFilter.radius || '').toLowerCase();
+
+    const filtered = allLogs.filter((s) => {
+      if (fStatus && String(s.validation_status || 'Pending').toLowerCase() !== fStatus) return false;
+      if (fRad === 'within' && s.within_radius !== 1) return false;
+      if (fRad === 'outside' && s.within_radius !== 0) return false;
+      if (fRad === 'nogps' && s.within_radius !== null) return false;
+      return true;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (state.pages.selfie > totalPages) state.pages.selfie = totalPages;
+    const slice = filtered.slice((state.pages.selfie - 1) * PAGE_SIZE, state.pages.selfie * PAGE_SIZE);
+
+    if (!slice.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-5 text-muted">Tidak ada data absen selfie pada rentang tanggal &amp; filter ini.</td></tr>';
+      renderPagination('selfieValPagination', 0, 'selfie');
+      return;
+    }
+
+    tbody.innerHTML = slice.map((s) => {
+      const vSt = s.validation_status || 'Pending';
+      const vCls = vSt === 'Valid' ? 'ab-pill-green' : (vSt === 'Ditolak' ? 'ab-pill-rose' : 'ab-pill-amber');
+      const radBadge = s.within_radius === 1
+        ? `<span class="ab-pill ab-pill-green">Dalam Radius (${formatDistLabel(s.distance_m)})</span>`
+        : (s.within_radius === 0
+          ? `<span class="ab-pill ab-pill-rose">Luar Radius (${formatDistLabel(s.distance_m)})</span>`
+          : '<span class="ab-pill ab-pill-slate">Tanpa GPS</span>');
+      const mismatchTag = s.outlet_mismatch && s.detected_outlet
+        ? `<div class="small text-warning-emphasis mt-1"><i class="fas fa-triangle-exclamation me-1"></i>GPS di ${escHtml(s.detected_outlet)} (Core: ${escHtml(s.expected_outlet)})</div>`
+        : '';
+      const mapUrl = (s.latitude !== null && s.latitude !== undefined && s.longitude !== null && s.longitude !== undefined)
+        ? `https://maps.google.com/?q=${Number(s.latitude)},${Number(s.longitude)}`
+        : '';
+      const photoHtml = s.foto_url
+        ? `<img src="${escHtml(s.foto_url)}" alt="Selfie" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;cursor:pointer;" onclick="openSelfieValidateModalById(${Number(s.id)})">`
+        : '<span class="text-muted">—</span>';
+      const mesinHtml = (s.machine_taps_same_day && s.machine_taps_same_day.length)
+        ? `<div class="small text-success mt-1"><i class="fas fa-fingerprint me-1"></i>${escHtml(s.machine_taps_same_day[0])}</div>`
+        : '<div class="small text-muted mt-1">Belum ada tap mesin</div>';
+
+      const actBtns = CAN_MANAGE_REMARKS
+        ? `<div class="d-inline-flex gap-1">
+             ${vSt !== 'Valid' ? `<button type="button" class="btn-kov-primary btn-kov-sm" onclick="quickValidateSelfie(${Number(s.id)}, 'valid')">Valid</button>` : ''}
+             ${vSt !== 'Ditolak' ? `<button type="button" class="btn-kov-outline btn-kov-sm text-danger" onclick="openSelfieValidateModalById(${Number(s.id)})">Tolak</button>` : `<button type="button" class="btn-kov-outline btn-kov-sm" onclick="openSelfieValidateModalById(${Number(s.id)})">Detail</button>`}
+           </div>`
+        : `<button type="button" class="btn-kov-outline btn-kov-sm" onclick="openSelfieValidateModalById(${Number(s.id)})">Detail</button>`;
+
+      return `
+        <tr>
+          <td>${photoHtml}</td>
+          <td class="font-monospace small">
+            <div class="fw-semibold">${escHtml(s.tanggal)}</div>
+            <div class="text-muted">${escHtml(s.waktu)} WIB</div>
+            <span class="ab-pill ${s.status_absen === 'Check-Out' ? 'ab-pill-amber' : 'ab-pill-green'} mt-1">${escHtml(s.status_absen)}</span>
+          </td>
+          <td>
+            <div class="${s.has_employee_link ? 'fw-bold text-dark' : 'text-muted'}">${escHtml(s.nama_karyawan)}</div>
+            <div class="small text-muted">${escHtml(s.outlet || s.expected_outlet || '—')}${s.divisi ? ' · ' + escHtml(s.divisi) : ''}</div>
+            ${s.employee_no ? `<div class="small text-muted font-monospace">PIN ${escHtml(s.employee_no)}</div>` : ''}
+          </td>
+          <td style="max-width:250px;">
+            <div class="small">${escHtml(s.lokasi || '—')}</div>
+            <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+              ${radBadge}
+              ${mapUrl ? `<a href="${mapUrl}" target="_blank" rel="noopener noreferrer" class="small text-success text-decoration-none ms-1"><i class="fas fa-map-pin"></i> Peta</a>` : ''}
+            </div>
+            ${mismatchTag}
+            ${s.catatan ? `<div class="small text-muted fst-italic mt-1">“${escHtml(s.catatan)}”</div>` : ''}
+          </td>
+          <td class="small">
+            <div>Shift: <strong>${escHtml(s.shift_nama || '—')}</strong> ${s.shift_jam && s.shift_jam !== '—' ? `<span class="font-monospace text-muted">(${escHtml(s.shift_jam)})</span>` : ''}</div>
+            ${mesinHtml}
+          </td>
+          <td>
+            <span class="ab-pill ${vCls}">${escHtml(vSt)}</span>
+            ${s.validated_by_nama ? `<div class="small text-muted mt-1">Oleh ${escHtml(s.validated_by_nama)}</div>` : ''}
+            ${s.validation_note ? `<div class="small text-muted text-truncate" style="max-width:170px;" title="${escHtml(s.validation_note)}">${escHtml(s.validation_note)}</div>` : ''}
+          </td>
+          <td class="num">${actBtns}</td>
+        </tr>
+      `;
+    }).join('');
+
+    renderPagination('selfieValPagination', filtered.length, 'selfie');
+  }
+
+  function findSelfieRecordById(id) {
+    const num = Number(id);
+    const list = (state.selfieValidation && Array.isArray(state.selfieValidation.logs)) ? state.selfieValidation.logs : [];
+    const found = list.find((x) => Number(x.id) === num);
+    if (found) return found;
+    for (const r of (state.rows || [])) {
+      const m = (r.selfies || []).find((x) => Number(x.id) === num);
+      if (m) {
+        return {
+          ...m,
+          nama_karyawan: r.nama_resmi,
+          outlet: r.nama_outlet,
+          divisi: r.divisi,
+          tanggal: r.tanggal,
+          shift_nama: r.shift_nama,
+          shift_jam: r.shift_jam_masuk && r.shift_jam_masuk !== '—' ? `${r.shift_jam_masuk}–${r.shift_jam_pulang}` : '—',
+          machine_taps_same_day: []
+        };
+      }
+    }
+    return null;
+  }
+
+  function openSelfieValidateModalById(id) {
+    const rec = findSelfieRecordById(id);
+    if (!rec) {
+      notifyUser(false, 'Data detail absen selfie tidak ditemukan di rentang saat ini.');
+      return;
+    }
+    document.getElementById('valSelfieIdInput').value = rec.id;
+    document.getElementById('valSelfieModalSub').textContent = `#${rec.id} · ${rec.tanggal} ${rec.waktu} WIB`;
+    document.getElementById('valSelfieNama').textContent = rec.nama_karyawan || '—';
+    document.getElementById('valSelfieOutlet').textContent = `${rec.outlet || '—'}${rec.divisi ? ' · ' + rec.divisi : ''}`;
+    document.getElementById('valSelfieTime').textContent = `${rec.tanggal} ${rec.waktu} WIB (${rec.status_absen})`;
+    document.getElementById('valSelfieLokasi').textContent = rec.lokasi || '—';
+    document.getElementById('valSelfieRadiusBadge').textContent = rec.within_radius === 1
+      ? `Dalam Radius (${formatDistLabel(rec.distance_m)})`
+      : (rec.within_radius === 0 ? `Di Luar Radius (${formatDistLabel(rec.distance_m)})` : 'Tanpa GPS');
+    const mesinStr = (rec.machine_taps_same_day && rec.machine_taps_same_day.length)
+      ? rec.machine_taps_same_day.join(', ')
+      : 'Tidak ada tap mesin';
+    document.getElementById('valSelfieShiftMesin').textContent = `Shift ${rec.shift_nama || '—'} (${rec.shift_jam || '—'}) · Mesin: ${mesinStr}`;
+
+    const catWrap = document.getElementById('valSelfieNotePrevWrap');
+    if (rec.catatan) {
+      document.getElementById('valSelfieCatatan').textContent = rec.catatan;
+      catWrap.classList.remove('d-none');
+    } else {
+      catWrap.classList.add('d-none');
+    }
+
+    const vSt = rec.validation_status || 'Pending';
+    const curBadge = document.getElementById('valSelfieCurrentBadge');
+    curBadge.textContent = vSt + (rec.validated_by_nama ? ` (${rec.validated_by_nama})` : '');
+    curBadge.className = `ab-pill ms-1 ${vSt === 'Valid' ? 'ab-pill-green' : (vSt === 'Ditolak' ? 'ab-pill-rose' : 'ab-pill-amber')}`;
+
+    const reasonInput = document.getElementById('valSelfieReasonInput');
+    if (reasonInput) reasonInput.value = rec.validation_note || '';
+
+    const imgEl = document.getElementById('valSelfieImg');
+    const noImgEl = document.getElementById('valSelfieNoImg');
+    const url = rec.foto_url || (rec.foto_selfie ? `/api/absen-selfie/photo/${encodeURIComponent(rec.foto_selfie)}` : '');
+    if (url) {
+      imgEl.src = url;
+      imgEl.classList.remove('d-none');
+      noImgEl.classList.add('d-none');
+    } else {
+      imgEl.classList.add('d-none');
+      noImgEl.classList.remove('d-none');
+    }
+
+    const mapLink = document.getElementById('valSelfieMapLink');
+    if (rec.latitude !== null && rec.latitude !== undefined && rec.longitude !== null && rec.longitude !== undefined) {
+      mapLink.href = `https://maps.google.com/?q=${Number(rec.latitude)},${Number(rec.longitude)}`;
+      mapLink.classList.remove('d-none');
+    } else {
+      mapLink.classList.add('d-none');
+    }
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalValidateSelfie')).show();
+  }
+
+  async function quickValidateSelfie(id, action, note = '') {
+    try {
+      const res = await fetch(`/api/absensi/selfie/${id}/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+        body: JSON.stringify({ action, validation_note: note })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notifyUser(false, data.error || 'Gagal memvalidasi absen selfie.');
+      } else {
+        notifyUser(true, data.message || 'Status validasi selfie diperbarui.');
+        await fetchFilteredRecap();
+      }
+    } catch (err) {
+      notifyUser(false, err.message);
+    }
+  }
+
+  async function submitSelfieValidationModal(action) {
+    const id = document.getElementById('valSelfieIdInput').value;
+    const note = document.getElementById('valSelfieReasonInput')?.value || '';
+    if (action === 'reject' && !note.trim()) {
+      notifyUser(false, 'Mohon isi alasan penolakan selfie agar karyawan mengetahui penyebabnya.');
+      return;
+    }
+    await quickValidateSelfie(id, action, note);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalValidateSelfie')).hide();
+  }
+
+  async function batchApproveSelfiesWithinRadius() {
+    if (!CAN_MANAGE_REMARKS) return;
+    const params = buildFilterQueryParams(false);
+    try {
+      const res = await fetch('/api/absensi/selfie/validate-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+        body: JSON.stringify({
+          within_radius_only: true,
+          startDate: state.startDate,
+          endDate: state.endDate,
+          outlet: params.get('outlet') || '',
+          validation_note: 'Validasi massal dalam radius outlet'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notifyUser(false, data.error || 'Gagal melakukan validasi massal.');
+      } else {
+        notifyUser(true, data.message);
+        await fetchFilteredRecap();
+      }
+    } catch (err) {
+      notifyUser(false, err.message);
+    }
+  }
 
   function renderPermissionsTable() {
     const tbody = document.getElementById('izinTableTbody');
@@ -1813,12 +2260,29 @@
     const slice = filtered.slice((state.pages.logs - 1) * PAGE_SIZE, state.pages.logs * PAGE_SIZE);
 
     if (!slice.length) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada log tap cocok dengan filter.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted">Tidak ada log tap cocok dengan filter.</td></tr>';
       renderPagination('logsPagination', 0, 'logs');
       return;
     }
 
-    tbody.innerHTML = slice.map((l) => `
+    tbody.innerHTML = slice.map((l) => {
+      const isSelfie = String(l.merk || '').toLowerCase() === 'selfie gps';
+      const svList = (state.selfieValidation && Array.isArray(state.selfieValidation.logs)) ? state.selfieValidation.logs : [];
+      const liveMatch = isSelfie && l.selfie_id ? svList.find((x) => Number(x.id) === Number(l.selfie_id)) : null;
+      const vStatus = liveMatch ? liveMatch.validation_status : (l.selfie_validation_status || 'Pending');
+      const vPhoto = liveMatch ? liveMatch.foto_url : (l.foto_selfie ? `/api/absen-selfie/photo/${encodeURIComponent(l.foto_selfie)}` : '');
+      const distM = liveMatch ? liveMatch.distance_m : l.selfie_distance_m;
+      const inRad = liveMatch ? liveMatch.within_radius : l.selfie_within_radius;
+      const buktiCol = isSelfie
+        ? `<div class="d-flex align-items-center gap-2">
+             ${vPhoto ? `<img src="${escHtml(vPhoto)}" alt="Selfie" style="width:32px;height:32px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer;" onclick="openSelfieValidateModalById(${Number(l.selfie_id || 0)})">` : ''}
+             <div>
+               <span class="ab-pill ${vStatus === 'Valid' ? 'ab-pill-green' : (vStatus === 'Ditolak' ? 'ab-pill-rose' : 'ab-pill-amber')}">${escHtml(vStatus)}</span>
+               ${inRad === 1 ? `<div class="small text-success">±${distM ?? '-'}m</div>` : (inRad === 0 ? `<div class="small text-danger">Luar (${distM ?? '-'}m)</div>` : '')}
+             </div>
+           </div>`
+        : '<span class="small text-muted">Mesin Outlet</span>';
+      return `
       <tr>
         <td class="fw-semibold">${escHtml(l.nama_outlet)}</td>
         <td><span class="ab-pill ab-pill-slate">${escHtml(l.merk || '—')}</span></td>
@@ -1828,8 +2292,9 @@
         <td class="font-monospace small">${escHtml(l.waktu_absen)}</td>
         <td><span class="ab-pill ${String(l.status_absen || '').toLowerCase().includes('out') ? 'ab-pill-amber' : 'ab-pill-green'}">${escHtml(l.status_absen)}</span></td>
         <td class="small text-muted">${escHtml(l.verify_mode || '—')}</td>
+        <td>${buktiCol}</td>
       </tr>
-    `).join('');
+    `; }).join('');
 
     renderPagination('logsPagination', filtered.length, 'logs');
   }

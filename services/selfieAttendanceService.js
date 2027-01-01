@@ -7,8 +7,11 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('../db');
+const { canManageAttendanceRemarks } = require('../middleware/auth');
 const { normalizeDateToIso } = require('../utils/dateFormatter');
 const { pushEmployeeProfileToAttendApp } = require('./attendAppSyncService');
+const { getDayColumnForDate, resolveShiftForEmployee } = require('./attendanceRecapService');
+const { resolveRecapDateRange } = require('./attendanceSummaryService');
 
 const SELFIE_DIR = path.join(__dirname, '..', 'storage', 'selfies');
 const OTA_BUNDLES_DIR = path.join(__dirname, '..', 'public', 'ota-bundles');
@@ -137,6 +140,93 @@ function detectKovWhimsLocation(lat, lng, options = {}) {
   return best;
 }
 
+function findNearestKovWhimsOutlet(lat, lng, options = {}) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return null;
+  const preferredOutlet = String(options.preferredOutlet || '').trim();
+  const outlets = Array.isArray(options.outlets) && options.outlets.length ? options.outlets : getKovWhimsOutletsGeo();
+  if (!outlets.length) return null;
+
+  const ranked = outlets.map((outlet) => {
+    const dist = Math.round(haversineDistanceMeters(nLat, nLng, outlet.lat, outlet.lng));
+    return {
+      ...outlet,
+      distance_m: dist,
+      prefScore: getPreferredOutletScore(outlet.nama_outlet, preferredOutlet),
+      label: `${outlet.nama_outlet} (${dist} m)`
+    };
+  });
+  ranked.sort((a, b) => {
+    const diff = a.distance_m - b.distance_m;
+    if (Math.abs(diff) <= 60 && a.prefScore !== b.prefScore) {
+      return b.prefScore - a.prefScore;
+    }
+    return diff;
+  });
+  const best = ranked[0];
+  delete best.prefScore;
+  return best;
+}
+
+/**
+ * Evaluate GPS coordinates against KOV/WHIMS outlets + employee assigned Core outlet.
+ */
+function evaluateSelfieGeolocation(lat, lng, options = {}) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng) || Math.abs(nLat) > 90 || Math.abs(nLng) > 180) {
+    return null;
+  }
+  const accuracyM = Number(options.accuracyM ?? options.accuracy ?? 0);
+  const cleanAcc = Number.isFinite(accuracyM) && accuracyM >= 0 ? Math.round(accuracyM) : null;
+  const accuracyPad = Math.min(Math.max(cleanAcc || 0, 0), 80);
+  const preferredOutlet = String(options.preferredOutlet || '').trim();
+  const outlets = Array.isArray(options.outlets) && options.outlets.length ? options.outlets : getKovWhimsOutletsGeo();
+
+  const detected = detectKovWhimsLocation(nLat, nLng, { accuracyM: cleanAcc || 0, preferredOutlet, outlets });
+  const nearest = findNearestKovWhimsOutlet(nLat, nLng, { preferredOutlet, outlets });
+
+  let expectedOutlet = null;
+  if (preferredOutlet) {
+    const scoredExpected = outlets
+      .map((o) => ({ o, score: getPreferredOutletScore(o.nama_outlet, preferredOutlet) }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score);
+    if (scoredExpected.length) {
+      const exp = scoredExpected[0].o;
+      expectedOutlet = {
+        ...exp,
+        distance_m: Math.round(haversineDistanceMeters(nLat, nLng, exp.lat, exp.lng))
+      };
+    }
+  }
+
+  const detectedOutletName = (detected && detected.nama_outlet) || (nearest && nearest.nama_outlet) || '';
+  const refOutlet = detected || expectedOutlet || nearest;
+  const distanceM = detected
+    ? detected.distance_m
+    : (expectedOutlet ? expectedOutlet.distance_m : (nearest ? nearest.distance_m : null));
+  const radiusM = refOutlet ? (Number(refOutlet.radius_m) || 350) : 350;
+  const withinRadius = detected ? 1 : (distanceM !== null ? (distanceM <= (radiusM + accuracyPad) ? 1 : 0) : null);
+  const outletMismatch = Boolean(
+    expectedOutlet && detected && getPreferredOutletScore(detected.nama_outlet, expectedOutlet.nama_outlet) === 0
+  );
+
+  return {
+    hasCoords: true,
+    detected,
+    nearest,
+    expected: expectedOutlet,
+    accuracy_m: cleanAcc,
+    detected_outlet: detectedOutletName,
+    distance_m: distanceM,
+    radius_m: radiusM,
+    within_radius: withinRadius,
+    outlet_mismatch: outletMismatch
+  };
+}
+
 function findMatchingEmployee({ employee_id = null, employee_no = '', nama = '' } = {}) {
   const selectCols = `id, candidate_id, employee_no, nama_resmi, raw_name, divisi, jabatan, nama_outlet, company_id,
     email, nik, no_hp, tanggal_lahir, bank, no_rekening, nama_rekening, address, hired_date, attendapp_id, profile_updated_at`;
@@ -205,7 +295,15 @@ function syncAllUsersWithEmployees() {
         ).run(emp.id, nextNo, nextOutlet, nextCompanyId, u.id);
         linkedCount += 1;
       }
+      db.sqlite.prepare(
+        `UPDATE selfie_attendance_logs
+         SET employee_id = COALESCE(employee_id, ?),
+             employee_no = CASE WHEN employee_no = '' THEN ? ELSE employee_no END,
+             divisi = CASE WHEN divisi = '' THEN ? ELSE divisi END
+         WHERE user_id = ? AND (employee_id IS NULL OR employee_no = '' OR divisi = '')`
+      ).run(emp.id, nextNo, emp.divisi || '', u.id);
     }
+    backfillSelfieValidationAndSync();
   } catch {
     // ignore if attendance_employees not ready
   }
@@ -265,6 +363,20 @@ function linkUserToEmployee(userId, payload) {
   db.sqlite.prepare(
     'UPDATE users SET employee_id = ?, employee_no = ?, nama_outlet = ?, company_id = ?, reviewer_divisions = ? WHERE id = ?'
   ).run(finalEmpId, finalEmpNo, finalOutlet, companyId, finalDivisi, uid);
+
+  if (finalEmpId) {
+    try {
+      db.sqlite.prepare(
+        `UPDATE selfie_attendance_logs
+         SET employee_id = ?,
+             employee_no = CASE WHEN ? != '' THEN ? ELSE employee_no END,
+             divisi = CASE WHEN ? != '' THEN ? ELSE divisi END,
+             outlet = CASE WHEN outlet = '' THEN ? ELSE outlet END
+         WHERE user_id = ?`
+      ).run(finalEmpId, finalEmpNo, finalEmpNo, finalDivisi, finalDivisi, finalOutlet, uid);
+      backfillSelfieValidationAndSync();
+    } catch {}
+  }
 
   return db.sqlite.prepare(
     'SELECT id, username, nama, role, employee_id, employee_no, nama_outlet, company_id, reviewer_divisions, account_status, can_edit_selfie FROM users WHERE id = ?'
@@ -544,10 +656,150 @@ function ensureSelfieTable() {
   try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN employee_id INTEGER DEFAULT NULL;'); } catch {}
   try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN employee_no TEXT DEFAULT '';"); } catch {}
   try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN divisi TEXT DEFAULT '';"); } catch {}
+  try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN accuracy_m REAL DEFAULT NULL;'); } catch {}
+  try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN detected_outlet TEXT DEFAULT '';"); } catch {}
+  try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN distance_m INTEGER DEFAULT NULL;'); } catch {}
+  try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN radius_m INTEGER DEFAULT 350;'); } catch {}
+  try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN within_radius INTEGER DEFAULT NULL;'); } catch {}
+  try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN validation_status TEXT DEFAULT 'Pending';"); } catch {}
+  try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN validated_by_id INTEGER DEFAULT NULL;'); } catch {}
+  try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN validated_by_nama TEXT DEFAULT '';"); } catch {}
+  try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN validated_by_role TEXT DEFAULT '';"); } catch {}
+  try { db.sqlite.exec('ALTER TABLE selfie_attendance_logs ADD COLUMN validated_at DATETIME DEFAULT NULL;'); } catch {}
+  try { db.sqlite.exec("ALTER TABLE selfie_attendance_logs ADD COLUMN validation_note TEXT DEFAULT '';"); } catch {}
+  try {
+    db.sqlite.exec('CREATE INDEX IF NOT EXISTS idx_selfie_validation ON selfie_attendance_logs(validation_status, tanggal);');
+    db.sqlite.exec('CREATE INDEX IF NOT EXISTS idx_selfie_emp ON selfie_attendance_logs(employee_id, tanggal);');
+  } catch {}
+}
+
+function getCanonicalSelfieEmpNo(row = {}) {
+  const clean = String(row.employee_no || '').trim();
+  if (clean) return clean;
+  return `USR-${row.user_id || row.id}`;
+}
+
+function syncSelfieRowToAttendanceLogs(row) {
+  if (!row || !row.tanggal || !row.waktu) return;
+  const empNo = getCanonicalSelfieEmpNo(row);
+  const tapTime = `${row.tanggal} ${row.waktu}`;
+  const vStatus = String(row.validation_status || 'Pending').trim();
+  const verifyMode = vStatus === 'Valid'
+    ? 'Selfie GPS (Valid)'
+    : (vStatus === 'Ditolak' ? 'Selfie GPS (Ditolak)' : 'Selfie GPS');
+  try {
+    db.sqlite.prepare(
+      `INSERT INTO attendance_logs
+       (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode, employee_id)
+       VALUES (0, ?, 'Selfie GPS', ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(device_id, employee_no, waktu_absen) DO UPDATE SET
+         nama_outlet = excluded.nama_outlet,
+         merk = 'Selfie GPS',
+         nama_karyawan = excluded.nama_karyawan,
+         status_absen = excluded.status_absen,
+         verify_mode = excluded.verify_mode,
+         employee_id = COALESCE(excluded.employee_id, attendance_logs.employee_id)`
+    ).run(
+      row.outlet || '',
+      empNo,
+      row.nama_karyawan || row.username || '',
+      tapTime,
+      row.status_absen === 'Check-Out' ? 'Check-Out' : 'Check-In',
+      verifyMode,
+      row.employee_id || null
+    );
+  } catch {
+    // Non-fatal if attendance_logs unavailable during early bootstrap
+  }
+}
+
+function backfillSelfieValidationAndSync() {
+  try {
+    db.sqlite.prepare(
+      "UPDATE selfie_attendance_logs SET validation_status = 'Pending' WHERE validation_status IS NULL OR TRIM(validation_status) = ''"
+    ).run();
+
+    const rows = db.sqlite.prepare(
+      `SELECT s.*, u.employee_id AS u_emp_id, u.employee_no AS u_emp_no, u.nama_outlet AS u_outlet
+       FROM selfie_attendance_logs s
+       LEFT JOIN users u ON u.id = s.user_id
+       ORDER BY s.id DESC LIMIT 1500`
+    ).all();
+    const outlets = getKovWhimsOutletsGeo();
+
+    for (const r of rows) {
+      let empId = r.employee_id || r.u_emp_id || null;
+      let empNo = String(r.employee_no || r.u_emp_no || '').trim();
+      let divisi = String(r.divisi || '').trim();
+      let outlet = String(r.outlet || '').trim();
+      let preferred = String(r.u_outlet || outlet || '').trim();
+
+      if (!empId || !empNo || !divisi || !preferred) {
+        const matched = findMatchingEmployee({ employee_id: empId, employee_no: empNo, nama: r.nama_karyawan });
+        if (matched) {
+          empId = empId || matched.id;
+          empNo = empNo || matched.employee_no || '';
+          divisi = divisi || matched.divisi || '';
+          preferred = preferred || matched.nama_outlet || '';
+          outlet = outlet || matched.nama_outlet || '';
+        }
+      }
+
+      let geoPatch = null;
+      if (r.latitude !== null && r.latitude !== undefined && r.longitude !== null && r.longitude !== undefined && (r.within_radius === null || r.distance_m === null)) {
+        geoPatch = evaluateSelfieGeolocation(r.latitude, r.longitude, {
+          accuracyM: r.accuracy_m || 0,
+          preferredOutlet: preferred,
+          outlets
+        });
+      }
+
+      const needRowPatch = (empId && empId !== r.employee_id)
+        || (empNo && empNo !== r.employee_no)
+        || (divisi && divisi !== r.divisi)
+        || (outlet && outlet !== r.outlet)
+        || Boolean(geoPatch);
+
+      if (needRowPatch) {
+        db.sqlite.prepare(
+          `UPDATE selfie_attendance_logs
+           SET employee_id = COALESCE(?, employee_id),
+               employee_no = CASE WHEN ? != '' THEN ? ELSE employee_no END,
+               divisi = CASE WHEN ? != '' THEN ? ELSE divisi END,
+               outlet = CASE WHEN ? != '' THEN ? ELSE outlet END,
+               detected_outlet = COALESCE(?, detected_outlet),
+               distance_m = COALESCE(?, distance_m),
+               radius_m = COALESCE(?, radius_m),
+               within_radius = COALESCE(?, within_radius)
+           WHERE id = ?`
+        ).run(
+          empId,
+          empNo, empNo,
+          divisi, divisi,
+          outlet, outlet,
+          geoPatch ? geoPatch.detected_outlet : null,
+          geoPatch ? geoPatch.distance_m : null,
+          geoPatch ? geoPatch.radius_m : null,
+          geoPatch ? geoPatch.within_radius : null,
+          r.id
+        );
+      }
+
+      syncSelfieRowToAttendanceLogs({
+        ...r,
+        employee_id: empId,
+        employee_no: empNo,
+        outlet
+      });
+    }
+  } catch {
+    // Backfill is best-effort at boot
+  }
 }
 
 ensureSelfieTable();
 ensureSelfieStorage();
+backfillSelfieValidationAndSync();
 
 function getJakartaNowParts() {
   const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
@@ -652,13 +904,21 @@ async function createSelfieLog(payload = {}, user = {}) {
   const lng = payload.longitude !== undefined && payload.longitude !== null && payload.longitude !== '' ? Number(payload.longitude) : null;
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   const accuracyM = Number(payload.accuracy_m ?? payload.accuracy ?? 0);
-  const detected = hasCoords
-    ? detectKovWhimsLocation(lat, lng, { accuracyM, preferredOutlet: user.nama_outlet })
+
+  const matchedEmp = findMatchingEmployee({
+    employee_id: user.employee_id,
+    employee_no: user.employee_no,
+    nama: namaKaryawan
+  });
+  const preferredOutlet = String(user.nama_outlet || matchedEmp?.nama_outlet || '').trim();
+  const geo = hasCoords
+    ? evaluateSelfieGeolocation(lat, lng, { accuracyM, preferredOutlet })
     : null;
+  const detected = geo?.detected || null;
 
   const outlet = canEdit
-    ? String(payload.outlet || detected?.nama_outlet || user.nama_outlet || '').trim()
-    : String(detected?.nama_outlet || user.nama_outlet || '').trim();
+    ? String(payload.outlet || detected?.nama_outlet || preferredOutlet || '').trim()
+    : String(detected?.nama_outlet || preferredOutlet || '').trim();
 
   let lokasi = detected ? `${detected.nama_outlet} — ${detected.alamat}` : settings.default_location;
   if (canEdit && settings.allow_location_edit && payload.lokasi && String(payload.lokasi).trim()) {
@@ -677,11 +937,6 @@ async function createSelfieLog(payload = {}, user = {}) {
   }
 
   const catatan = String(payload.catatan || '').trim();
-  const matchedEmp = findMatchingEmployee({
-    employee_id: user.employee_id,
-    employee_no: user.employee_no,
-    nama: namaKaryawan
-  });
   const empId = user.employee_id || matchedEmp?.id || null;
   const empNo = user.employee_no || matchedEmp?.employee_no || '';
   const divisi = matchedEmp?.divisi || '';
@@ -690,8 +945,9 @@ async function createSelfieLog(payload = {}, user = {}) {
   return new Promise((resolve, reject) => {
     db.run(
       `INSERT INTO selfie_attendance_logs
-       (user_id, employee_id, employee_no, divisi, username, nama_karyawan, outlet, status_absen, tanggal, waktu, lokasi, latitude, longitude, foto_selfie, catatan)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (user_id, employee_id, employee_no, divisi, username, nama_karyawan, outlet, status_absen, tanggal, waktu, lokasi,
+        latitude, longitude, accuracy_m, detected_outlet, distance_m, radius_m, within_radius, foto_selfie, catatan, validation_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')`,
       [
         user.id || null,
         empId,
@@ -706,31 +962,28 @@ async function createSelfieLog(payload = {}, user = {}) {
         lokasi,
         hasCoords ? lat : null,
         hasCoords ? lng : null,
+        geo ? geo.accuracy_m : null,
+        geo ? geo.detected_outlet : '',
+        geo ? geo.distance_m : null,
+        geo ? geo.radius_m : 350,
+        geo ? geo.within_radius : null,
         fotoFilename,
         catatan
       ],
       function (err) {
         if (err) return reject(err);
-        // Sync selfie tap into main attendance_logs so /admin/absensi & karyawan recap stays connected
-        if (empNo) {
-          try {
-            const tapTime = `${tanggal} ${waktu}`;
-            db.sqlite.prepare(
-              `INSERT OR IGNORE INTO attendance_logs (device_id, nama_outlet, merk, employee_no, nama_karyawan, waktu_absen, status_absen, verify_mode, employee_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            ).run(0, finalOutlet, 'Selfie GPS', empNo, namaKaryawan, tapTime, statusAbsen, 'Selfie GPS', empId);
-          } catch {
-            // Non-fatal if attendance_logs schema differs
-          }
-        }
         db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [this.lastID], (gErr, row) => {
           if (gErr) return reject(gErr);
+          // Always sync selfie tap into attendance_logs (even if employee_no is blank, using fallback USR-...)
+          syncSelfieRowToAttendanceLogs(row);
           try {
             require('./attendanceLeaveService').emitAttendanceChange({
               type: 'selfie_tap',
+              id: row.id,
               tanggal: row.tanggal,
               outlet: row.outlet,
-              employee_id: row.employee_id || null
+              employee_id: row.employee_id || null,
+              validation_status: row.validation_status || 'Pending'
             });
           } catch {}
           resolve(row);
@@ -795,21 +1048,39 @@ function updateSelfieLog(id, payload = {}, editorUsername = 'admin') {
   const waktu = waktuRaw.length === 5 ? `${waktuRaw}:00` : waktuRaw;
 
   return new Promise((resolve, reject) => {
-    db.run(
-      `UPDATE selfie_attendance_logs
-       SET tanggal = ?, waktu = ?, lokasi = ?, status_absen = ?, catatan = ?,
-           is_edited = 1, edited_by = ?, edited_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
-      [tanggal, waktu, lokasi, statusAbsen, catatan, String(editorUsername || 'admin'), numId],
-      function (err) {
-        if (err) return reject(err);
-        if (!this || this.changes === 0) return reject(new Error('Data absen selfie tidak ditemukan.'));
-        db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
-          if (gErr) return reject(gErr);
-          resolve(row);
-        });
-      }
-    );
+    db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [numId], (preErr, oldRow) => {
+      if (preErr) return reject(preErr);
+      if (!oldRow) return reject(new Error('Data absen selfie tidak ditemukan.'));
+      db.run(
+        `UPDATE selfie_attendance_logs
+         SET tanggal = ?, waktu = ?, lokasi = ?, status_absen = ?, catatan = ?,
+             is_edited = 1, edited_by = ?, edited_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [tanggal, waktu, lokasi, statusAbsen, catatan, String(editorUsername || 'admin'), numId],
+        function (err) {
+          if (err) return reject(err);
+          db.get('SELECT * FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
+            if (gErr) return reject(gErr);
+            try {
+              const oldTapTime = `${oldRow.tanggal} ${oldRow.waktu}`;
+              const oldEmpNo = getCanonicalSelfieEmpNo(oldRow);
+              db.sqlite.prepare(
+                "DELETE FROM attendance_logs WHERE device_id = 0 AND merk = 'Selfie GPS' AND employee_no IN (?, ?) AND waktu_absen = ?"
+              ).run(oldEmpNo, String(oldRow.employee_no || ''), oldTapTime);
+              syncSelfieRowToAttendanceLogs(row);
+              require('./attendanceLeaveService').emitAttendanceChange({
+                type: 'selfie_updated',
+                id: row.id,
+                tanggal: row.tanggal,
+                outlet: row.outlet,
+                employee_id: row.employee_id || null
+              });
+            } catch {}
+            resolve(row);
+          });
+        }
+      );
+    });
   });
 }
 
@@ -817,18 +1088,17 @@ function deleteSelfieLog(id) {
   const numId = parseInt(id, 10);
   if (!Number.isFinite(numId)) return Promise.reject(new Error('ID log tidak valid.'));
   return new Promise((resolve, reject) => {
-    db.get('SELECT foto_selfie, employee_no, tanggal, waktu FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
+    db.get('SELECT id, user_id, foto_selfie, employee_no, tanggal, waktu FROM selfie_attendance_logs WHERE id = ?', [numId], (gErr, row) => {
       if (gErr) return reject(gErr);
       if (!row) return reject(new Error('Data tidak ditemukan.'));
       db.run('DELETE FROM selfie_attendance_logs WHERE id = ?', [numId], (dErr) => {
         if (dErr) return reject(dErr);
-        if (row.employee_no) {
-          try {
-            db.sqlite.prepare(
-              "DELETE FROM attendance_logs WHERE device_id = 0 AND merk = 'Selfie GPS' AND employee_no = ? AND waktu_absen = ?"
-            ).run(row.employee_no, `${row.tanggal} ${row.waktu}`);
-          } catch {}
-        }
+        try {
+          const canonicalNo = getCanonicalSelfieEmpNo(row);
+          db.sqlite.prepare(
+            "DELETE FROM attendance_logs WHERE device_id = 0 AND merk = 'Selfie GPS' AND employee_no IN (?, ?) AND waktu_absen = ?"
+          ).run(canonicalNo, String(row.employee_no || ''), `${row.tanggal} ${row.waktu}`);
+        } catch {}
         if (row.foto_selfie) {
           const p = path.join(SELFIE_DIR, path.basename(row.foto_selfie));
           if (fs.existsSync(p)) {
@@ -839,6 +1109,395 @@ function deleteSelfieLog(id) {
       });
     });
   });
+}
+
+function createServiceHttpError(message, statusCode = 400) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+function normalizeValidationAction(action) {
+  const act = String(action || '').toLowerCase().trim();
+  if (act === 'valid' || act === 'approve' || act === 'disetujui' || act === 'setujui') return 'Valid';
+  if (act === 'reject' || act === 'tolak' || act === 'ditolak' || act === 'invalid') return 'Ditolak';
+  if (act === 'pending' || act === 'reset') return 'Pending';
+  return '';
+}
+
+function resolveSelfieTargetUserId(row) {
+  if (row?.user_id) return Number(row.user_id);
+  if (row?.employee_id) {
+    try {
+      const u = db.sqlite.prepare('SELECT id FROM users WHERE employee_id = ? LIMIT 1').get(Number(row.employee_id));
+      if (u) return Number(u.id);
+    } catch {}
+  }
+  return null;
+}
+
+/**
+ * Validate or reject a selfie attendance log (HRD / Manager / Superadmin).
+ * Syncs verification status cleanly to attendance_logs and triggers SSE + optional push notification.
+ */
+function validateSelfieLog(actorUser = {}, selfieId, { action, validation_note = '' } = {}) {
+  if (!canManageAttendanceRemarks(actorUser)) {
+    throw createServiceHttpError('Akses ditolak: Hanya HRD, Manager, atau Super Admin yang berhak memvalidasi absen selfie.', 403);
+  }
+  const numId = parseInt(selfieId, 10);
+  if (!Number.isFinite(numId)) {
+    throw createServiceHttpError('ID absen selfie tidak valid.', 400);
+  }
+  const nextStatus = normalizeValidationAction(action);
+  if (!nextStatus) {
+    throw createServiceHttpError('Aksi validasi tidak valid (wajib valid / reject / pending).', 400);
+  }
+
+  const existing = db.sqlite.prepare('SELECT * FROM selfie_attendance_logs WHERE id = ?').get(numId);
+  if (!existing) {
+    throw createServiceHttpError('Data absen selfie tidak ditemukan.', 404);
+  }
+
+  const note = String(validation_note || '').trim().slice(0, 500);
+  const actorName = String(actorUser.nama || actorUser.username || 'HRD / Manager').trim();
+  const actorRole = String(actorUser.role || '').trim();
+
+  if (nextStatus === 'Pending') {
+    db.sqlite.prepare(
+      `UPDATE selfie_attendance_logs
+       SET validation_status = 'Pending',
+           validated_by_id = NULL,
+           validated_by_nama = '',
+           validated_by_role = '',
+           validated_at = NULL,
+           validation_note = ?
+       WHERE id = ?`
+    ).run(note, numId);
+  } else {
+    db.sqlite.prepare(
+      `UPDATE selfie_attendance_logs
+       SET validation_status = ?,
+           validated_by_id = ?,
+           validated_by_nama = ?,
+           validated_by_role = ?,
+           validated_at = CURRENT_TIMESTAMP,
+           validation_note = ?
+       WHERE id = ?`
+    ).run(nextStatus, actorUser.id || null, actorName, actorRole, note, numId);
+  }
+
+  const updated = db.sqlite.prepare('SELECT * FROM selfie_attendance_logs WHERE id = ?').get(numId);
+  syncSelfieRowToAttendanceLogs(updated);
+
+  try {
+    require('./attendanceLeaveService').emitAttendanceChange({
+      type: 'selfie_validated',
+      id: updated.id,
+      validation_status: updated.validation_status,
+      tanggal: updated.tanggal,
+      outlet: updated.outlet,
+      employee_id: updated.employee_id || null
+    });
+  } catch {}
+
+  if (nextStatus === 'Valid' || nextStatus === 'Ditolak') {
+    const targetUid = resolveSelfieTargetUserId(updated);
+    if (targetUid) {
+      try {
+        require('./pushNotificationService').sendPushToUsers([targetUid], {
+          title: `Absen Selfie ${updated.validation_status}: ${updated.status_absen}`,
+          body: `${updated.tanggal} ${updated.waktu}${note ? ' — ' + note : ''} (${actorName})`,
+          priority: nextStatus === 'Ditolak' ? 'high' : 'normal',
+          channelId: 'tickets',
+          tag: `selfie-val-${updated.id}`,
+          url: '/absen-app/',
+          data: { type: 'selfie_validated', selfieId: updated.id, validation_status: updated.validation_status }
+        }).catch(() => {});
+      } catch {}
+    }
+  }
+
+  return {
+    ...updated,
+    foto_url: updated.foto_selfie ? `/api/absen-selfie/photo/${encodeURIComponent(updated.foto_selfie)}` : ''
+  };
+}
+
+/**
+ * Batch-validate pending selfie attendance logs (e.g. all pending logs within outlet GPS radius).
+ */
+function batchValidateSelfieLogs(actorUser = {}, { ids = [], within_radius_only = false, startDate = '', endDate = '', outlet = '', validation_note = '' } = {}) {
+  if (!canManageAttendanceRemarks(actorUser)) {
+    throw createServiceHttpError('Akses ditolak: Hanya HRD, Manager, atau Super Admin yang berhak memvalidasi absen selfie.', 403);
+  }
+  const actorName = String(actorUser.nama || actorUser.username || 'HRD / Manager').trim();
+  const actorRole = String(actorUser.role || '').trim();
+  const note = String(validation_note || '').trim().slice(0, 500);
+
+  let targets = [];
+  const cleanIds = Array.isArray(ids) ? ids.map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n)) : [];
+  if (cleanIds.length) {
+    const ph = cleanIds.map(() => '?').join(',');
+    targets = db.sqlite.prepare(
+      `SELECT * FROM selfie_attendance_logs WHERE id IN (${ph}) AND COALESCE(validation_status, 'Pending') = 'Pending'`
+    ).all(...cleanIds);
+  } else {
+    const where = ["COALESCE(validation_status, 'Pending') = 'Pending'"];
+    const params = [];
+    if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+      where.push('tanggal >= ?');
+      params.push(startDate);
+    }
+    if (endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+      where.push('tanggal <= ?');
+      params.push(endDate);
+    }
+    if (outlet) {
+      where.push('LOWER(TRIM(outlet)) = LOWER(TRIM(?))');
+      params.push(outlet);
+    }
+    if (within_radius_only) {
+      where.push('within_radius = 1');
+    }
+    targets = db.sqlite.prepare(
+      `SELECT * FROM selfie_attendance_logs WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 1000`
+    ).all(...params);
+  }
+
+  if (!targets.length) {
+    return { updated_count: 0, logs: [] };
+  }
+
+  const updateStmt = db.sqlite.prepare(
+    `UPDATE selfie_attendance_logs
+     SET validation_status = 'Valid',
+         validated_by_id = ?,
+         validated_by_nama = ?,
+         validated_by_role = ?,
+         validated_at = CURRENT_TIMESTAMP,
+         validation_note = CASE WHEN ? != '' THEN ? ELSE validation_note END
+     WHERE id = ?`
+  );
+  db.sqlite.exec('BEGIN IMMEDIATE;');
+  try {
+    for (const t of targets) {
+      updateStmt.run(actorUser.id || null, actorName, actorRole, note, note, t.id);
+    }
+    db.sqlite.exec('COMMIT;');
+  } catch (e) {
+    try { db.sqlite.exec('ROLLBACK;'); } catch {}
+    throw e;
+  }
+
+  const updatedIds = targets.map((t) => t.id);
+  const ph = updatedIds.map(() => '?').join(',');
+  const updatedRows = db.sqlite.prepare(`SELECT * FROM selfie_attendance_logs WHERE id IN (${ph})`).all(...updatedIds);
+  for (const row of updatedRows) {
+    syncSelfieRowToAttendanceLogs(row);
+  }
+
+  try {
+    require('./attendanceLeaveService').emitAttendanceChange({
+      type: 'selfie_validated_batch',
+      count: updatedRows.length
+    });
+  } catch {}
+
+  return {
+    updated_count: updatedRows.length,
+    logs: updatedRows
+  };
+}
+
+/**
+ * List selfie attendance logs enriched with Core employee, shift schedule, GPS radius status,
+ * and same-day fingerprint machine taps for side-by-side validation.
+ */
+function listSelfieLogsForValidation({
+  startDate = '',
+  endDate = '',
+  month = '',
+  preset = '',
+  outlet = '',
+  divisi = '',
+  employeeId = '',
+  validationStatus = '',
+  radiusFilter = '',
+  search = '',
+  limit = 300
+} = {}) {
+  const { startDate: effStart, endDate: effEnd } = resolveRecapDateRange({ startDate, endDate, month, preset });
+  const safeLimit = Math.min(Math.max(Number(limit) || 300, 1), 1500);
+
+  const rawRows = db.sqlite.prepare(
+    `SELECT s.*,
+            u.employee_id AS u_emp_id,
+            u.employee_no AS u_emp_no,
+            u.nama_outlet AS u_outlet,
+            ae.id AS matched_emp_id,
+            ae.employee_no AS emp_no_resmi,
+            ae.nama_resmi AS emp_nama_resmi,
+            ae.nama_outlet AS emp_outlet_resmi,
+            ae.divisi AS emp_divisi_resmi,
+            ae.jabatan AS emp_jabatan_resmi,
+            ae.company_id AS emp_company_id
+     FROM selfie_attendance_logs s
+     LEFT JOIN users u ON u.id = s.user_id
+     LEFT JOIN attendance_employees ae ON ae.id = COALESCE(s.employee_id, u.employee_id)
+     WHERE s.tanggal BETWEEN ? AND ?
+     ORDER BY (CASE WHEN COALESCE(s.validation_status, 'Pending') = 'Pending' THEN 0 ELSE 1 END) ASC,
+              s.tanggal DESC, s.waktu DESC, s.id DESC`
+  ).all(effStart, effEnd);
+
+  // Lookup schedules + working hours + machine fingerprint cross-check
+  let schedules = [];
+  let workingHours = [];
+  let machineTaps = [];
+  try {
+    schedules = db.sqlite.prepare('SELECT * FROM employee_schedules').all();
+    workingHours = db.sqlite.prepare('SELECT * FROM working_hours').all();
+    machineTaps = db.sqlite.prepare(
+      `SELECT l.employee_id, l.employee_no, l.nama_outlet, l.merk, l.waktu_absen, l.status_absen
+       FROM attendance_logs l
+       WHERE substr(l.waktu_absen, 1, 10) BETWEEN ? AND ?
+         AND COALESCE(l.merk, '') != 'Selfie GPS'
+       ORDER BY l.waktu_absen ASC`
+    ).all(effStart, effEnd);
+  } catch {}
+
+  const schedByEmpId = new Map();
+  for (const sc of schedules) {
+    if (sc.employee_id != null) schedByEmpId.set(Number(sc.employee_id), sc);
+  }
+
+  const machineMap = new Map();
+  for (const mt of machineTaps) {
+    const tgl = String(mt.waktu_absen || '').slice(0, 10);
+    const jam = String(mt.waktu_absen || '').slice(11, 19);
+    const info = `${jam} (${mt.status_absen || 'Tap'} · ${mt.merk || 'Mesin'})`;
+    if (mt.employee_id) {
+      const k = `emp:${mt.employee_id}::${tgl}`;
+      if (!machineMap.has(k)) machineMap.set(k, []);
+      machineMap.get(k).push(info);
+    }
+    if (mt.employee_no) {
+      const k2 = `no:${String(mt.nama_outlet || '').toLowerCase()}::${mt.employee_no}::${tgl}`;
+      if (!machineMap.has(k2)) machineMap.set(k2, []);
+      machineMap.get(k2).push(info);
+    }
+  }
+
+  const outlets = getKovWhimsOutletsGeo();
+  const cleanOutlet = String(outlet || '').trim().toLowerCase();
+  const cleanDiv = String(divisi || '').trim().toLowerCase();
+  const cleanEmpId = employeeId ? Number(employeeId) : null;
+  const cleanValStatus = String(validationStatus || '').trim().toLowerCase();
+  const cleanRad = String(radiusFilter || '').trim().toLowerCase();
+  const cleanSearch = String(search || '').trim().toLowerCase();
+
+  const enriched = rawRows.map((r) => {
+    const empId = r.matched_emp_id || r.employee_id || r.u_emp_id || null;
+    const empNo = r.emp_no_resmi || r.employee_no || r.u_emp_no || '';
+    const empOutlet = r.emp_outlet_resmi || r.outlet || r.u_outlet || '';
+    const divisiVal = r.emp_divisi_resmi || r.divisi || '';
+    const namaResmi = r.emp_nama_resmi || r.nama_karyawan || r.username || 'Karyawan';
+
+    let distanceM = r.distance_m !== null && r.distance_m !== undefined ? Number(r.distance_m) : null;
+    let radiusM = Number(r.radius_m || 350);
+    let withinRadius = r.within_radius !== null && r.within_radius !== undefined ? Number(r.within_radius) : null;
+    let detectedOutlet = r.detected_outlet || '';
+    let outletMismatch = false;
+
+    if (r.latitude !== null && r.latitude !== undefined && r.longitude !== null && r.longitude !== undefined) {
+      const geo = evaluateSelfieGeolocation(r.latitude, r.longitude, {
+        accuracyM: r.accuracy_m || 0,
+        preferredOutlet: empOutlet,
+        outlets
+      });
+      if (geo) {
+        if (distanceM === null) distanceM = geo.distance_m;
+        if (withinRadius === null) withinRadius = geo.within_radius;
+        if (!detectedOutlet) detectedOutlet = geo.detected_outlet;
+        radiusM = geo.radius_m;
+        outletMismatch = geo.outlet_mismatch;
+      }
+    }
+
+    const dayCol = getDayColumnForDate(r.tanggal);
+    const sched = empId ? schedByEmpId.get(Number(empId)) : null;
+    const rawShift = sched && dayCol ? sched[dayCol] : '';
+    const shiftInfo = rawShift
+      ? resolveShiftForEmployee(rawShift, { nama_outlet: empOutlet, divisi: divisiVal, jabatan: r.emp_jabatan_resmi, company_id: r.emp_company_id }, workingHours)
+      : null;
+
+    const machineKey = empId ? `emp:${empId}::${r.tanggal}` : `no:${String(empOutlet).toLowerCase()}::${empNo}::${r.tanggal}`;
+    const machineMatches = machineMap.get(machineKey) || [];
+
+    return {
+      ...r,
+      employee_id: empId,
+      employee_no: empNo,
+      nama_karyawan: namaResmi,
+      nama_resmi: namaResmi,
+      outlet: r.outlet || empOutlet || '-',
+      expected_outlet: empOutlet,
+      divisi: divisiVal,
+      jabatan: r.emp_jabatan_resmi || '',
+      has_employee_link: Boolean(empId),
+      validation_status: r.validation_status || 'Pending',
+      detected_outlet: detectedOutlet,
+      distance_m: distanceM,
+      radius_m: radiusM,
+      within_radius: withinRadius,
+      outlet_mismatch: outletMismatch,
+      shift_nama: shiftInfo ? shiftInfo.nama_jadwal : '—',
+      shift_jam: shiftInfo && shiftInfo.jam_masuk ? `${shiftInfo.jam_masuk}–${shiftInfo.jam_pulang}` : '—',
+      machine_taps_same_day: machineMatches,
+      foto_url: r.foto_selfie ? `/api/absen-selfie/photo/${encodeURIComponent(r.foto_selfie)}` : ''
+    };
+  });
+
+  // Base dimension filtering (outlet, divisi, employeeId, search) before counting tabs
+  const baseFiltered = enriched.filter((r) => {
+    if (cleanOutlet && String(r.outlet || '').toLowerCase() !== cleanOutlet && String(r.expected_outlet || '').toLowerCase() !== cleanOutlet) {
+      return false;
+    }
+    if (cleanDiv && (String(r.divisi || '').toLowerCase() || '__unlinked__') !== cleanDiv) return false;
+    if (cleanEmpId && Number(r.employee_id) !== cleanEmpId) return false;
+    if (cleanSearch) {
+      const hay = `${r.nama_karyawan} ${r.outlet} ${r.lokasi} ${r.detected_outlet} ${r.employee_no} ${r.divisi} ${r.catatan} ${r.validation_status}`.toLowerCase();
+      if (!hay.includes(cleanSearch)) return false;
+    }
+    return true;
+  });
+
+  const summary = {
+    total: baseFiltered.length,
+    pending: baseFiltered.filter((r) => r.validation_status === 'Pending').length,
+    valid: baseFiltered.filter((r) => r.validation_status === 'Valid').length,
+    rejected: baseFiltered.filter((r) => r.validation_status === 'Ditolak').length,
+    within_radius: baseFiltered.filter((r) => r.within_radius === 1).length,
+    outside_radius: baseFiltered.filter((r) => r.within_radius === 0).length,
+    no_gps: baseFiltered.filter((r) => r.within_radius === null).length,
+    pending_within_radius: baseFiltered.filter((r) => r.validation_status === 'Pending' && r.within_radius === 1).length
+  };
+
+  const finalRows = baseFiltered.filter((r) => {
+    if (cleanValStatus && String(r.validation_status || '').toLowerCase() !== cleanValStatus) return false;
+    if (cleanRad === 'within' && r.within_radius !== 1) return false;
+    if (cleanRad === 'outside' && r.within_radius !== 0) return false;
+    if (cleanRad === 'nogps' && r.within_radius !== null) return false;
+    if (cleanRad === 'alert' && r.within_radius === 1 && !r.outlet_mismatch) return false;
+    return true;
+  });
+
+  return {
+    startDate: effStart,
+    endDate: effEnd,
+    summary,
+    logs: finalRows.slice(0, safeLimit),
+    totalMatched: finalRows.length
+  };
 }
 
 function isUserAllowedToEditSelfie(user) {
@@ -910,7 +1569,7 @@ function getMobileAppVersion() {
   return new Promise((resolve) => {
     db.get('SELECT value, updated_at FROM system_settings WHERE key = ?', [MOBILE_VERSION_KEY], (err, row) => {
       const defaults = {
-        latest_version: '1.0.1',
+        latest_version: '1.0.2',
         min_supported_version: '1.0.0',
         force_update: false,
         release_notes: 'Penambahan watermark keaslian selfie, logo KOV, dan dukungan update OTA mandiri di Internal KOV Absen.',
@@ -985,22 +1644,29 @@ function getContentTypeForExt(ext) {
   return 'application/octet-stream';
 }
 
+function compareSemverDesc(a, b) {
+  const pa = String(a || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pb[i] || 0) !== (pa[i] || 0)) return (pb[i] || 0) - (pa[i] || 0);
+  }
+  return 0;
+}
+
 async function buildExpoOtaManifest({ platform = 'android', runtimeVersion = '1.0.0', origin = 'https://internal.kovgroups.com' } = {}) {
   const plat = platform === 'ios' ? 'ios' : 'android';
   const appVer = await getMobileAppVersion();
-  const targetVer = appVer.latest_version || '1.0.1';
-  let bundleDir = path.join(OTA_BUNDLES_DIR, targetVer);
-  let activeVer = targetVer;
+  const availDirs = fs.existsSync(OTA_BUNDLES_DIR)
+    ? fs.readdirSync(OTA_BUNDLES_DIR)
+        .filter((d) => fs.existsSync(path.join(OTA_BUNDLES_DIR, d, 'metadata.json')))
+        .sort(compareSemverDesc)
+    : [];
+  if (!availDirs.length) return null;
 
-  if (!fs.existsSync(path.join(bundleDir, 'metadata.json'))) {
-    if (!fs.existsSync(OTA_BUNDLES_DIR)) return null;
-    const dirs = fs.readdirSync(OTA_BUNDLES_DIR).filter((d) =>
-      fs.existsSync(path.join(OTA_BUNDLES_DIR, d, 'metadata.json'))
-    ).sort().reverse();
-    if (!dirs.length) return null;
-    activeVer = dirs[0];
-    bundleDir = path.join(OTA_BUNDLES_DIR, activeVer);
-  }
+  const targetVer = appVer.latest_version || availDirs[0];
+  const hasTarget = availDirs.includes(targetVer);
+  const activeVer = (hasTarget && compareSemverDesc(targetVer, availDirs[0]) <= 0) ? targetVer : availDirs[0];
+  const bundleDir = path.join(OTA_BUNDLES_DIR, activeVer);
 
   const metaPath = path.join(bundleDir, 'metadata.json');
   const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
@@ -1058,6 +1724,7 @@ module.exports = {
   KOV_WHIMS_OUTLETS,
   getKovWhimsOutletsGeo,
   detectKovWhimsLocation,
+  evaluateSelfieGeolocation,
   findMatchingEmployee,
   syncAllUsersWithEmployees,
   listEmployeesForLinking,
@@ -1074,6 +1741,10 @@ module.exports = {
   listSelfieLogs,
   updateSelfieLog,
   deleteSelfieLog,
+  validateSelfieLog,
+  batchValidateSelfieLogs,
+  listSelfieLogsForValidation,
+  syncSelfieRowToAttendanceLogs,
   isUserAllowedToEditSelfie,
   setUserSelfieEditPermission,
   listSelfieAccounts,

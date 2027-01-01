@@ -664,11 +664,14 @@ function getUnifiedAutoAttendanceRecap({
     FROM attendance_logs l
     LEFT JOIN attendance_devices d ON d.id = l.device_id
     WHERE substr(l.waktu_absen, 1, 10) BETWEEN ? AND ?
+      AND COALESCE(l.merk, '') != 'Selfie GPS'
     ORDER BY l.waktu_absen ASC, l.id ASC
   `).all(effectiveStart, maxDatePlusOne);
 
   const selfieRows = db.sqlite.prepare(`
     SELECT s.id, s.user_id, s.username, s.employee_id, s.employee_no, s.nama_karyawan, s.outlet, s.status_absen, s.tanggal, s.waktu,
+           s.lokasi, s.latitude, s.longitude, s.detected_outlet, s.distance_m, s.radius_m, s.within_radius,
+           s.foto_selfie, s.catatan, s.validation_status, s.validated_by_nama, s.validated_by_role, s.validation_note,
            u.employee_id AS user_emp_id
     FROM selfie_attendance_logs s
     LEFT JOIN users u ON u.id = s.user_id
@@ -678,6 +681,7 @@ function getUnifiedAutoAttendanceRecap({
 
   const normalizedSelfies = selfieRows.map((s) => ({
     id: `selfie-${s.id}`,
+    selfie_id: s.id,
     device_id: 0,
     nama_outlet: s.outlet || '',
     merk: 'Selfie GPS',
@@ -686,7 +690,20 @@ function getUnifiedAutoAttendanceRecap({
     nama_karyawan: s.nama_karyawan || s.username || '',
     waktu_absen: `${s.tanggal} ${s.waktu}`,
     status_absen: s.status_absen === 'Check-Out' ? 'Check-Out' : 'Check-In',
-    verify_mode: 'Selfie GPS'
+    verify_mode: 'Selfie GPS',
+    lokasi: s.lokasi || s.outlet || '',
+    latitude: s.latitude,
+    longitude: s.longitude,
+    detected_outlet: s.detected_outlet || '',
+    distance_m: s.distance_m,
+    radius_m: s.radius_m || 350,
+    within_radius: s.within_radius,
+    foto_selfie: s.foto_selfie || '',
+    catatan: s.catatan || '',
+    validation_status: s.validation_status || 'Pending',
+    validated_by_nama: s.validated_by_nama || '',
+    validated_by_role: s.validated_by_role || '',
+    validation_note: s.validation_note || ''
   }));
 
   const permissions = db.sqlite.prepare(`
@@ -763,6 +780,9 @@ function getUnifiedAutoAttendanceRecap({
     hadir_libur: filtered.filter(r => r.status_masuk === 'Hadir (Hari Libur)').length,
     tanpa_jadwal: filtered.filter(r => r.status_masuk === 'Tanpa Jadwal').length,
     alpa: filtered.filter(r => ['Alpa', 'Tanpa Keterangan'].includes(r.status_masuk)).length,
+    selfie_ditolak: filtered.filter(r => r.status_masuk === 'Selfie Ditolak').length,
+    selfie_pending: filtered.filter(r => r.selfie_validation_status === 'Pending').length,
+    selfie_valid: filtered.filter(r => r.selfie_validation_status === 'Valid').length,
     manual_override: filtered.filter(r => r.is_manual_override).length
   };
 
@@ -849,10 +869,12 @@ async function buildRecapExcelBuffer({ recapData, permissions = [], outletSummar
   (recapData?.rows || []).forEach((r) => {
     const izinInfo = r.izin_jenis
       ? `${r.izin_jenis} (${r.izin_status})${r.izin_alasan ? ': ' + r.izin_alasan : ''}`
-      : (r.override_note || '-');
+      : (r.selfie_validation_status
+        ? `Selfie ${r.selfie_validation_status}${r.selfie_distance_m !== null && r.selfie_distance_m !== undefined ? ` (${r.selfie_distance_m}m)` : ''}${r.selfie_validation_note ? ': ' + r.selfie_validation_note : ''}`
+        : (r.override_note || '-'));
     const editedBy = r.is_manual_override
       ? `${r.override_by || '-'} (${r.override_by_role || '-'})`
-      : (r.izin_reviewer || '-');
+      : (r.izin_reviewer || r.selfie_validated_by || '-');
     s1.addRow(safeExcelRow({
       tanggal: r.tanggal,
       nama_outlet: r.nama_outlet,

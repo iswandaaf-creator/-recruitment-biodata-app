@@ -238,7 +238,7 @@
           const st = r.status_masuk || 'Tanpa Jadwal';
           const pillCls = st === 'Tepat Waktu' ? 'pill-ok'
             : (st === 'Toleransi' ? 'pill-tol'
-            : (st === 'Terlambat' || st === 'Alpa' ? 'pill-late'
+            : (st === 'Terlambat' || st === 'Alpa' || st === 'Selfie Ditolak' ? 'pill-late'
             : (st.includes('Sakit') ? 'pill-sakit'
             : (st.includes('Izin') || st === 'Cuti' || st === 'Dinas Luar' ? 'pill-izin' : 'pill-muted'))));
         %>
@@ -258,6 +258,8 @@
           <td>
             <% if (r.izin_jenis) { %>
               <strong><%= r.izin_jenis %></strong> (<%= r.izin_status %>)<% if (r.izin_alasan) { %>: <%= r.izin_alasan %><% } %>
+            <% } else if (r.selfie_validation_status) { %>
+              Selfie <strong><%= r.selfie_validation_status %></strong><%= r.selfie_distance_m !== null && r.selfie_distance_m !== undefined ? ` (${r.selfie_distance_m}m)` : '' %><% if (r.selfie_validation_note) { %>: <%= r.selfie_validation_note %><% } %>
             <% } else if (r.override_note || r.override_by) { %>
               <%= r.override_note || 'Diubah manual' %> (<%= r.override_by || '-' %>)
             <% } else { %>

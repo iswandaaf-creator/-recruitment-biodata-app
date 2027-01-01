@@ -505,6 +505,10 @@
                             <% if (r.izin_jenis) { %>
                               <strong><%= r.izin_jenis %></strong> (<%= r.izin_status %>)
                               <% if (r.izin_dokumen_url) { %> · <a href="<%= r.izin_dokumen_url %>" target="_blank">Lihat Bukti</a><% } %>
+                            <% } else if (r.selfie_validation_status) { %>
+                              Selfie <strong><%= r.selfie_validation_status %></strong><%= r.selfie_distance_m !== null && r.selfie_distance_m !== undefined ? ` (${r.selfie_distance_m}m)` : '' %>
+                              <% if (r.selfie_foto_url) { %> · <a href="<%= r.selfie_foto_url %>" target="_blank">Lihat Selfie</a><% } %>
+                              <% if (r.selfie_validation_note) { %><div>Catatan: <%= r.selfie_validation_note %></div><% } %>
                             <% } else { %>
                               <%= r.verify_mode || '-' %>
                             <% } %>

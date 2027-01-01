@@ -101,10 +101,10 @@ router.get('/api/react/bootstrap', requireAuth, requireBootstrapRole, async (req
       queryAll('SELECT id, no_transaksi, tanggal, nama_barang, kategori, unit_outlet, total_biaya, vendor_toko, bukti_transaksi FROM it_expenses ORDER BY id DESC LIMIT 200'),
       queryAll('SELECT id, no_ticket, judul, outlet, kategori, prioritas, created_by_nama, status, created_at FROM tickets ORDER BY id DESC LIMIT 150'),
       queryAll('SELECT id, nama_outlet, employee_no, nama_resmi, divisi, jabatan FROM attendance_employees ORDER BY id DESC'),
-      queryAll('SELECT employee_no, nama_outlet, merk, waktu_absen, status_absen FROM attendance_logs WHERE waktu_absen LIKE ? ORDER BY waktu_absen ASC', [`${todayPrefix}%`]),
-      queryAll('SELECT employee_no, nama_karyawan, outlet, waktu, status_absen FROM selfie_attendance_logs WHERE tanggal = ? ORDER BY waktu ASC', [todayPrefix]),
-      queryAll('SELECT substr(waktu_absen, 1, 10) AS day, nama_outlet, COUNT(*) AS total FROM attendance_logs WHERE substr(waktu_absen, 1, 10) >= ? GROUP BY day, nama_outlet ORDER BY day ASC', [start30d]),
-      queryAll('SELECT tanggal AS day, outlet AS nama_outlet, COUNT(*) AS total FROM selfie_attendance_logs WHERE tanggal >= ? GROUP BY day, outlet ORDER BY day ASC', [start30d]),
+      queryAll("SELECT employee_no, nama_outlet, merk, waktu_absen, status_absen FROM attendance_logs WHERE waktu_absen LIKE ? AND COALESCE(merk, '') != 'Selfie GPS' ORDER BY waktu_absen ASC", [`${todayPrefix}%`]),
+      queryAll("SELECT employee_no, nama_karyawan, outlet, waktu, status_absen FROM selfie_attendance_logs WHERE tanggal = ? AND COALESCE(validation_status, 'Pending') != 'Ditolak' ORDER BY waktu ASC", [todayPrefix]),
+      queryAll("SELECT substr(waktu_absen, 1, 10) AS day, nama_outlet, COUNT(*) AS total FROM attendance_logs WHERE substr(waktu_absen, 1, 10) >= ? AND COALESCE(merk, '') != 'Selfie GPS' GROUP BY day, nama_outlet ORDER BY day ASC", [start30d]),
+      queryAll("SELECT tanggal AS day, outlet AS nama_outlet, COUNT(*) AS total FROM selfie_attendance_logs WHERE tanggal >= ? AND COALESCE(validation_status, 'Pending') != 'Ditolak' GROUP BY day, outlet ORDER BY day ASC", [start30d]),
       queryAll('SELECT id, nama_outlet, nama_alat, merk, status_koneksi, last_sync_at FROM attendance_devices ORDER BY id ASC'),
       canViewHrData
         ? queryAll('SELECT id, tanggal, waktu, kategori, judul, catatan, pic, selesai, created_at FROM hr_memos ORDER BY id DESC LIMIT 50')
