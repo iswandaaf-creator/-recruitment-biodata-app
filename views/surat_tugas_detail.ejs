@@ -77,14 +77,14 @@
               else if ((item.status_surat || '').includes('Ditolak')) stPill = 'pill-danger';
             %>
             <span class="status-pill-modern <%= stPill %>" style="font-size: 0.85rem; padding: 6px 14px;">
-              <span class="status-dot-pulse"></span> <%= item.status_surat || 'Menunggu Approval' %>
+              <%= item.status_surat || 'Menunggu Approval' %>
             </span>
           </div>
           <div class="text-end border-start ps-3">
             <div class="small text-muted mb-1">Status LPJ:</div>
             <% if (item.lpj_diisi === 1) { %>
               <span class="status-pill-modern pill-info" style="font-size: 0.85rem; padding: 6px 14px;">
-                <span class="status-dot-pulse"></span> LPJ Terisi
+                LPJ Terisi
               </span>
             <% } else { %>
               <span class="badge bg-light text-secondary border px-3 py-2">Belum Ada LPJ</span>
@@ -102,7 +102,7 @@
           <span>HALAMAN 1: SURAT TUGAS OPERASIONAL</span>
         </h5>
         <span class="status-pill-modern pill-success" style="font-size: 0.72rem;">
-          <span class="status-dot-pulse"></span> Resmi KOV Group
+          Resmi KOV Group
         </span>
       </div>
       <div class="kov-card-body p-4">

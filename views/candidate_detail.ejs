@@ -140,7 +140,7 @@
               else if (statusName === 'Ditolak') pillClass = 'pill-danger';
             %>
             <span class="status-pill-modern <%= pillClass %>" style="padding: 6px 14px; font-size: 0.85rem;">
-              <span class="status-dot-pulse"></span>
+              
               Status: <%= statusName %>
             </span>
           </div>
@@ -176,7 +176,7 @@
                       <span class="badge bg-white text-dark border ms-1 small">Divisi: <%= r.divisi || '-' %></span>
                     </div>
                     <span class="status-pill-modern <%= rekBadge %>" style="font-size: 0.72rem;">
-                      <span class="status-dot-pulse"></span> <%= r.rekomendasi || 'Catatan' %>
+                       <%= r.rekomendasi || 'Catatan' %>
                     </span>
                   </div>
                   <p class="small text-dark mb-2 bg-white p-2.5 rounded-3 border" style="white-space: pre-line;"><%= r.catatan %></p>

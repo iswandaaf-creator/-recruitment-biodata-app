@@ -173,7 +173,7 @@
                       else if ((st.status_surat || '').includes('Ditolak')) stPill = 'pill-danger';
                     %>
                     <span class="status-pill-modern <%= stPill %>">
-                      <span class="status-dot-pulse"></span> <%= st.status_surat || 'Menunggu' %>
+                      <%= st.status_surat || 'Menunggu' %>
                     </span>
                     <div class="small text-muted mt-1" style="font-size: 0.7rem;">
                       KA: <%= st.status_ka_divisi || 'Pending' %> &bull; GM: <%= st.status_gm || 'Pending' %>
@@ -182,7 +182,7 @@
                   <td>
                     <% if (st.lpj_diisi === 1) { %>
                       <span class="status-pill-modern pill-info mb-1" style="font-size: 0.72rem;">
-                        <span class="status-dot-pulse"></span> LPJ Terisi
+                        LPJ Terisi
                       </span>
                       <div class="fw-bold text-success small">Rp <%= (st.total_biaya || 0).toLocaleString('id-ID') %></div>
                     <% } else { %>

@@ -31,14 +31,6 @@
     margin-bottom: 0;
     border-bottom: 0;
   }
-  #kovOperationalSummary .op-live-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: #16A34A;
-    display: inline-block;
-    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
-  }
   #kovOperationalSummary .op-outlet-select {
     height: 44px;
     min-height: 44px;
@@ -204,10 +196,6 @@
     <div>
       <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <h2 class="font-display m-0 fw-bold" style="font-size: 1.12rem; color: #1E293B; letter-spacing: -0.01em;">Ringkasan Operasional</h2>
-        <span class="font-mono-num fw-semibold" style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 11px; background: #EAF7EF; color: #166534; border: 1px solid #C6E6D3;" id="opSumLiveBadge">
-          <span class="op-live-dot"></span>
-          <span>Live SQLite</span>
-        </span>
       </div>
       <p class="m-0 mt-1" style="font-size: 12px; color: #64748B;">
         Pantau rekrutmen, kehadiran outlet, pengadaan, dan tiket secara real-time dalam satu layar.
@@ -893,20 +881,16 @@
     }
   };
 
-  window.kovSummaryLoad = function (manual) {
-    var badge = document.getElementById('opSumLiveBadge');
-    if (badge && manual) badge.innerHTML = '<span class="op-live-dot"></span><span>Menyinkronkan...</span>';
+  window.kovSummaryLoad = function (_manual) {
     fetch('/api/react/bootstrap', { credentials: 'include', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data || !data.success) return;
         state.ws = data;
         populateOutletFilter(data);
-        if (badge) badge.innerHTML = '<span class="op-live-dot"></span><span>Live SQLite</span>';
         renderAll();
       })
       .catch(function () {
-        if (badge) badge.innerHTML = '<span>Offline</span>';
         var hint = document.getElementById('opChartEmptyHint');
         if (hint) hint.textContent = 'Data ringkasan belum tersedia (periksa koneksi atau sesi login).';
       });

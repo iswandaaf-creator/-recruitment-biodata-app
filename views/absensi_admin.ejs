@@ -339,7 +339,6 @@
           <div class="kov-topbar-breadcrumb text-muted" style="font-size: 12px;">
             Periode aktif: <strong id="topPeriodLabel" class="font-monospace"><%= recapStartDate %> s/d <%= recapEndDate %></strong>
             &bull; Hak ubah: <strong><%= canEditRemarks ? 'HRD / Manager / Superadmin' : 'Read-Only' %></strong>
-            &bull; <span id="liveStreamBadge" class="text-success fw-semibold">Realtime Aktif</span>
           </div>
         </div>
       </div>
@@ -2665,12 +2664,7 @@
       try {
         const es = new EventSource('/api/absensi/stream');
         es.addEventListener('absensi_update', () => {
-          const b = document.getElementById('liveStreamBadge');
-          if (b) b.textContent = 'Sinkron Baru...';
           refreshRecapFromServer(true);
-          setTimeout(() => {
-            if (b) b.textContent = 'Realtime Aktif';
-          }, 2200);
         });
       } catch {}
     }

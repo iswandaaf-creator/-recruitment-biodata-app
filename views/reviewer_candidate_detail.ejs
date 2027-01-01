@@ -156,7 +156,7 @@
           <span>Beri Catatan &amp; Evaluasi Reviewer Divisi</span>
         </h5>
         <span class="status-pill-modern pill-info" style="font-size: 0.75rem;">
-          <span class="status-dot-pulse"></span> Reviewer: <%= user.nama || user.username %> (<%= user.role %>)
+          Reviewer: <%= user.nama || user.username %> (<%= user.role %>)
         </span>
       </div>
       <div class="kov-card-body p-4">
@@ -259,7 +259,7 @@
                   </div>
                   <div>
                     <span class="status-pill-modern <%= rekBadge %> me-2" style="font-size: 0.72rem;">
-                      <span class="status-dot-pulse"></span> <%= r.rekomendasi || 'Catatan' %>
+                      <%= r.rekomendasi || 'Catatan' %>
                     </span>
                     <span class="small text-muted"><i class="fas fa-clock me-1"></i><%= formatDate(r.created_at, true) %></span>
                   </div>

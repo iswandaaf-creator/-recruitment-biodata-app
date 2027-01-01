@@ -622,6 +622,15 @@ app.use((req, res, next) => {
   next();
 });
 
+// Alias bersih download iOS IPA untuk mode launch
+app.get('/downloads/Internal-KOV-Absen.ipa', (req, res, next) => {
+  const signedPath = path.join(__dirname, 'public', 'downloads', 'Internal-KOV-Absen.ipa');
+  const fallbackPath = path.join(__dirname, 'public', 'downloads', 'Internal-KOV-Absen-unsigned.ipa');
+  const target = fs.existsSync(signedPath) ? signedPath : (fs.existsSync(fallbackPath) ? fallbackPath : null);
+  if (!target) return next();
+  return res.download(target, 'Internal-KOV-Absen.ipa');
+});
+
 // Static files (dilindungi di bawah auth guard)
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '7d',

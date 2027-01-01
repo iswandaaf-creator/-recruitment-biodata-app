@@ -67,7 +67,7 @@
       <div class="kov-card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div>
           <span class="status-pill-modern pill-success mb-2" style="font-size: 0.72rem;">
-            <span class="status-dot-pulse"></span> Divisi Operasional KOV
+            Divisi Operasional KOV
           </span>
           <h3 class="fw-bold text-dark mb-1">Berita Acara No: <%= item.no_ba || ('BA/OPS/' + item.id) %></h3>
           <p class="text-muted mb-0 small">
@@ -86,7 +86,7 @@
             else if (st === 'Selesai') pillClass = 'pill-success';
           %>
           <span class="status-pill-modern <%= pillClass %>" style="font-size: 0.85rem; padding: 6px 14px;">
-            <span class="status-dot-pulse"></span> <%= st %>
+            <%= st %>
           </span>
         </div>
       </div>

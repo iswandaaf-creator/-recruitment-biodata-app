@@ -231,31 +231,31 @@
                     </td>
                     <td>
                       <% if (u.role === 'superadmin') { %>
-                        <span class="status-pill-modern pill-danger"><span class="status-dot-pulse"></span> Super Admin</span>
+                        <span class="status-pill-modern pill-danger">Super Admin</span>
                       <% } else if (u.role === 'admin_lv2') { %>
-                        <span class="status-pill-modern pill-danger"><span class="status-dot-pulse"></span> Admin Lv 2</span>
+                        <span class="status-pill-modern pill-danger">Admin Lv 2</span>
                       <% } else if (u.role === 'general_manager') { %>
-                        <span class="status-pill-modern pill-purple"><span class="status-dot-pulse"></span> General Manager</span>
+                        <span class="status-pill-modern pill-purple">General Manager</span>
                       <% } else if (u.role === 'manager_me') { %>
-                        <span class="status-pill-modern pill-purple"><span class="status-dot-pulse"></span> Manager ME</span>
+                        <span class="status-pill-modern pill-purple">Manager ME</span>
                       <% } else if (u.role === 'operasional' || u.role === 'admin_operasional') { %>
-                        <span class="status-pill-modern pill-success"><span class="status-dot-pulse"></span> Operasional</span>
+                        <span class="status-pill-modern pill-success">Operasional</span>
                       <% } else if (u.role === 'engineer') { %>
-                        <span class="status-pill-modern pill-info"><span class="status-dot-pulse"></span> Engineer / Teknisi</span>
+                        <span class="status-pill-modern pill-info">Engineer / Teknisi</span>
                       <% } else if (u.role === 'it') { %>
-                        <span class="status-pill-modern pill-info"><span class="status-dot-pulse"></span> Khusus IT</span>
+                        <span class="status-pill-modern pill-info">Khusus IT</span>
                       <% } else if (u.role === 'head') { %>
-                        <span class="status-pill-modern pill-warning"><span class="status-dot-pulse"></span> Head Divisi</span>
+                        <span class="status-pill-modern pill-warning">Head Divisi</span>
                       <% } else if (u.role === 'leader') { %>
-                        <span class="status-pill-modern pill-warning"><span class="status-dot-pulse"></span> Leader Divisi</span>
+                        <span class="status-pill-modern pill-warning">Leader Divisi</span>
                       <% } else if (u.role === 'fat') { %>
-                        <span class="status-pill-modern pill-success"><span class="status-dot-pulse"></span> FAT / Finance</span>
+                        <span class="status-pill-modern pill-success">FAT / Finance</span>
                       <% } else if (u.role === 'user') { %>
-                        <span class="status-pill-modern pill-warning"><span class="status-dot-pulse"></span> Reviewer USER</span>
+                        <span class="status-pill-modern pill-warning">Reviewer USER</span>
                       <% } else if (u.role === 'karyawan') { %>
-                        <span class="status-pill-modern pill-info"><span class="status-dot-pulse"></span> Karyawan</span>
+                        <span class="status-pill-modern pill-info">Karyawan</span>
                       <% } else { %>
-                        <span class="status-pill-modern pill-purple"><span class="status-dot-pulse"></span> Admin HR</span>
+                        <span class="status-pill-modern pill-purple">Admin HR</span>
                       <% } %>
                       <% const accStat = String(u.account_status || 'active').toLowerCase(); %>
                       <div class="mt-1 d-flex flex-wrap gap-1">

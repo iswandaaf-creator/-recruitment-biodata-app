@@ -181,7 +181,7 @@
               else if (sLow.includes('selesai')) sPill = 'pill-primary';
             %>
             <span class="status-pill-modern <%= sPill %>" style="font-size: 0.8rem;">
-              <span class="status-dot-pulse"></span> <%= po.status_po || 'Reguler / Approved' %>
+              <%= po.status_po || 'Reguler / Approved' %>
             </span>
             <div class="dropdown d-inline-block">
               <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="border-radius: 20px; font-size: 0.75rem; padding: 2px 10px;">
