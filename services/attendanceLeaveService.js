@@ -745,7 +745,11 @@ function getUnifiedAutoAttendanceRecap({
       if (rDiv !== cleanDiv) return false;
     }
     if (cleanEmpId && Number(r.employee_id) !== cleanEmpId) return false;
-    if (cleanMerk && String(r.merk || '').toLowerCase() !== cleanMerk) return false;
+    if (cleanMerk) {
+      const rowMerk = String(r.merk || '').toLowerCase();
+      const matchMerk = rowMerk === cleanMerk || (cleanMerk === 'selfie gps' && Number(r.selfie_count || 0) > 0);
+      if (!matchMerk) return false;
+    }
     if (cleanStatus) {
       const stLow = String(r.status_masuk || '').toLowerCase();
       if (cleanStatus === 'pending') {

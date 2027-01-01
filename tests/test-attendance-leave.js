@@ -381,7 +381,7 @@ test('Attendance Leave (Izin / Terlambat + Doc Photo), Auto-Recap, RBAC, SSE & E
 
     const recapPendingSelfie = await httpRequest({
       port,
-      reqPath: `/api/absensi/recap?start_date=${wibToday}&end_date=${wibToday}&employee_id=${empCandra.id}`,
+      reqPath: `/api/absensi/recap?start_date=${wibToday}&end_date=${wibToday}&employee_id=${empCandra.id}&merk=${encodeURIComponent('Selfie GPS')}`,
       cookie: mgrSession.cookie
     });
     assert.equal(recapPendingSelfie.statusCode, 200);
