@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Internal KOV — Dokumentasi Interaktif Foot Worker &amp; Arsitektur Role</title>
+  <style>
+    :root {
+      --frame-bg: #F5F3EE;
+      --surface: #FFFFFF;
+      --surface-tinted: #F8F7F4;
+      --nav-active: #EAE6DD;
+      --border: #E6E1D7;
+      --rule: #F0EDE6;
+      --ink: #1C201D;
+      --ink-secondary: #555B56;
+      --ink-muted: #656B66;
+      --accent: #1D5635;
+      --accent-tint: #E6F2EB;
+      --accent-border: #C1D9CA;
+      --warn: #92400E;
+      --warn-tint: #FFFBEB;
+      --warn-border: #FDE68A;
+      --info: #1F5688;
+      --info-tint: #EAF2FA;
+      --danger: #B42318;
+      --danger-tint: #FDECEA;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Instrument Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--frame-bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Left Rail */
+    .sidebar {
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+      border-right: 1px solid var(--border);
+      background: var(--frame-bg);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      letter-spacing: 0.04em;
+    }
+    .brand-title { font-weight: 600; font-size: 14px; }
+    .brand-sub { font-size: 12px; color: var(--ink-muted); }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 12px;
+    }
+    .nav-btn {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .nav-btn:hover { background: #EFECE5; color: var(--ink); }
+    .nav-btn.active {
+      background: var(--nav-active);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .nav-count {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .sidebar-foot {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: grid;
+      gap: 4px;
+    }
+    .sidebar-foot strong { color: var(--ink); font-weight: 600; }
+
+    /* Inset White Sheet */
+    .main-wrap {
+      padding: 10px 10px 10px 0;
+    }
+    .sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      min-height: calc(100vh - 20px);
+      overflow: hidden;
+    }
+    .sheet-topbar {
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .sheet-topbar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .scope-pill {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      background: var(--surface-tinted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .content {
+      padding: 24px 28px 40px;
+      max-width: 1220px;
+    }
+
+    .editorial-lead {
+      margin-bottom: 18px;
+    }
+    .editorial-lead h2 {
+      margin: 0 0 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+    }
+    .editorial-lead p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 14px;
+    }
+
+    /* Divided KPI strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      margin-bottom: 22px;
+    }
+    .kpi-cell {
+      padding: 14px 18px;
+      border-right: 1px solid var(--border);
+    }
+    .kpi-cell:last-child { border-right: 0; }
+    .kpi-label { font-size: 12px; color: var(--ink-muted); }
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Filter row */
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-tinted);
+      color: var(--ink-secondary);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+
+    /* Flow Two-Pane Workspace */
+    .flow-workspace {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .diagram-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface-tinted);
+      padding: 16px;
+    }
+    .diagram-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .diagram-title { font-size: 14px; font-weight: 600; }
+    .diagram-hint { font-size: 12px; color: var(--ink-muted); }
+
+    svg.flow-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .svg-node { cursor: pointer; transition: opacity 150ms ease; }
+    .svg-node rect {
+      fill: #FFFFFF;
+      stroke: #D2CCC0;
+      stroke-width: 1.4;
+      rx: 10;
+    }
+    .svg-node:hover rect { stroke: var(--accent); stroke-width: 2; }
+    .svg-node.selected rect {
+      fill: var(--accent-tint);
+      stroke: var(--accent);
+      stroke-width: 2.2;
+    }
+    .svg-node.dimmed { opacity: 0.34; }
+    .svg-edge {
+      stroke: #B8B2A6;
+      stroke-width: 1.6;
+      fill: none;
+      marker-end: url(#arrow);
+      transition: stroke 150ms ease, opacity 150ms ease;
+    }
+    .svg-edge.highlight {
+      stroke: var(--accent);
+      stroke-width: 2.4;
+      marker-end: url(#arrow-accent);
+    }
+    .svg-edge.dimmed { opacity: 0.2; }
+
+    /* Inspector Panel */
+    .inspector-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 20px;
+      position: sticky;
+      top: 16px;
+    }
+    .insp-kicker {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .insp-title { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+    .insp-desc { font-size: 13.5px; color: var(--ink-secondary); margin: 0 0 16px; }
+
+    .insp-block {
+      border-top: 1px solid var(--rule);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+    .insp-block h4 {
+      margin: 0 0 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .insp-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      display: grid;
+      gap: 4px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: var(--surface-tinted);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-tinted);
+      color: var(--ink-secondary);
+    }
+    .pill.green { background: var(--accent-tint); border-color: var(--accent-border); color: var(--accent); }
+    .pill.warn { background: var(--warn-tint); border-color: var(--warn-border); color: var(--warn); }
+    .pill.info { background: var(--info-tint); border-color: #C6DAEE; color: var(--info); }
+    .pill.danger { background: var(--danger-tint); border-color: #F2C3BE; color: var(--danger); }
+
+    /* Role Table */
+    .search-input {
+      flex: 1;
+      min-width: 240px;
+      max-width: 360px;
+      border: 1px solid #D2CCC0;
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 13.5px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 12px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-tinted);
+    }
+    td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: 0; }
+    tr:hover td { background: #FAF9F6; }
+
+    /* Role Simulator */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .role-picker {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface-tinted);
+      padding: 10px;
+      display: grid;
+      gap: 4px;
+      max-height: 700px;
+      overflow-y: auto;
+    }
+    .role-pick-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .role-pick-btn:hover { background: #EFECE5; }
+    .role-pick-btn.active {
+      background: var(--surface);
+      border-color: var(--border);
+    }
+    .role-pick-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .role-pick-code { font-size: 11px; color: var(--ink-muted); font-family: monospace; }
+
+    .sim-stage {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+    .sim-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 14px;
+    }
+    .device-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      background: var(--surface-tinted);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      gap: 3px;
+    }
+    .device-btn {
+      border: 0;
+      background: transparent;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .device-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+
+    /* Wireframe Preview Canvas */
+    .wireframe-frame {
+      background: var(--frame-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+    }
+    .wire-tablet {
+      display: grid;
+      grid-template-columns: 186px 1fr;
+      gap: 10px;
+      min-height: 360px;
+    }
+    .wire-phone {
+      max-width: 380px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 410px;
+    }
+    .wire-web {
+      display: grid;
+      grid-template-columns: 205px 1fr;
+      gap: 10px;
+      min-height: 360px;
+    }
+    .wire-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px;
+    }
+    .wire-tab-item {
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wire-tab-item.active {
+      background: var(--nav-active);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .wire-tab-item.locked {
+      opacity: 0.36;
+      text-decoration: line-through;
+    }
+    .wire-sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+    .wire-greeting {
+      font-family: Georgia, serif;
+      font-size: 19px;
+      margin: 0;
+    }
+    .wire-modules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .wire-box {
+      border: 1px solid var(--border);
+      background: var(--surface-tinted);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .wire-box-title { font-size: 12.5px; font-weight: 600; margin-bottom: 3px; }
+    .wire-box-sub { font-size: 11.5px; color: var(--ink-secondary); }
+    .wire-phone-bar {
+      display: flex;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: auto;
+    }
+    .wire-phone-tab {
+      flex: 1;
+      text-align: center;
+      padding: 9px 4px;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+    .wire-phone-tab.active {
+      background: var(--nav-active);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--border); }
+      .nav-list { flex-direction: row; flex-wrap: wrap; }
+      .nav-btn { width: auto; }
+      .flow-workspace, .sim-grid, .kpi-strip { grid-template-columns: 1fr; }
+      .kpi-cell { border-right: 0; border-bottom: 1px solid var(--border); }
+      .kpi-cell:last-child { border-bottom: 0; }
+      .wire-tablet, .wire-web { grid-template-columns: 1fr; }
+      .wire-modules-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-mark">KOV</div>
+          <div>
+            <div class="brand-title">Internal KOV Docs</div>
+            <div class="brand-sub">Foot Worker &amp; RBAC</div>
+          </div>
+        </div>
+
+        <nav class="nav-list" aria-label="Dokumentasi">
+          <button class="nav-btn active" data-tab="flow">
+            <span>Alur Data Foot Worker</span>
+            <span class="nav-count">8</span>
+          </button>
+          <button class="nav-btn" data-tab="roles">
+            <span>Matriks 16 Role &amp; Aturan</span>
+            <span class="nav-count">16</span>
+          </button>
+          <button class="nav-btn" data-tab="preview">
+            <span>Visual Dashboard per Role</span>
+            <span class="nav-count">3 Mode</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-foot">
+        <div>Sumber Terverifikasi:</div>
+        <strong>middleware/auth.js</strong>
+        <strong>services/ticketService.js</strong>
+        <strong>services/mobileHrService.js</strong>
+        <strong>services/attendanceLeaveService.js</strong>
+        <strong>kov-absen-mobile/App.tsx</strong>
+      </div>
+    </aside>
+
+    <main class="main-wrap">
+      <div class="sheet">
+        <div class="sheet-topbar">
+          <h1 id="topTitle">Alur Data End-to-End Foot Worker</h1>
+          <span class="scope-pill">Internal KOV &amp; WHIMS · SQLite + Node/Express + Native iPad/Phone App</span>
+        </div>
+
+        <div class="content">
+          <div class="kpi-strip">
+            <div class="kpi-cell">
+              <div class="kpi-label">Role Sistem Aktif</div>
+              <div class="kpi-val">16</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Titik Node Data</div>
+              <div class="kpi-val">8</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Otoritas Override Absensi</div>
+              <div class="kpi-val">7 Role</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Viewport Native Supported</div>
+              <div class="kpi-val">Phone · iPad · Web</div>
+            </div>
+          </div>
+
+          <!-- TAB 1: INTERACTIVE FOOT WORKER FLOW -->
+          <section id="tab-flow" class="tab-panel active">
+            <div class="editorial-lead">
+              <h2>Peta Alur Data Pekerja Lapangan (Foot Worker)</h2>
+              <p>Klik node atau pilih skenario alur untuk memeriksa API endpoint, middleware guard, tabel SQLite, validasi lokasi GPS, dan notifikasi real-time.</p>
+            </div>
+
+            <div class="filter-row" id="flowFilterRow">
+              <button class="chip-btn active" data-flow="all">Semua Alur</button>
+              <button class="chip-btn" data-flow="selfie">Presensi Selfie &amp; GPS</button>
+              <button class="chip-btn" data-flow="machine">Mesin ZKTeco / Hikvision</button>
+              <button class="chip-btn" data-flow="izin">Ijin &amp; Terlambat</button>
+              <button class="chip-btn" data-flow="recap">Rekap Otomatis &amp; HR</button>
+              <button class="chip-btn" data-flow="ticket">Ticket &amp; Job Order</button>
+              <button class="chip-btn" data-flow="profile">Profil Karyawan Core</button>
+            </div>
+
+            <div class="flow-workspace">
+              <div class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">Grafik Interaktif Alur Sistem</span>
+                  <span class="diagram-hint">Klik salah satu kotak untuk inspeksi detail</span>
+                </div>
+
+                <svg class="flow-svg" viewBox="0 0 680 480" role="img" aria-label="Diagram Alur Data Internal KOV">
+                  <defs>
+                    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9A9488" />
+                    </marker>
+                    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1D5635" />
+                    </marker>
+                  </defs>
+
+                  <!-- Edges -->
+                  <path class="svg-edge" data-flows="selfie" d="M 190 58 L 250 112" />
+                  <path class="svg-edge" data-flows="machine" d="M 190 156 L 250 144" />
+                  <path class="svg-edge" data-flows="izin" d="M 190 256 L 250 236" />
+                  <path class="svg-edge" data-flows="ticket" d="M 190 356 L 250 356" />
+                  <path class="svg-edge" data-flows="profile" d="M 190 434 L 250 426" />
+
+                  <path class="svg-edge" data-flows="selfie,machine,izin,recap" d="M 430 132 L 490 132" />
+                  <path class="svg-edge" data-flows="izin,recap" d="M 430 236 L 490 158" />
+                  <path class="svg-edge" data-flows="selfie,izin,recap,ticket" d="M 430 256 L 490 292" />
+                  <path class="svg-edge" data-flows="ticket" d="M 430 356 L 490 318" />
+                  <path class="svg-edge" data-flows="profile,recap" d="M 430 422 L 575 182" />
+
+                  <!-- Column Labels -->
+                  <text x="20" y="18" font-size="11" font-weight="600" fill="#656B66">1. INPUT LAPANGAN</text>
+                  <text x="252" y="18" font-size="11" font-weight="600" fill="#656B66">2. SERVER &amp; SQLITE</text>
+                  <text x="492" y="18" font-size="11" font-weight="600" fill="#656B66">3. VERIFIKASI &amp; OUTPUT</text>
+
+                  <!-- Input Nodes -->
+                  <g class="svg-node selected" data-node="worker-selfie" data-flows="selfie">
+                    <rect x="20" y="30" width="170" height="72" />
+                    <text x="32" y="54" font-size="13" font-weight="600" fill="#1C201D">Selfie + GPS Live</text>
+                    <text x="32" y="72" font-size="11" fill="#555B56">App Native (HP / iPad) &amp; PWA</text>
+                    <text x="32" y="88" font-size="10.5" fill="#1D5635">Geofence KOV / WHIMS</text>
+                  </g>
+
+                  <g class="svg-node" data-node="worker-machine" data-flows="machine">
+                    <rect x="20" y="120" width="170" height="72" />
+                    <text x="32" y="144" font-size="13" font-weight="600" fill="#1C201D">Mesin Outlet</text>
+                    <text x="32" y="162" font-size="11" fill="#555B56">ZKTeco ADMS / Hikvision ISAPI</text>
+                    <text x="32" y="178" font-size="10.5" fill="#555B56">/iclock/cdata &amp; Direct Push</text>
+                  </g>
+
+                  <g class="svg-node" data-node="worker-izin" data-flows="izin">
+                    <rect x="20" y="210" width="170" height="72" />
+                    <text x="32" y="234" font-size="13" font-weight="600" fill="#1C201D">Ijin &amp; Terlambat</text>
+                    <text x="32" y="252" font-size="11" fill="#555B56">Sakit / Keluarga / Telat</text>
+                    <text x="32" y="268" font-size="10.5" fill="#92400E">Foto Bukti / Surat Dokter Wajib</text>
+                  </g>
+
+                  <g class="svg-node" data-node="worker-ticket" data-flows="ticket">
+                    <rect x="20" y="300" width="170" height="72" />
+                    <text x="32" y="324" font-size="13" font-weight="600" fill="#1C201D">Open Ticket / JO</text>
+                    <text x="32" y="342" font-size="11" fill="#555B56">Outlet rusak / gangguan IT</text>
+                    <text x="32" y="358" font-size="10.5" fill="#1F5688">Foto Awal &amp; Selesai Wajib</text>
+                  </g>
+
+                  <g class="svg-node" data-node="worker-profile" data-flows="profile">
+                    <rect x="20" y="390" width="170" height="72" />
+                    <text x="32" y="414" font-size="13" font-weight="600" fill="#1C201D">Profil Core Karyawan</text>
+                    <text x="32" y="432" font-size="11" fill="#555B56">No HP, Rekening, Tgl Lahir</text>
+                    <text x="32" y="448" font-size="10.5" fill="#1D5635">Sync ke HR Core Portal</text>
+                  </g>
+
+                  <!-- Core Storage / Processing Nodes -->
+                  <g class="svg-node" data-node="core-attendance" data-flows="selfie,machine,recap">
+                    <rect x="250" y="88" width="180" height="88" />
+                    <text x="262" y="114" font-size="13" font-weight="600" fill="#1C201D">Mesin Rekap Terpadu</text>
+                    <text x="262" y="132" font-size="11" fill="#555B56">selfie_attendance_logs +</text>
+                    <text x="262" y="148" font-size="11" fill="#555B56">attendance_logs + jadwal</text>
+                    <text x="262" y="164" font-size="10.5" fill="#1D5635">Auto Terlambat &amp; Lintas Hari</text>
+                  </g>
+
+                  <g class="svg-node" data-node="core-leave" data-flows="izin,recap">
+                    <rect x="250" y="196" width="180" height="78" />
+                    <text x="262" y="220" font-size="13" font-weight="600" fill="#1C201D">Izin &amp; Override Engine</text>
+                    <text x="262" y="238" font-size="11" fill="#555B56">attendance_permissions &amp;</text>
+                    <text x="262" y="254" font-size="11" fill="#555B56">attendance_recap_overrides</text>
+                  </g>
+
+                  <g class="svg-node" data-node="core-ticket" data-flows="ticket">
+                    <rect x="250" y="300" width="180" height="78" />
+                    <text x="262" y="324" font-size="13" font-weight="600" fill="#1C201D">Router Job Order</text>
+                    <text x="262" y="342" font-size="11" fill="#555B56">tickets (Open/Process/Closed)</text>
+                    <text x="262" y="358" font-size="11" fill="#555B56">Auto-route IT · Assign Engineer</text>
+                  </g>
+
+                  <g class="svg-node" data-node="core-hr" data-flows="profile,recap">
+                    <rect x="250" y="394" width="180" height="68" />
+                    <text x="262" y="418" font-size="13" font-weight="600" fill="#1C201D">Data Karyawan Core</text>
+                    <text x="262" y="436" font-size="11" fill="#555B56">attendance_employees &amp; users</text>
+                    <text x="262" y="451" font-size="10.5" fill="#1D5635">RBAC + Token Bearer</text>
+                  </g>
+
+                  <!-- Output / Validator Nodes -->
+                  <g class="svg-node" data-node="out-hrd" data-flows="selfie,machine,izin,recap,profile">
+                    <rect x="490" y="88" width="170" height="106" />
+                    <text x="502" y="114" font-size="13" font-weight="600" fill="#1C201D">Validasi HRD &amp; Mgr</text>
+                    <text x="502" y="132" font-size="11" fill="#555B56">ACC Ijin, Valid/Tolak Selfie,</text>
+                    <text x="502" y="148" font-size="11" fill="#555B56">Override Keterangan Rekap</text>
+                    <text x="502" y="166" font-size="10.5" fill="#1D5635">Export Excel / PDF + SSE</text>
+                  </g>
+
+                  <g class="svg-node" data-node="out-notify" data-flows="selfie,izin,ticket,recap">
+                    <rect x="490" y="250" width="170" height="96" />
+                    <text x="502" y="276" font-size="13" font-weight="600" fill="#1C201D">Push &amp; Live Stream</text>
+                    <text x="502" y="294" font-size="11" fill="#555B56">FCM Android + VAPID Web Push</text>
+                    <text x="502" y="310" font-size="11" fill="#555B56">+ /api/absensi/stream SSE</text>
+                    <text x="502" y="326" font-size="10.5" fill="#1F5688">+ ntfy / Email SMTP</text>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="inspector-card" id="nodeInspector"></div>
+            </div>
+          </section>
+
+          <!-- TAB 2: 16 ROLE MATRIX -->
+          <section id="tab-roles" class="tab-panel">
+            <div class="editorial-lead">
+              <h2>Aturan Hak Akses 16 Role Resmi Portal &amp; Aplikasi</h2>
+              <p>Seluruh otorisasi mengikuti <code>middleware/auth.js</code>, <code>services/mobileHrService.js</code>, <code>services/ticketService.js</code>, dan <code>views/partials/sidebar.ejs</code>.</p>
+            </div>
+
+            <div class="filter-row">
+              <input type="search" class="search-input" id="roleSearch" placeholder="Cari nama role, route home, atau modul..." />
+              <button class="chip-btn active" data-rgroup="all">Semua (16)</button>
+              <button class="chip-btn" data-rgroup="mgmt">Manajemen &amp; HR</button>
+              <button class="chip-btn" data-rgroup="ops">Operasional &amp; Outlet</button>
+              <button class="chip-btn" data-rgroup="tech">Engineer &amp; IT</button>
+              <button class="chip-btn" data-rgroup="staff">Karyawan &amp; Reviewer</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width: 14%">Role &amp; Label</th>
+                    <th style="width: 14%">Home URL (ROLE_HOME)</th>
+                    <th style="width: 24%">Tab Aplikasi Native</th>
+                    <th style="width: 24%">Modul Web Portal</th>
+                    <th style="width: 24%">Aturan Khusus &amp; Guard</th>
+                  </tr>
+                </thead>
+                <tbody id="roleTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- TAB 3: VISUAL DASHBOARD PER ROLE -->
+          <section id="tab-preview" class="tab-panel">
+            <div class="editorial-lead">
+              <h2>Simulasi Visual Dashboard Berdasarkan Role</h2>
+              <p>Pilih role di sebelah kiri dan beralih antara tampilan Tablet/iPad, HP Native, atau Web Portal untuk melihat menu dan widget yang tampil.</p>
+            </div>
+
+            <div class="sim-grid">
+              <div class="role-picker" id="rolePickerList"></div>
+              <div class="sim-stage" id="simStage"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const FLOW_NODES = {
+      'worker-selfie': {
+        kicker: 'INPUT LAPANGAN · MOBILE NATIVE & PWA',
+        title: 'Presensi Selfie + GPS Live Watch',
+        desc: 'Karyawan melakukan Check-In / Check-Out disertai foto selfie ber-watermark waktu WIB, koordinat GPS presisi tinggi, dan pencocokan radius outlet KOV & WHIMS.',
+        endpoints: [
+          'POST /api/mobile/absen-selfie/submit',
+          'POST /api/absen-selfie/submit (Web Session)',
+          'GET /api/mobile/absen-selfie/detect-location'
+        ],
+        tables: ['selfie_attendance_logs', 'attendance_employees', 'companies'],
+        guards: [
+          'Semua pengguna terautentikasi dapat absen selfie.',
+          'Jika users.can_edit_selfie = 0, nama, outlet, tanggal, jam, dan lokasi dikunci otomatis ke GPS + server WIB.',
+          'Distance >= radius outlet ditandai within_radius = 0 (Luar Radius) untuk diperiksa HRD/Manager.'
+        ],
+        outputs: [
+          'Status awal validation_status = Pending agar bisa divalidasi Valid/Ditolak.',
+          'Terhubung ke Rekap Otomatis (/admin/absensi & HR Hub Mobile).'
+        ]
+      },
+      'worker-machine': {
+        kicker: 'INPUT MESIN OUTLET · ADMS & ISAPI',
+        title: 'Mesin Absen ZKTeco & Hikvision',
+        desc: 'Tap sidik jari/wajah di mesin outlet masuk via Direct Push ADMS (/iclock/cdata), push Hikvision ISAPI, atau sinkronisasi manual/terjadwal.',
+        endpoints: [
+          'GET & POST /iclock/cdata (ZKTeco ADMS Direct Push)',
+          'POST /api/absensi/hikvision/push/:slug',
+          'POST /api/absensi/sync-all & /api/absensi/device/:id/sync'
+        ],
+        tables: ['attendance_devices', 'attendance_logs', 'attendance_device_pins'],
+        guards: [
+          'Endpoint /iclock/cdata dibatasi devicePushLimiter dan verifikasi Serial Number / slug alat.',
+          'Pemetaan PIN mesin <-> karyawan (attendance_employees & attendance_device_pins) menyatukan log mesin dan data HR.'
+        ],
+        outputs: [
+          'Data tap mentah masuk attendance_logs.',
+          'Sinkron real-time ke tabel Rekap Otomatis & Monitor Tim HR Hub.'
+        ]
+      },
+      'worker-izin': {
+        kicker: 'INPUT KARYAWAN · IJIN & TERLAMBAT',
+        title: 'Pengajuan Ijin & Keterangan Terlambat + Foto',
+        desc: 'Karyawan mengajukan Sakit (wajib foto surat dokter), Acara Keluarga, Terlambat (disertai estimasi jam tiba), atau Keperluan Lain.',
+        endpoints: [
+          'POST /api/mobile/absensi/izin (Bearer Mobile)',
+          'POST /api/absensi/izin (Web /absensi/izin)',
+          'GET /api/absensi/izin/photo/:filename'
+        ],
+        tables: ['attendance_permissions', 'attendance_recap_overrides'],
+        guards: [
+          'Dokumen foto wajib dilampirkan (dokumen_foto Base64 di mobile atau multipart uploadIzinDoc max 8MB di web).',
+          'Persetujuan (ACC/Tolak) dibatasi ketat oleh ATTENDANCE_REMARK_MANAGER_ROLES (superadmin, hr, admin, manager, manager_me, general_manager, admin_lv2).'
+        ],
+        outputs: [
+          'Notifikasi push + SSE dikirim ke HRD & Manager saat pengajuan baru masuk.',
+          'Ketika disetujui (Disetujui), keterangan hari tersebut otomatis berubah di Rekap Absensi Otomatis.'
+        ]
+      },
+      'worker-ticket': {
+        kicker: 'INPUT OUTLET · SERVICE DESK',
+        title: 'Open Ticket Perbaikan & Gangguan Outlet',
+        desc: 'Kepala outlet, leader, operasional, FAT, atau manajemen melaporkan perangkat outlet / masalah IT beserta foto kondisi awal wajib.',
+        endpoints: [
+          'GET /api/mobile/tickets/bootstrap',
+          'POST /api/mobile/tickets/create',
+          'POST /api/tickets/create (Web /admin/tickets)'
+        ],
+        tables: ['tickets', 'users'],
+        guards: [
+          'Hanya TICKET_OPENER_ROLES (atau divisi/jabatan Head/Leader/SPV/Ops/HR/FAT) yang dapat membuka ticket.',
+          'Target divisi IT otomatis diarahkan ke akun role it; target Engineer masuk antrean assign Manager.'
+        ],
+        outputs: [
+          'Menyimpan foto_awal ke storage/tickets/ dan memicu FCM + Web Push + Email SMTP + ntfy.'
+        ]
+      },
+      'worker-profile': {
+        kicker: 'INPUT KARYAWAN · DATA CORE',
+        title: 'Pembaruan Profil & Rekening Payroll',
+        desc: 'Karyawan mengisi dan memperbarui No. HP, Email, Tanggal Lahir, NIK, Bank & Nomor Rekening, serta Alamat langsung dari HP atau /karyawan.',
+        endpoints: [
+          'GET /api/mobile/profile',
+          'POST /api/mobile/profile/update & PUT /api/mobile/profile',
+          'POST /api/karyawan/profile/update (Web Portal /karyawan)'
+        ],
+        tables: ['attendance_employees', 'users'],
+        guards: [
+          'Karyawan hanya bisa mengubah profil miliknya sendiri (cocokkan employee_id / employee_no / nama).',
+          'Audit stamp profile_updated_at langsung tercatat dan dibaca HR Hub untuk metrik Core Lengkap.'
+        ],
+        outputs: [
+          'Data Core di /admin/karyawan & HR Hub Mobile (tab Karyawan) langsung terbarui tanpa input ulang HRD.'
+        ]
+      },
+      'core-attendance': {
+        kicker: 'MESIN KALKULASI · SERVER NODE',
+        title: 'Mesin Rekap Absensi Otomatis Terpadu',
+        desc: 'Menggabungkan jadwal shift karyawan (working_hours + employee_schedules), log mesin outlet, absen selfie mobile, pengajuan ijin, serta override manual.',
+        endpoints: [
+          'GET /api/absensi/recap (Web /admin/absensi)',
+          'GET /api/mobile/hr/absensi/recap',
+          'GET /api/absensi/export/excel & /api/absensi/export/pdf'
+        ],
+        tables: ['working_hours', 'employee_schedules', 'attendance_logs', 'selfie_attendance_logs'],
+        guards: [
+          'Mendukung perhitungan shift lintas hari (+1 hari pada Check-Out) dan deteksi keterlambatan menit.',
+          'Akses lihat layar web diatur requireAttendanceAuth (10 role berwenang).'
+        ],
+        outputs: [
+          'Status otomatis: Tepat Waktu, Toleransi, Terlambat (X menit), Izin Terlambat, Sakit, Izin, Alpa, atau Override HRD.',
+          'Filter fleksibel: Harian, Mingguan, Bulanan, per Karyawan, per Outlet, atau per Divisi.'
+        ]
+      },
+      'core-leave': {
+        kicker: 'MESIN PERSETUJUAN & OVERRIDE KETERANGAN',
+        title: 'Approval Ijin & Override Keterangan',
+        desc: 'Lapisan otorisasi khusus HRD, Manager, dan Super Admin untuk meninjau dokumen ijin, memvalidasi foto selfie luar radius, dan mengubah keterangan absen.',
+        endpoints: [
+          'POST /api/mobile/hr/absensi/izin/:id/review',
+          'POST /api/mobile/hr/absensi/selfie/:id/validate',
+          'POST /api/mobile/hr/absensi/keterangan'
+        ],
+        tables: ['attendance_permissions', 'attendance_recap_overrides', 'selfie_attendance_logs'],
+        guards: [
+          'Dikunci ketat dengan middleware requireAttendanceRemarkManager / requireMobileRemarkManager.',
+          'Role Operasional, Engineer, IT, Karyawan dapat melihat ijin miliknya sendiri tetapi diblokir 403 saat mencoba ACC/override.'
+        ],
+        outputs: [
+          'Memperbarui status_masuk pada rekap dan mengirim push balik (izin_reviewed / selfie_validated / attendance_remark_updated) ke karyawan.'
+        ]
+      },
+      'core-ticket': {
+        kicker: 'WORKFLOW TEKNISI · JOB ORDER',
+        title: 'Router & Siklus Job Order (Open → On Process → Closed)',
+        desc: 'Manager Operasional / Manager ME / GM / Super Admin menentukan teknisi Engineer (manual atau Auto Active Engineer), lalu teknisi mengerjakan & menutup ticket.',
+        endpoints: [
+          'POST /api/mobile/tickets/:id/assign (TICKET_MANAGER_ROLES)',
+          'POST /api/mobile/tickets/:id/start (Engineer / IT)',
+          'POST /api/mobile/tickets/:id/close (Wajib foto penyelesaian)'
+        ],
+        tables: ['tickets', 'users'],
+        guards: [
+          'Only role engineer / it yang berhak memulai & menutup JO dengan foto_penyelesaian wajib.',
+          'Manajemen role it dibatasi tepat 1 akun aktif di seluruh sistem (routes/users.js).'
+        ],
+        outputs: [
+          'Push notification instan ke teknisi terpilih saat JO ditugaskan atau ticket baru Urgent masuk.'
+        ]
+      },
+      'core-hr': {
+        kicker: 'MASTER DATA · HR CORE & RBAC',
+        title: 'Direktori Karyawan & Manajemen Akun',
+        desc: 'Sumber kebenaran identitas karyawan, PIN mesin absen, dan otorisasi akun login. HRD dapat mengajukan akun karyawan baru yang di-ACC oleh Super Admin / Admin Lv 2.',
+        endpoints: [
+          'GET /api/mobile/hr/employees & /employees/:id',
+          'POST /api/mobile/hr/account-requests',
+          'POST /api/mobile/hr/account-requests/:id/approve & /admin/users'
+        ],
+        tables: ['attendance_employees', 'users', 'mobile_tokens'],
+        guards: [
+          'ACC/Reject pengajuan akun dibatasi tepat untuk superadmin & admin_lv2 (ACCOUNT_APPROVER_ROLES).',
+          'Akun berstatus pending ditolak login sampai disetujui Super Admin / Admin Lv 2.'
+        ],
+        outputs: [
+          'Menautkan portal_user <-> attendance_employees (employee_id & employee_no) agar riwayat absen dan profil core menyatu.'
+        ]
+      },
+      'out-hrd': {
+        kicker: 'OUTPUT DASHBOARD · KEPUTUSAN MANAJEMEN',
+        title: 'Validasi HRD, Laporan & Ekspor Excel/PDF',
+        desc: 'HRD, Manager, dan Super Admin memonitor pulse kehadiran outlet, memvalidasi selfie luar radius, menyetujui surat dokter/izin, dan mengekspor laporan bulanan/outlet.',
+        endpoints: [
+          'GET /api/absensi/export/excel & /api/absensi/export/pdf',
+          'GET /api/mobile/hr/overview',
+          'GET /api/mobile/hr/attendance-monitor'
+        ],
+        tables: ['selfie_attendance_logs', 'attendance_permissions', 'attendance_recap_overrides', 'hr_memos'],
+        guards: [
+          'Filter outlet terpusat di HR Hub Mobile & /admin/absensi Web Portal.',
+          'Tombol Quick WhatsApp / Telepon langsung ke karyawan yang belum absen.'
+        ],
+        outputs: [
+          'Dokumen PDF & Excel siap audit payroll lengkap dengan keterangan terlambat, ijin, sakit, dan catatan validator.'
+        ]
+      },
+      'out-notify': {
+        kicker: 'REAL-TIME ENGINE · PUSH & SSE',
+        title: 'Pengiriman Notifikasi Multi-Channel',
+        desc: 'Setiap event penting (selfie baru, pengajuan ijin, validasi HRD, ticket baru, dan assignment JO) dikirim secara real-time bahkan saat app ditutup (Android FCM & PWA Web Push).',
+        endpoints: [
+          'POST /api/mobile/notifications/register-token (FCM / Expo)',
+          'POST /api/mobile/notifications/register-web-push (VAPID)',
+          'GET /api/absensi/stream (Server-Sent Events Real-Time)'
+        ],
+        tables: ['mobile_push_tokens', 'web_push_subscriptions', 'push_delivery_logs'],
+        guards: [
+          'Mencatat status delivered vs skipped pada push_delivery_logs.',
+          'Web browser di /absensi langsung reload rekap tanpa F5 via EventSource /api/absensi/stream.'
+        ],
+        outputs: [
+          'FCM HTTP v1 untuk APK Android, VAPID Service Worker untuk Safari/Chrome PWA, dan polling latar 15 menit sebagai cadangan.'
+        ]
+      }
+    };
+
+    const ROLES_DATA = [
+      {
+        role: 'superadmin', label: 'Super Admin', group: 'mgmt', home: '/admin',
+        mobileTabs: ['Absen', 'Riwayat', 'HR Hub', 'Ticket', 'Akun'],
+        webModules: ['Rekrutmen (/admin)', 'Alat & Data Absen (/admin/absensi)', 'Karyawan & Jadwal (/admin/karyawan)', 'Portal Karyawan (/karyawan)', 'Reviewer (/reviewer)', 'Operasional, PO, ST, LPJ', 'IT & Belanja IT', 'Monitoring CCTV', 'Master Outlet (/admin/companies)', 'Kelola Akun RBAC (/admin/users)', 'Mail Server', 'Ticket & JO'],
+        rules: [
+          'Otoritas tertinggi penuh pada seluruh sistem.',
+          'Satu-satunya role yang dapat mengubah Kebijakan Selfie global (/api/absen-selfie/settings) via requireExactSuperAdmin.',
+          'Satu-satunya yang dapat menghapus user (/admin/users/delete) dan PO.',
+          'ACC pengajuan akun baru + Override keterangan absen + Validasi selfie + Kelola JO Engineer.'
+        ]
+      },
+      {
+        role: 'admin_lv2', label: 'Admin Lv 2', group: 'mgmt', home: '/admin',
+        mobileTabs: ['Absen', 'Riwayat', 'HR Hub', 'Ticket', 'Akun'],
+        webModules: ['Alat & Data Absen (/admin/absensi)', 'Operasional Sidebar (lihat catatan)', 'Ticket & JO (/admin/tickets)', 'Kelola Akun RBAC (/admin/users)', 'Mail Server'],
+        rules: [
+          'Berhak menyetujui/menolak akun baru (requireAccountApprover).',
+          'Berhak mengakses HR Hub mobile, override keterangan absen, validasi selfie, dan atur JO Engineer.',
+          'Catatan kode: pada backend, /admin & /admin/operasional dibatasi requireHRAuth/requireOperasionalAuth walaupun menu muncul di sidebar.'
+        ]
+      },
+      {
+        role: 'hr', label: 'Admin HR / HRD', group: 'mgmt', home: '/admin',
+        mobileTabs: ['Absen', 'Riwayat', 'HR Hub', 'Ticket', 'Akun'],
+        webModules: ['Direktori Kandidat (/admin)', 'Evaluasi Divisi (/reviewer)', 'Alat & Data Absen (/admin/absensi)', 'Data & Jadwal Karyawan (/admin/karyawan)', 'Ijin & Terlambat', 'Ticket & JO'],
+        rules: [
+          'Mengelola penuh rekrutmen, jadwal kerja karyawan, dan rekap absensi otomatis.',
+          'Berhak ACC/Tolak ijin karyawan, validasi selfie, override keterangan absensi, dan buat memo HRD.',
+          'Boleh mengajukan pembuatan akun karyawan di HR Hub, tetapi akun berstatus pending menunggu ACC Super Admin / Admin Lv 2.',
+          'Boleh membuka Ticket gangguan outlet/IT, namun tidak menugaskan JO Engineer.'
+        ]
+      },
+      {
+        role: 'admin', label: 'Admin', group: 'mgmt', home: '/admin',
+        mobileTabs: ['Absen', 'Riwayat', 'HR Hub', 'Ticket', 'Akun'],
+        webModules: ['Direktori Kandidat (/admin)', 'Evaluasi Divisi (/reviewer)', 'Alat & Data Absen (/admin/absensi)', 'Data & Jadwal Karyawan (/admin/karyawan)', 'Ijin & Terlambat', 'Ticket & JO'],
+        rules: [
+          'Hak setara Admin HR untuk modul HR, rekrutmen, karyawan, absensi, dan open ticket.',
+          'Penambahan akun baru dari mobile tetap masuk antrean ACC Super Admin / Admin Lv 2.'
+        ]
+      },
+      {
+        role: 'manager', label: 'Manager', group: 'mgmt', home: '/admin/absensi',
+        mobileTabs: ['Absen', 'Riwayat', 'HR Hub', 'Akun'],
+        webModules: ['Alat & Data Absen (/admin/absensi)', 'Absen Selfie & GPS (/absen-selfie)', 'Ijin & Terlambat (/absensi/izin)'],
+        rules: [
+          'Diarahkan langsung ke Rekap & Alat Absensi (/admin/absensi).',
+          'Masuk ATTENDANCE_REMARK_MANAGER_ROLES & HR_ACCESS_ROLES: berhak monitor tim, ACC ijin, validasi selfie, dan override keterangan absensi.',
+          'Catatan: akses Ticket muncul jika jabatan/divisi memuat kata kunci Manager/Head/Leader/Manager ME.'
+        ]
+      },
+      {
+        role: 'general_manager', label: 'General Manager', group: 'mgmt', home: '/admin/tickets',
+        mobileTabs: ['Absen', 'Riwayat', 'HR Hub', 'Ticket', 'Akun'],
+        webModules: ['Alat & Data Absen (/admin/absensi)', 'Ticket & JO (/admin/tickets)', 'Absen Selfie & GPS', 'Ijin & Terlambat'],
+        rules: [
+          'Memiliki gabungan hak HR Hub (monitoring & ACC ijin/remark absen) PLUS hak Manajemen Ticket (buka ticket & atur JO Engineer).',
+          'Tidak memiliki akses ke modul HR Rekrutmen (/admin) maupun Belanja IT.'
+        ]
+      },
+      {
+        role: 'manager_me', label: 'Manager ME', group: 'mgmt', home: '/admin/tickets',
+        mobileTabs: ['Absen', 'Riwayat', 'HR Hub', 'Ticket', 'Akun'],
+        webModules: ['Alat & Data Absen (/admin/absensi)', 'Ticket & JO (/admin/tickets)', 'Absen Selfie & GPS', 'Ijin & Terlambat'],
+        rules: [
+          'Penanggung jawab Service Desk Engineering & operasional teknis.',
+          'Masuk TICKET_MANAGER_ROLES (atur/assign JO ke Engineer) dan ATTENDANCE_REMARK_MANAGER_ROLES + HR_ACCESS_ROLES.'
+        ]
+      },
+      {
+        role: 'operasional', label: 'Operasional', group: 'ops', home: '/admin/operasional',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Ticket', 'Akun'],
+        webModules: ['Alat & Data Absen (/admin/absensi)', 'Berita Acara, PO, Surat Tugas, LPJ', 'Monitoring CCTV', 'Ticket & JO (/admin/tickets)'],
+        rules: [
+          'Mengelola administrasi outlet (BA, PO, Surat Tugas, LPJ), CCTV outlet, serta melihat data absensi.',
+          'Masuk TICKET_OPENER & TICKET_MANAGER: dapat membuka ticket baru dan menugaskan JO Engineer.',
+          'Dilarang mengubah/override keterangan rekap absensi atau ACC ijin (khusus HR/Manager).'
+        ]
+      },
+      {
+        role: 'admin_operasional', label: 'Admin Operasional', group: 'ops', home: '/admin/operasional',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Ticket', 'Akun'],
+        webModules: ['Alat & Data Absen (/admin/absensi)', 'Berita Acara, PO, Surat Tugas, LPJ', 'Monitoring CCTV', 'Ticket & JO (/admin/tickets)'],
+        rules: [
+          'Hak operasional lapangan, PO, Surat Tugas, LPJ, CCTV, lihat rekap absensi, serta membuka dan menugaskan JO ticket Engineer.',
+          'Pengajuan ijin dilakukan dari tab Ijin pada aplikasi.'
+        ]
+      },
+      {
+        role: 'head', label: 'Head Divisi / Outlet', group: 'ops', home: '/admin/tickets',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Ticket', 'Akun'],
+        webModules: ['Ticket & JO (/admin/tickets)', 'Absen Selfie & GPS (/absen-selfie)', 'Ijin & Terlambat (/absensi/izin)'],
+        rules: [
+          'Masuk TICKET_OPENER_ROLES untuk membuka ticket perbaikan/gangguan dari outlet.',
+          'Jika jabatan berisi Manager ME / Manager Operasional di profil, otomatis mendapat hak Assign JO.',
+          'Tidak mengakses modul rekap tim HR maupun belanja IT.'
+        ]
+      },
+      {
+        role: 'leader', label: 'Leader Outlet / Shift', group: 'ops', home: '/admin/tickets',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Ticket', 'Akun'],
+        webModules: ['Ticket & JO (/admin/tickets)', 'Absen Selfie & GPS (/absen-selfie)', 'Ijin & Terlambat (/absensi/izin)'],
+        rules: [
+          'Berhak membuka Ticket gangguan outlet dengan foto awal + melapor ijin/terlambat dan absen selfie.',
+          'Tidak mengakses HR Hub maupun ACC ijin.'
+        ]
+      },
+      {
+        role: 'fat', label: 'FAT (Finance Accounting Tax)', group: 'ops', home: '/admin/tickets',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Ticket', 'Akun'],
+        webModules: ['Ticket & JO (/admin/tickets)', 'Absen Selfie & GPS (/absen-selfie)', 'Ijin & Terlambat (/absensi/izin)'],
+        rules: [
+          'Masuk TICKET_OPENER_ROLES (dapat membuka laporan gangguan/kebutuhan perbaikan ke IT atau Engineer).',
+          'Mengakses presensi pribadi dan pengajuan ijin.'
+        ]
+      },
+      {
+        role: 'engineer', label: 'Engineer / Teknisi', group: 'tech', home: '/admin/tickets',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Ticket', 'Akun'],
+        webModules: ['Ticket & JO (/admin/tickets)', 'Absen Selfie & GPS (/absen-selfie)', 'Ijin & Terlambat (/absensi/izin)'],
+        rules: [
+          'Masuk TICKET_HANDLER_ROLES: melihat daftar Job Order Engineer, menekan "Kerjakan" (On Process), dan wajib melampirkan foto penyelesaian saat menutup JO (Closed).',
+          'Tidak dapat membuat ticket sendiri kecuali jabatan memuat SPV/Head/Manager.'
+        ]
+      },
+      {
+        role: 'it', label: 'Staff IT', group: 'tech', home: '/admin/it',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Ticket', 'Akun'],
+        webModules: ['Rekap Belanja IT (/admin/it)', 'Monitoring CCTV (/admin/cctv)', 'Alat & Data Absen (/admin/absensi)', 'Ticket & JO (/admin/tickets)'],
+        rules: [
+          'ATURAN KETAT (routes/users.js): Hanya diperbolehkan TEPAT 1 AKUN dengan role "it" di seluruh sistem.',
+          'Semua ticket bertarget divisi "IT" otomatis diarahkan ke akun IT.',
+          'Pada aplikasi mobile, dapat mengedit URL Server di menu Akun & mengeksekusi penutupan Ticket IT dengan foto.'
+        ]
+      },
+      {
+        role: 'karyawan', label: 'Karyawan', group: 'staff', home: '/karyawan',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Akun'],
+        webModules: ['Portal Karyawan (/karyawan)', 'Absen Selfie & GPS (/absen-selfie)', 'Ijin & Terlambat (/absensi/izin)'],
+        rules: [
+          'Self-service penuh: absen selfie dengan deteksi radius GPS otomatis (lokasi & waktu terkunci kecuali can_edit_selfie = 1).',
+          'Pengajuan Sakit/Izin/Terlambat + foto bukti, serta update Profil Core (No. HP, Rekening, Tanggal Lahir, Alamat) yang sinkron ke HR Core.',
+          'Catatan: jika divisi/jabatan berisi Head/Leader/SPV/IT/Engineer, tab Ticket otomatis muncul dinamis.'
+        ]
+      },
+      {
+        role: 'user', label: 'Reviewer Divisi', group: 'staff', home: '/reviewer',
+        mobileTabs: ['Absen', 'Ijin', 'Riwayat', 'Akun'],
+        webModules: ['Evaluasi Divisi (/reviewer)', 'Absen Selfie & GPS (/absen-selfie)', 'Ijin & Terlambat (/absensi/izin)'],
+        rules: [
+          'Mengevaluasi kandidat pelamar pada divisi yang tercantum di kolom users.reviewer_divisions.',
+          'Tidak mengakses Direktori Kandidat global maupun Rekap Absensi perusahaan.'
+        ]
+      }
+    ];
+
+    /* 1. Navigation Switcher */
+    const TAB_TITLES = {
+      flow: 'Alur Data End-to-End Foot Worker',
+      roles: 'Matriks Hak Akses 16 Role & Aturan',
+      preview: 'Simulasi Visual Dashboard per Role'
+    };
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.tab;
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('tab-' + key).classList.add('active');
+        document.getElementById('topTitle').textContent = TAB_TITLES[key];
+      });
+    });
+
+    /* 2. Flow Inspector */
+    let selectedNodeId = 'worker-selfie';
+    let selectedFlow = 'all';
+
+    function renderInspector(nodeId) {
+      const n = FLOW_NODES[nodeId];
+      if (!n) return;
+      const el = document.getElementById('nodeInspector');
+      el.innerHTML = `
+        <div class="insp-kicker">${n.kicker}</div>
+        <h3 class="insp-title">${n.title}</h3>
+        <p class="insp-desc">${n.desc}</p>
+        <div class="insp-block">
+          <h4>Endpoint API Aktual</h4>
+          <ul class="insp-list">${n.endpoints.map(e => `<li><code>${e}</code></li>`).join('')}</ul>
+        </div>
+        <div class="insp-block">
+          <h4>Tabel SQLite Terkait</h4>
+          <div class="badge-row">${n.tables.map(t => `<span class="pill green">${t}</span>`).join('')}</div>
+        </div>
+        <div class="insp-block">
+          <h4>Aturan Validasi &amp; Guard</h4>
+          <ul class="insp-list">${n.guards.map(g => `<li>${g}</li>`).join('')}</ul>
+        </div>
+        <div class="insp-block">
+          <h4>Dampak &amp; Sinkronisasi Output</h4>
+          <ul class="insp-list">${n.outputs.map(o => `<li>${o}</li>`).join('')}</ul>
+        </div>
+      `;
+    }
+
+    function applyFlowFilter() {
+      document.querySelectorAll('.svg-node').forEach(node => {
+        const nodeId = node.dataset.node;
+        const flows = (node.dataset.flows || '').split(',');
+        node.classList.toggle('selected', nodeId === selectedNodeId);
+        const match = selectedFlow === 'all' || flows.includes(selectedFlow);
+        node.classList.toggle('dimmed', !match);
+      });
+      document.querySelectorAll('.svg-edge').forEach(edge => {
+        const flows = (edge.dataset.flows || '').split(',');
+        const match = selectedFlow !== 'all' && flows.includes(selectedFlow);
+        edge.classList.toggle('highlight', match);
+        edge.classList.toggle('dimmed', selectedFlow !== 'all' && !match);
+      });
+    }
+
+    document.querySelectorAll('.svg-node').forEach(node => {
+      node.addEventListener('click', () => {
+        selectedNodeId = node.dataset.node;
+        applyFlowFilter();
+        renderInspector(selectedNodeId);
+      });
+    });
+
+    document.querySelectorAll('#flowFilterRow .chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#flowFilterRow .chip-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedFlow = btn.dataset.flow;
+        applyFlowFilter();
+      });
+    });
+
+    renderInspector(selectedNodeId);
+    applyFlowFilter();
+
+    /* 3. Role Matrix Table */
+    let activeRoleGroup = 'all';
+    const roleSearchEl = document.getElementById('roleSearch');
+
+    function renderRoleTable() {
+      const q = (roleSearchEl.value || '').toLowerCase().trim();
+      const filtered = ROLES_DATA.filter(r => {
+        if (activeRoleGroup !== 'all' && r.group !== activeRoleGroup) return false;
+        if (!q) return true;
+        const blob = `${r.role} ${r.label} ${r.home} ${r.mobileTabs.join(' ')} ${r.webModules.join(' ')} ${r.rules.join(' ')}`.toLowerCase();
+        return blob.includes(q);
+      });
+
+      const tbody = document.getElementById('roleTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--ink-muted);padding:24px;">Tidak ada role yang cocok dengan pencarian tersebut.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>
+            <strong>${r.label}</strong><br/>
+            <code>${r.role}</code>
+          </td>
+          <td><code>${r.home}</code></td>
+          <td>
+            <div class="badge-row">
+              ${r.mobileTabs.map(t => `<span class="pill ${t === 'HR Hub' ? 'green' : t === 'Ticket' ? 'info' : ''}">${t}</span>`).join('')}
+            </div>
+          </td>
+          <td>
+            <ul class="insp-list" style="padding-left:14px">
+              ${r.webModules.map(m => `<li>${m}</li>`).join('')}
+            </ul>
+          </td>
+          <td>
+            <ul class="insp-list" style="padding-left:14px">
+              ${r.rules.map(rule => `<li>${rule}</li>`).join('')}
+            </ul>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    roleSearchEl.addEventListener('input', renderRoleTable);
+    document.querySelectorAll('[data-rgroup]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-rgroup]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeRoleGroup = btn.dataset.rgroup;
+        renderRoleTable();
+      });
+    });
+    renderRoleTable();
+
+    /* 4. Interactive Visual Dashboard Simulator */
+    let simRole = 'superadmin';
+    let simDevice = 'tablet';
+
+    function getRoleWidgets(r) {
+      const hasHR = r.mobileTabs.includes('HR Hub');
+      const hasTicket = r.mobileTabs.includes('Ticket');
+      const canRemark = ['superadmin', 'hr', 'admin', 'manager', 'manager_me', 'general_manager', 'admin_lv2'].includes(r.role);
+      const canApproveAcc = ['superadmin', 'admin_lv2'].includes(r.role);
+      const canHandleTicket = ['engineer', 'it'].includes(r.role);
+      const canAssignJo = ['superadmin', 'admin_lv2', 'manager_me', 'general_manager', 'operasional', 'admin_operasional'].includes(r.role);
+
+      const widgets = [
+        {
+          title: 'Presensi Selfie & GPS Live',
+          sub: r.role === 'superadmin' ? 'Check-In/Out + Aturan Edit Selfie Global' : 'Check-In/Out dengan Verifikasi Radius Outlet'
+        },
+        {
+          title: hasHR ? 'Ringkasan Kehadiran & Outlet' : 'Riwayat & Ijin + Foto Bukti',
+          sub: hasHR
+            ? 'Hadir vs Terjadwal, Terlambat, Mesin Online/Offline'
+            : 'Ajukan Sakit/Terlambat wajib foto surat dokter & lacak status ACC'
+        }
+      ];
+
+      if (canRemark) {
+        widgets.push({
+          title: 'Validasi Selfie & Override Rekap',
+          sub: 'ACC/Tolak ijin karyawan, validasi selfie luar radius, ubah keterangan rekap'
+        });
+      }
+      if (canApproveAcc) {
+        widgets.push({
+          title: 'Approval Akun & Master RBAC',
+          sub: 'Setujui atau tolak pendaftaran akun baru dari karyawan / pengajuan HRD'
+        });
+      } else if (hasHR) {
+        widgets.push({
+          title: 'Direktori Karyawan & Ajuan Akun',
+          sub: 'Monitor data core lengkap/kurang & ajukan akun (ACC oleh Super Admin)'
+        });
+      }
+      if (hasTicket) {
+        widgets.push({
+          title: canHandleTicket ? 'Job Order Teknisi / IT' : canAssignJo ? 'Manajemen Service Desk & JO' : 'Buka Ticket Kerusakan Outlet',
+          sub: canHandleTicket
+            ? 'Terima JO aktif, mulai Kerjakan & Close dengan foto penyelesaian wajib'
+            : canAssignJo
+            ? 'Buat ticket baru & pilih Engineer penanggung jawab JO (Manual/Auto)'
+            : 'Lapor kerusakan mesin / perangkat outlet dengan foto awal'
+        });
+      }
+      if (['operasional', 'admin_operasional', 'superadmin'].includes(r.role)) {
+        widgets.push({
+          title: 'Dokumen Operasional & CCTV',
+          sub: 'Berita Acara, Purchase Order, Surat Tugas, LPJ & Monitoring Hik-Connect'
+        });
+      }
+      if (r.role === 'user') {
+        widgets.push({
+          title: 'Evaluasi Kandidat Divisi',
+          sub: 'Review & nilai pelamar sesuai cakupan users.reviewer_divisions'
+        });
+      }
+      widgets.push({
+        title: 'Profil & Rekening Payroll',
+        sub: 'Sinkronisasi No HP, Email, Tgl Lahir, Bank & Rekening ke Data Karyawan Core'
+      });
+      return widgets;
+    }
+
+    function renderRolePicker() {
+      const wrap = document.getElementById('rolePickerList');
+      wrap.innerHTML = ROLES_DATA.map(r => `
+        <button class="role-pick-btn ${r.role === simRole ? 'active' : ''}" data-pick="${r.role}">
+          <span class="role-pick-name">${r.label}</span>
+          <span class="role-pick-code">${r.role}</span>
+        </button>
+      `).join('');
+
+      wrap.querySelectorAll('[data-pick]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          simRole = btn.dataset.pick;
+          renderRolePicker();
+          renderSimulator();
+        });
+      });
+    }
+
+    function renderSimulator() {
+      const r = ROLES_DATA.find(x => x.role === simRole) || ROLES_DATA[0];
+      const widgets = getRoleWidgets(r);
+      const stage = document.getElementById('simStage');
+
+      const allMobileTabs = ['Absen', 'Ijin', 'Riwayat', 'HR Hub', 'Ticket', 'Akun'];
+
+      let canvasHtml = '';
+      if (simDevice === 'phone') {
+        canvasHtml = `
+          <div class="wireframe-frame">
+            <div class="wire-phone">
+              <div style="padding:10px 14px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:13px;">Internal KOV · ${r.label}</strong>
+                <span class="pill green" style="font-size:10px;">HP View</span>
+              </div>
+              <div style="padding:14px;display:grid;gap:10px;">
+                <p class="wire-greeting">Selamat Pagi, ${r.label}.</p>
+                <div style="display:grid;gap:8px;">
+                  ${widgets.slice(0, 4).map(w => `
+                    <div class="wire-box">
+                      <div class="wire-box-title">${w.title}</div>
+                      <div class="wire-box-sub">${w.sub}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="wire-phone-bar">
+                ${r.mobileTabs.map((t, i) => `<div class="wire-phone-tab ${i === 0 ? 'active' : ''}">${t}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (simDevice === 'tablet') {
+        canvasHtml = `
+          <div class="wireframe-frame">
+            <div class="wire-tablet">
+              <div class="wire-rail">
+                <div style="font-size:12px;font-weight:700;padding:4px 8px 10px;">KOV · ${r.label}</div>
+                ${allMobileTabs.map(t => {
+                  const has = r.mobileTabs.includes(t);
+                  const active = t === r.mobileTabs[0];
+                  return `<div class="wire-tab-item ${active ? 'active' : ''} ${has ? '' : 'locked'}">
+                    <span>${t}</span>
+                    <span style="font-size:10px;">${has ? (active ? 'Aktif' : 'Tampil') : 'Hidden'}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+              <div class="wire-sheet">
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--rule);padding-bottom:8px;">
+                  <strong style="font-size:13.5px;">Sheet Workspace (${r.mobileTabs.join(' · ')})</strong>
+                  <span class="pill green">Tinted Frame · iPad Split</span>
+                </div>
+                <p class="wire-greeting">Selamat Pagi, ${r.label}. Ruang kerja responsif 2-kolom aktif.</p>
+                <div class="wire-modules-grid">
+                  ${widgets.map(w => `
+                    <div class="wire-box">
+                      <div class="wire-box-title">${w.title}</div>
+                      <div class="wire-box-sub">${w.sub}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        canvasHtml = `
+          <div class="wireframe-frame">
+            <div class="wire-web">
+              <div class="wire-rail">
+                <div style="font-size:12px;font-weight:700;padding:4px 8px 10px;">Web Portal · <code>${r.home}</code></div>
+                ${r.webModules.map((m, i) => `
+                  <div class="wire-tab-item ${i === 0 ? 'active' : ''}">
+                    <span>${m}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="wire-sheet">
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--rule);padding-bottom:8px;">
+                  <strong style="font-size:13.5px;">Halaman Utama: ${r.home}</strong>
+                  <span class="pill info">Web RBAC Sidebar</span>
+                </div>
+                <p class="wire-greeting">${r.label} (<code>${r.role}</code>)</p>
+                <div class="wire-modules-grid">
+                  ${widgets.map(w => `
+                    <div class="wire-box">
+                      <div class="wire-box-title">${w.title}</div>
+                      <div class="wire-box-sub">${w.sub}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      stage.innerHTML = `
+        <div class="sim-head">
+          <div>
+            <div class="insp-kicker">ROLE TERPILIH · <code>${r.role}</code> · Home <code>${r.home}</code></div>
+            <h3 style="margin:4px 0 0;font-size:20px;">${r.label}</h3>
+          </div>
+          <div class="device-switch">
+            <button class="device-btn ${simDevice === 'tablet' ? 'active' : ''}" data-dev="tablet">Tablet / iPad</button>
+            <button class="device-btn ${simDevice === 'phone' ? 'active' : ''}" data-dev="phone">Native HP</button>
+            <button class="device-btn ${simDevice === 'web' ? 'active' : ''}" data-dev="web">Web Portal</button>
+          </div>
+        </div>
+        ${canvasHtml}
+        <div class="insp-block" style="margin-top:0">
+          <h4>Aturan Penentu Role "${r.label}"</h4>
+          <ul class="insp-list">
+            ${r.rules.map(rule => `<li>${rule}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+
+      stage.querySelectorAll('[data-dev]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          simDevice = btn.dataset.dev;
+          renderSimulator();
+        });
+      });
+    }
+
+    renderRolePicker();
+    renderSimulator();
+  </script>
+</body>
+</html>

@@ -5,9 +5,9 @@
   "start_url": "/absen-app/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f8fafc",
-  "theme_color": "#166534",
+  "orientation": "any",
+  "background_color": "#F5F3EE",
+  "theme_color": "#1D5635",
   "icons": [
     {
       "src": "/logo_kov_2.jpg",
