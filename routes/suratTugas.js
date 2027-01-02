@@ -504,7 +504,7 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
     const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
     const sql = isSuper
       ? 'SELECT * FROM surat_tugas ORDER BY id DESC'
-      : 'SELECT * FROM surat_tugas WHERE created_by_id = ? ORDER BY id DESC';
+      : 'SELECT * FROM surat_tugas WHERE (created_by_id = ? OR created_by_id IS NULL) ORDER BY id DESC';
     const params = isSuper ? [] : [user ? user.id : -1];
     db.all(sql, params, (err, rows) => {
       if (err) return res.status(500).send('Terjadi kesalahan pada server.');
@@ -519,7 +519,7 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
   router.get('/admin/operasional/lpj', requireOperasionalAuth, (req, res) => {
     const user = req.session && req.session.user;
     const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
-    const whereClause = isSuper ? '' : 'WHERE s.created_by_id = ?';
+    const whereClause = isSuper ? '' : 'WHERE (s.created_by_id = ? OR s.created_by_id IS NULL)';
     const params = isSuper ? [] : [user ? user.id : -1];
     const sql = `
       SELECT
@@ -556,7 +556,7 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
     const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
     db.get('SELECT * FROM surat_tugas WHERE id = ?', [req.params.id], (err, row) => {
       if (err || !row) return res.status(404).send('Surat Tugas tidak ditemukan.');
-      if (!isSuper && row.created_by_id !== (user ? user.id : -1)) {
+      if (!isSuper && row.created_by_id != null && row.created_by_id !== (user ? user.id : -1)) {
         return res.status(403).send('Akses ditolak: Surat Tugas ini bukan milik akun Anda.');
       }
       db.all('SELECT * FROM surat_tugas_lpj WHERE surat_tugas_id = ? ORDER BY id ASC', [row.id], (lpjErr, lpjRows) => {
@@ -857,7 +857,7 @@ module.exports = function ({ publicFormLimiter, pdfExportLimiter, verifyCsrfMidd
     const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
     const sql = isSuper
       ? 'SELECT * FROM surat_tugas ORDER BY id DESC'
-      : 'SELECT * FROM surat_tugas WHERE created_by_id = ? ORDER BY id DESC';
+      : 'SELECT * FROM surat_tugas WHERE (created_by_id = ? OR created_by_id IS NULL) ORDER BY id DESC';
     const params = isSuper ? [] : [user ? user.id : -1];
     db.all(sql, params, async (err, rows) => {
       if (err) return res.status(500).send('Terjadi kesalahan pada server.');

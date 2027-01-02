@@ -13352,4 +13352,10 @@ html:not([data-theme="dark"]) .kov-brand-sub {
   }
 }
 
+/* Fix Tailwind .collapse { visibility: collapse } clashing with Bootstrap .collapse.show */
+.collapse:not(tr):not(thead):not(tbody):not(tfoot):not(col):not(colgroup) {
+  visibility: visible !important;
+}
+
+
 

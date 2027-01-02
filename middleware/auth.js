@@ -19,7 +19,7 @@ const ROLE_HOME = {
   engineer: '/admin/tickets',
   manager_me: '/admin/tickets',
   general_manager: '/admin/tickets',
-  admin_lv2: '/admin',
+  admin_lv2: '/admin/users',
   superadmin: '/admin'
 };
 
@@ -65,15 +65,33 @@ function requireAuth(req, res, next) {
   return res.redirect('/admin/login');
 }
 
+function renderForbiddenPage(req, res, { title, message, homeUrl }) {
+  const role = getSessionRole(req);
+  const resolvedHome = homeUrl || ROLE_HOME[role] || '/admin/login';
+  if (typeof res.render === 'function') {
+    return res.status(403).render('forbidden', {
+      title: title || 'Akses Ditolak (403)',
+      message,
+      homeUrl: resolvedHome,
+      user: (req.session && req.session.user) || null
+    });
+  }
+  return res.status(403).send(`<h3>Forbidden 403: ${message}</h3><a href="${resolvedHome}">Kembali</a>`);
+}
+
 function requireSuperAdmin(req, res, next) {
   const role = getSessionRole(req);
   if (req.session && req.session.user && role === 'superadmin') {
     return next();
   }
+  const msg = 'Akses ditolak. Hanya Super Admin yang dapat mengakses fitur ini.';
   if (isApiRequest(req)) {
-    return res.status(403).json({ success: false, error: 'Akses ditolak. Hanya Super Admin yang dapat mengakses fitur ini.' });
+    return res.status(403).json({ success: false, error: msg });
   }
-  return res.status(403).send('<h3>Forbidden 403: Akses ditolak. Hanya Super Admin yang dapat mengakses fitur ini.</h3><a href="/admin">Kembali ke Dashboard</a>');
+  return renderForbiddenPage(req, res, {
+    title: 'Hanya untuk Super Admin',
+    message: msg
+  });
 }
 
 function requireExactSuperAdmin(req, res, next) {
@@ -81,7 +99,14 @@ function requireExactSuperAdmin(req, res, next) {
   if (req.session && req.session.user && role === 'superadmin') {
     return next();
   }
-  return res.status(403).send('<h3>Forbidden 403: Hanya Super Admin utama yang dapat melakukan ACC/penolakan akun.</h3><a href="/admin">Kembali ke Dashboard</a>');
+  const msg = 'Hanya Super Admin utama yang dapat melakukan ACC atau penolakan akun.';
+  if (isApiRequest(req)) {
+    return res.status(403).json({ success: false, error: msg });
+  }
+  return renderForbiddenPage(req, res, {
+    title: 'Hanya untuk Super Admin Utama',
+    message: msg
+  });
 }
 
 const ATTENDANCE_REMARK_MANAGER_ROLES = [
@@ -114,7 +139,11 @@ function requireAttendanceRemarkManager(req, res, next) {
       error: 'Akses ditolak: Hanya HRD, Manager, atau Super Admin yang berhak mengubah keterangan absensi atau menyetujui pengajuan ijin.'
     });
   }
-  return res.status(403).send('<h3>Forbidden 403: Hanya HRD, Manager, atau Super Admin yang memiliki hak mengubah keterangan absensi.</h3><a href="/admin/absensi">Kembali</a>');
+  return renderForbiddenPage(req, res, {
+    title: 'Akses Keterangan Absensi Ditolak',
+    message: 'Hanya HRD, Manager, atau Super Admin yang memiliki hak mengubah keterangan absensi.',
+    homeUrl: '/admin/absensi'
+  });
 }
 
 module.exports = {

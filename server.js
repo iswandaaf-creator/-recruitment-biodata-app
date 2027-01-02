@@ -751,11 +751,7 @@ app.post('/admin/login', loginLimiter, (req, res) => {
         delete req.session.returnTo;
 
         req.session.save(() => {
-          if (cleanRole === 'user') return res.redirect('/reviewer');
-          if (cleanRole === 'karyawan') return res.redirect('/karyawan');
-          if (cleanRole === 'operasional' || cleanRole === 'admin_operasional') return res.redirect('/admin/operasional');
-          if (cleanRole === 'it') return res.redirect('/admin/it');
-          return res.redirect('/admin');
+          return redirectByRole(req, res);
         });
       });
     } catch (bcryptErr) {
@@ -1449,7 +1445,7 @@ app.get('/admin/operasional', requireOperasionalAuth, (req, res) => {
        FROM pengajuan_barang ORDER BY id DESC`
     : `SELECT id, no_ba, tanggal_pengajuan, outlet_divisi, departemen, pic_pengajuan,
               prioritas, nama_barang, status_barang, total_estimasi, status_approval
-       FROM pengajuan_barang WHERE created_by_id = ? ORDER BY id DESC`;
+       FROM pengajuan_barang WHERE (created_by_id = ? OR created_by_id IS NULL) ORDER BY id DESC`;
   const params = isSuper ? [] : [user ? user.id : -1];
   db.all(
     sql,
@@ -1469,7 +1465,7 @@ app.get('/admin/operasional/detail/:id', requireOperasionalAuth, (req, res) => {
   const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
   db.get('SELECT * FROM pengajuan_barang WHERE id = ?', [req.params.id], (err, row) => {
     if (err || !row) return res.status(404).send('Berita Acara tidak ditemukan.');
-    if (!isSuper && row.created_by_id !== (user ? user.id : -1)) {
+    if (!isSuper && row.created_by_id != null && row.created_by_id !== (user ? user.id : -1)) {
       return res.status(403).send('Akses ditolak: Berita Acara ini bukan milik akun Anda.');
     }
     res.render('operasional_detail', { item: row, user: req.session.user });
@@ -1483,7 +1479,7 @@ app.post('/admin/operasional/update/:id', requireOperasionalAuth, (req, res) => 
   const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
   db.get('SELECT * FROM pengajuan_barang WHERE id = ?', [req.params.id], (findErr, existing) => {
     if (findErr || !existing) return res.status(404).send('Berita Acara tidak ditemukan.');
-    if (!isSuper && existing.created_by_id !== (user ? user.id : -1)) {
+    if (!isSuper && existing.created_by_id != null && existing.created_by_id !== (user ? user.id : -1)) {
       return res.status(403).send('Akses ditolak: Berita Acara ini bukan milik akun Anda.');
     }
 
@@ -1578,7 +1574,7 @@ app.get('/api/operasional/export/excel', requireOperasionalAuth, (req, res) => {
   const isSuper = user && String(user.role || '').toLowerCase().trim() === 'superadmin';
   const sql = isSuper
     ? 'SELECT * FROM pengajuan_barang ORDER BY id DESC'
-    : 'SELECT * FROM pengajuan_barang WHERE created_by_id = ? ORDER BY id DESC';
+    : 'SELECT * FROM pengajuan_barang WHERE (created_by_id = ? OR created_by_id IS NULL) ORDER BY id DESC';
   const params = isSuper ? [] : [user ? user.id : -1];
   db.all(sql, params, async (err, rows) => {
     if (err) return res.status(500).send('Terjadi kesalahan pada server.');
@@ -1665,7 +1661,8 @@ function syncPOToITExpenses(po, poId, cb = () => {}) {
     else if (sLow.includes('tolak') || sLow.includes('batal')) statusBayar = 'Ditolak';
 
     const keterangan = `[Purchase Order: ${noPo}] Perihal: ${po.perihal || '-'}${po.catatan_syarat ? ' | ' + po.catatan_syarat : ''}`;
-    const createdBy = po.dibuat_oleh_nama || 'Procurement / Staff IT';
+    const createdBy = String(po.dibuat_oleh_nama || '').trim() || 'Procurement / Operasional';
+    const createdById = (po.created_by_id != null && po.created_by_id !== '') ? po.created_by_id : null;
 
     db.get('SELECT id FROM it_expenses WHERE no_transaksi = ?', [noPo], (err, existing) => {
       if (err) {
@@ -1679,14 +1676,18 @@ function syncPOToITExpenses(po, poId, cb = () => {}) {
             tanggal = ?, nama_barang = ?, kategori = ?, unit_outlet = ?,
             qty = ?, satuan = ?, harga_satuan = ?, total_biaya = ?,
             vendor_toko = ?, metode_bayar = ?, status_bayar = ?,
-            keterangan = ?, bukti_transaksi = ?, items_json = ?, updated_at = CURRENT_TIMESTAMP
+            keterangan = ?, bukti_transaksi = ?, items_json = ?,
+            created_by = ?, created_by_id = COALESCE(?, created_by_id),
+            updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
         `;
         db.run(updateSql, [
           tgl, mainNama, mainKat, unitOutlet,
           totalQty, itItems[0]?.satuan || 'PCS', itItems[0]?.harga || totalBiaya, totalBiaya,
           vendorToko, po.termin_bayar || 'Transfer Bank', statusBayar,
-          keterangan, buktiLink, JSON.stringify(itItems), existing.id
+          keterangan, buktiLink, JSON.stringify(itItems),
+          createdBy, createdById,
+          existing.id
         ], cb);
       } else {
         const insertSql = `
@@ -1694,14 +1695,14 @@ function syncPOToITExpenses(po, poId, cb = () => {}) {
             no_transaksi, tanggal, nama_barang, kategori, unit_outlet,
             qty, satuan, harga_satuan, total_biaya,
             vendor_toko, metode_bayar, status_bayar,
-            keterangan, bukti_transaksi, items_json, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            keterangan, bukti_transaksi, items_json, created_by, created_by_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
         db.run(insertSql, [
           noPo, tgl, mainNama, mainKat, unitOutlet,
           totalQty, itItems[0]?.satuan || 'PCS', itItems[0]?.harga || totalBiaya, totalBiaya,
           vendorToko, po.termin_bayar || 'Transfer Bank', statusBayar,
-          keterangan, buktiLink, JSON.stringify(itItems), createdBy
+          keterangan, buktiLink, JSON.stringify(itItems), createdBy, createdById
         ], cb);
       }
     });

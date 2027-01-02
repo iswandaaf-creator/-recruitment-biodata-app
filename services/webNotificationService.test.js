@@ -60,7 +60,7 @@ test('webNotificationService strict RBAC routing, role isolation, API & SSE stre
     assert.equal(resolveSafeTargetUrl(uEng, '/admin/tickets'), '/admin/tickets');
 
     assert.equal(resolveSafeTargetUrl(uLv2, '/admin/users'), '/admin/users');
-    assert.equal(resolveSafeTargetUrl(uLv2, '/admin/karyawan'), '/admin');
+    assert.equal(resolveSafeTargetUrl(uLv2, '/admin/karyawan'), '/admin/users');
 
     assert.equal(resolveSafeTargetUrl(uRevBarista, '/reviewer/candidate/42'), '/reviewer/candidate/42');
     assert.equal(resolveSafeTargetUrl(uRevBarista, '/admin/candidate/42'), '/reviewer');

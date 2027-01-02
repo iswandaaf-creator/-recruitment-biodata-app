@@ -485,11 +485,11 @@ Pengiriman melampirkan Faktur Pembelian/Invoice resmi dan Berita Acara Serah Ter
                 <h6 class="fw-bold text-success mb-2 small text-uppercase">Dibuat Oleh (Procurement)</h6>
                 <div class="mb-2">
                   <label class="form-label small" for="dibuat-oleh-nama">Nama Staff</label>
-                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_nama" value="ISWANDA ADITYA F." id="dibuat-oleh-nama">
+                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_nama" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.dibuat_oleh_nama) ? poToCopy.dibuat_oleh_nama : ((typeof user !== 'undefined' && user) ? (user.nama || user.username) : '') %>" id="dibuat-oleh-nama">
                 </div>
                 <div class="mb-2">
                   <label class="form-label small" for="dibuat-oleh-jabatan">Jabatan</label>
-                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_jabatan" value="Procurement / Staff IT" id="dibuat-oleh-jabatan">
+                  <input type="text" class="form-control form-control-sm" name="dibuat_oleh_jabatan" value="<%= (typeof poToCopy !== 'undefined' && poToCopy && poToCopy.dibuat_oleh_jabatan) ? poToCopy.dibuat_oleh_jabatan : ((typeof user !== 'undefined' && user && user.role) ? user.role.toUpperCase() : 'Procurement / Operasional') %>" id="dibuat-oleh-jabatan">
                 </div>
                 <div class="d-flex align-items-center justify-content-between mt-1 mb-1">
                   <label class="form-label small mb-0">Tanda Tangan Digital</label>

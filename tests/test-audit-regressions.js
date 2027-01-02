@@ -521,6 +521,112 @@ test('Server audit regressions (isolated temp DATA_DIR)', async (t) => {
       assert.equal(JSON.parse(aiStatus.text).hasKey, false);
     });
 
+    await t.test('audit 2027-01-02 fixes: admin_lv2 no redirect loop, styled 403 /admin/companies, public BA visible to ops, PO->IT creator attribution, and collapse CSS fix', async () => {
+      const bcrypt = require('bcryptjs');
+      const lv2Pass = await bcrypt.hash('Lv2Pass!123', 10);
+      const opsPass = await bcrypt.hash('OpsPass!123', 10);
+      const lv2Ins = sqlite.prepare('INSERT INTO users (username, password, nama, role, account_status) VALUES (?, ?, ?, ?, ?)')
+        .run('qa_lv2', lv2Pass, 'QA Level Dua', 'admin_lv2', 'active');
+      const opsIns = sqlite.prepare('INSERT INTO users (username, password, nama, role, account_status) VALUES (?, ?, ?, ?, ?)')
+        .run('qa_operasional', opsPass, 'QA Operasional', 'operasional', 'active');
+      const opsId = Number(opsIns.lastInsertRowid);
+      assert.ok(lv2Ins.lastInsertRowid > 0);
+
+      // 1. admin_lv2 login lands cleanly at /admin/users with zero redirect loop
+      const lv2Jar = {};
+      const l1 = await httpReq({ port, reqPath: '/admin/login' });
+      mergeCookies(lv2Jar, l1.headers['set-cookie']);
+      const l1Csrf = decodeURIComponent(lv2Jar['XSRF-TOKEN'] || '');
+      const l1Post = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/login',
+        headers: { Cookie: cookieHeader(lv2Jar) },
+        body: new URLSearchParams({ username: 'qa_lv2', password: 'Lv2Pass!123', _csrf: l1Csrf }).toString()
+      });
+      mergeCookies(lv2Jar, l1Post.headers['set-cookie']);
+      assert.equal(l1Post.statusCode, 302);
+      assert.equal(l1Post.headers.location, '/admin/users');
+
+      const usersPage = await httpReq({ port, reqPath: '/admin/users', headers: { Cookie: cookieHeader(lv2Jar) } });
+      assert.equal(usersPage.statusCode, 200);
+      assert.ok(usersPage.text.includes('qa_lv2'));
+
+      // 2. /admin/companies renders branded 403 HTML page (not raw h3 fragment)
+      const comp403 = await httpReq({ port, reqPath: '/admin/companies', headers: { Cookie: cookieHeader(lv2Jar) } });
+      assert.equal(comp403.statusCode, 403);
+      assert.ok(comp403.text.includes('<!DOCTYPE html>'));
+      assert.ok(comp403.text.includes('kov-portal.css'));
+      assert.ok(comp403.text.includes('href="/admin/users"'));
+
+      // 3. Public BA without session is visible and accessible by non-superasional user
+      const pubBa = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/api/operasional/submit',
+        body: { outlet_divisi: 'KOV Heritage', pic_pengajuan: 'PIC Outlet Heritage', nama_barang: 'Boiler Kopi QA', jumlah: 1, harga_satuan_estimasi: 375000, total_estimasi: 375000 }
+      });
+      assert.equal(pubBa.statusCode, 200);
+      const pubBaJson = JSON.parse(pubBa.text);
+      assert.ok(pubBaJson.id > 0);
+
+      const opsJar = {};
+      const o1 = await httpReq({ port, reqPath: '/admin/login' });
+      mergeCookies(opsJar, o1.headers['set-cookie']);
+      const o1Csrf = decodeURIComponent(opsJar['XSRF-TOKEN'] || '');
+      const o1Post = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/login',
+        headers: { Cookie: cookieHeader(opsJar) },
+        body: new URLSearchParams({ username: 'qa_operasional', password: 'OpsPass!123', _csrf: o1Csrf }).toString()
+      });
+      mergeCookies(opsJar, o1Post.headers['set-cookie']);
+      assert.equal(o1Post.statusCode, 302);
+      assert.equal(o1Post.headers.location, '/admin/operasional');
+
+      const baList = await httpReq({ port, reqPath: '/admin/operasional', headers: { Cookie: cookieHeader(opsJar) } });
+      assert.equal(baList.statusCode, 200);
+      assert.ok(baList.text.includes(pubBaJson.no_ba), 'Public BA must be visible to operational user');
+
+      const baDetail = await httpReq({ port, reqPath: `/admin/operasional/detail/${pubBaJson.id}`, headers: { Cookie: cookieHeader(opsJar) } });
+      assert.equal(baDetail.statusCode, 200);
+
+      // 4. PO submit -> it_expenses attributes logged-in user instead of hardcoded ISWANDA
+      const poCreateHtml = await httpReq({ port, reqPath: '/admin/operasional/po/create', headers: { Cookie: cookieHeader(opsJar) } });
+      mergeCookies(opsJar, poCreateHtml.headers['set-cookie']);
+      const opsCsrf = decodeURIComponent(opsJar['XSRF-TOKEN'] || '');
+      assert.equal(poCreateHtml.statusCode, 200);
+      assert.ok(poCreateHtml.text.includes('value="QA Operasional"'));
+      assert.ok(!poCreateHtml.text.includes('value="ISWANDA ADITYA F."'));
+
+      const opsPoRes = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/api/operasional/po/submit',
+        headers: { Cookie: cookieHeader(opsJar), 'x-csrf-token': opsCsrf },
+        body: {
+          vendor_nama: 'PT QA Supply',
+          unit_kerja: 'KOV Heritage',
+          items_json: [{ nama: 'Access Point Aruba', qty: 2, harga: 5000000 }],
+          subtotal: 10000000,
+          total_netto: 10000000
+        }
+      });
+      assert.equal(opsPoRes.statusCode, 200);
+      const opsPoJson = JSON.parse(opsPoRes.text);
+      const poRow = sqlite.prepare('SELECT dibuat_oleh_nama, created_by_id FROM purchase_orders WHERE id = ?').get(opsPoJson.id);
+      const itRow = sqlite.prepare('SELECT created_by, created_by_id FROM it_expenses WHERE no_transaksi = ?').get(opsPoJson.no_po);
+      assert.equal(poRow.dibuat_oleh_nama, 'QA Operasional');
+      assert.equal(poRow.created_by_id, opsId);
+      assert.equal(itRow.created_by, 'QA Operasional');
+      assert.equal(itRow.created_by_id, opsId);
+
+      // 5. CSS collapse override present in kov-portal.css
+      const cssRaw = fs.readFileSync(path.join(ROOT, 'public', 'assets', 'css', 'kov-portal.css'), 'utf8');
+      assert.ok(cssRaw.includes('.collapse:not(tr)') && cssRaw.includes('visibility: visible !important'));
+    });
+
     sqlite.close();
   } finally {
     await new Promise((resolve) => {

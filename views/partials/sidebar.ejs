@@ -33,7 +33,7 @@
     const canHR = isSuperAdmin || userRole === 'admin' || userRole === 'hr';
     const canAttendanceView = canHR || userRole === 'operasional' || userRole === 'admin_operasional' || userRole === 'manager' || userRole === 'manager_me' || userRole === 'general_manager' || userRole === 'admin_lv2';
     const canReviewer = isSuperAdmin || userRole === 'admin' || userRole === 'hr' || userRole === 'user' || (typeof user !== 'undefined' && user && user.reviewer_divisions && user.reviewer_divisions.trim().length > 0);
-    const canOperasional = isSuperAdmin || isAdminLv2 || userRole === 'operasional' || userRole === 'admin_operasional';
+    const canOperasional = isSuperAdmin || userRole === 'operasional' || userRole === 'admin_operasional';
     const canIT = isSuperAdmin || userRole === 'it';
     const canUsers = isSuperAdmin || isAdminLv2;
     const canTicket = isSuperAdmin || isAdminLv2 || ['manager_me', 'general_manager', 'operasional', 'admin_operasional', 'engineer', 'it', 'head', 'leader', 'hr', 'admin', 'fat'].includes(userRole);
@@ -52,7 +52,7 @@
       engineer: '/admin/tickets',
       manager_me: '/admin/tickets',
       general_manager: '/admin/tickets',
-      admin_lv2: '/admin',
+      admin_lv2: '/admin/users',
       superadmin: '/admin'
     };
     const brandHome = roleHomeMap[userRole] || '/admin';

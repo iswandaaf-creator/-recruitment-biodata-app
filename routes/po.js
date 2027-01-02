@@ -97,6 +97,11 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
     `;
   
     const itemsJsonStr = JSON.stringify(parsedItems);
+    const sessionUser = req.session && req.session.user ? req.session.user : null;
+    const creatorId = sessionUser ? sessionUser.id : null;
+    const creatorName = String(
+      body.dibuat_oleh_nama || (sessionUser && (sessionUser.nama || sessionUser.username)) || 'Procurement / Operasional'
+    ).trim();
 
     const params = [
       generatedNoPo,
@@ -117,15 +122,15 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
       diskonNominal,
       totalNetto,
       body.catatan_syarat || '',
-      body.dibuat_oleh_nama || 'ISWANDA ADITYA F.',
-      body.dibuat_oleh_jabatan || 'Procurement / Staff IT',
+      creatorName,
+      body.dibuat_oleh_jabatan || (sessionUser && sessionUser.role ? sessionUser.role.toUpperCase() : 'Operasional / Procurement'),
       body.signature_dibuat || '',
       body.disetujui_oleh_nama || 'KEN',
       body.disetujui_oleh_jabatan || 'Finance Manager',
       body.vendor_konfirmasi_nama || body.vendor_nama || '',
       body.vendor_konfirmasi_jabatan || 'Perwakilan Resmi',
       body.share_token || '',
-      req.session && req.session.user ? req.session.user.id : null
+      creatorId
     ];
   
     db.run(sql, params, function(err) {
@@ -152,7 +157,8 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
         subtotal: subtotal,
         total_netto: totalNetto,
         catatan_syarat: body.catatan_syarat,
-        dibuat_oleh_nama: body.dibuat_oleh_nama
+        dibuat_oleh_nama: creatorName,
+        created_by_id: creatorId
       };
   
       syncPOToITExpenses(poForSync, newId, (syncErr) => {
@@ -164,7 +170,7 @@ module.exports = function ({ syncPOToITExpenses, pdfExportLimiter }) {
           no_po: newNoPo,
           vendor_nama: body.vendor_nama,
           perihal: body.perihal,
-          dibuat_oleh_nama: body.dibuat_oleh_nama
+          dibuat_oleh_nama: creatorName
         }).catch(() => {});
         res.json({
           success: true,
