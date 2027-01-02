@@ -627,6 +627,107 @@ test('Server audit regressions (isolated temp DATA_DIR)', async (t) => {
       assert.ok(cssRaw.includes('.collapse:not(tr)') && cssRaw.includes('visibility: visible !important'));
     });
 
+    await t.test('CCTV go2rtc NVR multi-channel setup, auth-check RBAC, WireGuard config scoping & view render', async () => {
+      // Unauthenticated auth-check MUST return 401 JSON, never 302 redirect (Nginx auth_request requirement)
+      const unauthCheck = await httpReq({ port, reqPath: '/admin/cctv/api/auth-check' });
+      assert.equal(unauthCheck.statusCode, 401);
+
+      // admin_lv2 must get 403 on auth-check
+      const lv2Jar = {};
+      const lp = await httpReq({ port, reqPath: '/admin/login' });
+      mergeCookies(lv2Jar, lp.headers['set-cookie']);
+      const lpCsrf = decodeURIComponent(lv2Jar['XSRF-TOKEN'] || '');
+      const lpPost = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/login',
+        headers: { Cookie: cookieHeader(lv2Jar) },
+        body: new URLSearchParams({ username: 'qa_lv2', password: 'Lv2Pass!123', _csrf: lpCsrf }).toString()
+      });
+      mergeCookies(lv2Jar, lpPost.headers['set-cookie']);
+      const lv2Check = await httpReq({ port, reqPath: '/admin/cctv/api/auth-check', headers: { Cookie: cookieHeader(lv2Jar) } });
+      assert.equal(lv2Check.statusCode, 403);
+
+      // operasional user: allowed /admin/cctv, /admin/cctv/api/auth-check (200), /api/nvr-setup, blocked from /api/wireguard/client-config (403)
+      const opsJar = {};
+      const opLp = await httpReq({ port, reqPath: '/admin/login' });
+      mergeCookies(opsJar, opLp.headers['set-cookie']);
+      const opCsrf0 = decodeURIComponent(opsJar['XSRF-TOKEN'] || '');
+      const opPost = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/login',
+        headers: { Cookie: cookieHeader(opsJar) },
+        body: new URLSearchParams({ username: 'qa_operasional', password: 'OpsPass!123', _csrf: opCsrf0 }).toString()
+      });
+      mergeCookies(opsJar, opPost.headers['set-cookie']);
+      const opsPage = await httpReq({ port, reqPath: '/admin/cctv', headers: { Cookie: cookieHeader(opsJar) } });
+      mergeCookies(opsJar, opsPage.headers['set-cookie']);
+      assert.equal(opsPage.statusCode, 200);
+      assert.ok(opsPage.text.includes('modalNvrSetup'));
+      assert.ok(opsPage.text.includes('modalWireguardSetup'));
+      assert.ok(opsPage.text.includes('Live CH'));
+      const opsCsrf = decodeURIComponent(opsJar['XSRF-TOKEN'] || '');
+
+      const opsCheck = await httpReq({ port, reqPath: '/admin/cctv/api/auth-check', headers: { Cookie: cookieHeader(opsJar) } });
+      assert.equal(opsCheck.statusCode, 200);
+
+      // Operasional cannot retrieve WireGuard private keys
+      const opsWgConf = await httpReq({
+        port,
+        reqPath: '/admin/cctv/api/wireguard/client-config/rajiman_solo',
+        headers: { Cookie: cookieHeader(opsJar) }
+      });
+      assert.equal(opsWgConf.statusCode, 403);
+
+      // SSRF guard rejects loopback host on NVR setup
+      const badHostRes = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/cctv/api/nvr-setup',
+        headers: { Cookie: cookieHeader(opsJar), 'x-csrf-token': opsCsrf },
+        body: { serial: '0e6cef62950d', host: '127.0.0.1', password: 'Secret', channels: '1-2' }
+      });
+      assert.equal(badHostRes.statusCode, 400);
+
+      // Valid multi-channel NVR setup saves channels, builds go2rtc URLs & masks RTSP password
+      const nvrSaveRes = await httpReq({
+        port,
+        method: 'POST',
+        reqPath: '/admin/cctv/api/nvr-setup',
+        headers: { Cookie: cookieHeader(opsJar), 'x-csrf-token': opsCsrf },
+        body: {
+          serial: '0e6cef62950d',
+          label: 'KOV_YARD_RAJIMAN_SOLO — DS-7632NXI-K2(E)',
+          host: '192.168.20.7',
+          port: 554,
+          username: 'admin',
+          password: 'NvrSecretPassword!',
+          channels: '1-3',
+          streamType: '02'
+        }
+      });
+      assert.equal(nvrSaveRes.statusCode, 200);
+      const nvrJson = JSON.parse(nvrSaveRes.text);
+      assert.equal(nvrJson.success, true);
+      assert.deepEqual(nvrJson.result.channels, [1, 2, 3]);
+      assert.equal(nvrJson.configs['0e6cef62950d_2'].hasPassword, true);
+      assert.equal(nvrJson.configs['0e6cef62950d_2'].rtspPassword, undefined);
+      assert.equal(nvrJson.configs['0e6cef62950d_2'].go2rtcName, 'kov_0e6cef62950d_ch2');
+      assert.equal(nvrJson.configs['0e6cef62950d_2'].playerUrls.hlsUrl, '/admin/cctv/rtc/api/stream.m3u8?src=kov_0e6cef62950d_ch2');
+      assert.ok(!nvrSaveRes.text.includes('NvrSecretPassword!'));
+
+      // Delete one channel cleanly
+      const delRes = await httpReq({
+        port,
+        method: 'DELETE',
+        reqPath: '/admin/cctv/api/stream-config/0e6cef62950d/3',
+        headers: { Cookie: cookieHeader(opsJar), 'x-csrf-token': opsCsrf }
+      });
+      assert.equal(delRes.statusCode, 200);
+      assert.equal(JSON.parse(delRes.text).deleted, true);
+    });
+
     sqlite.close();
   } finally {
     await new Promise((resolve) => {

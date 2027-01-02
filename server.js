@@ -50,6 +50,7 @@ const fs = require('fs');
 const multer = require('multer');
 const { scanInvoiceDocument } = require('./services/invoiceScannerService');
 const { startAutoSyncLoop, syncAllFromAttendApp } = require('./services/attendAppSyncService');
+const { syncAllSavedStreamsToGo2rtc } = require('./services/cctvStreamService');
 const {
   ALLOWED_OVERRIDE_REMARKS,
   emitAttendanceChange,
@@ -272,7 +273,8 @@ app.use(helmet({
       scriptSrcAttr: ["'unsafe-inline'"],
       styleSrc: ["'self'", "'unsafe-inline'", "fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
-      connectSrc: ["'self'", "https:"],
+      connectSrc: ["'self'", "https:", "wss:"],
+      workerSrc: ["'self'", "blob:"],
       fontSrc: ["'self'", "fonts.gstatic.com"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'", "blob:", "https:"],
@@ -420,7 +422,7 @@ function verifyCsrfMiddleware(req, res, next) {
 
   if (!sessionToken || !userToken || !safeCompare(sessionToken, userToken)) {
     console.warn(`[CSRF Guard] Akses diblokir untuk ${req.method} ${req.path} dari IP ${req.ip} - Token tidak valid atau tidak disertakan.`);
-    if (req.path.startsWith('/api/') || req.xhr || (req.headers.accept && req.headers.accept.includes('application/json'))) {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/admin/cctv/api/') || req.xhr || (req.headers.accept && req.headers.accept.includes('application/json'))) {
       return res.status(403).json({
         success: false,
         error: 'Sesi kedaluwarsa atau token keamanan (CSRF) tidak valid. Silakan refresh halaman dan coba kembali.'
@@ -480,7 +482,7 @@ app.use((req, res, next) => {
       return req.session.destroy(() => {
         res.clearCookie('kov_portal_session_id');
         res.clearCookie('connect.sid');
-        if (req.path.startsWith('/api/')) {
+        if (req.path.startsWith('/api/') || req.path.startsWith('/admin/cctv/api/')) {
           return res.status(401).json({
             success: false,
             error: 'Sesi Anda telah berakhir karena tidak ada aktivitas selama 2 jam. Silakan login kembali.'
@@ -613,7 +615,7 @@ app.use((req, res, next) => {
 
   // 8. Rute internal lainnya (Admin HR, BA Operasional Dashboard, PO, IT, User Management) WAJIB login
   if (!req.session || !req.session.user) {
-    if (req.path.startsWith('/api/')) {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/admin/cctv/api/')) {
       return res.status(401).json({ success: false, error: 'Akses ditolak: Anda wajib login terlebih dahulu untuk mengakses sistem ini.' });
     }
     return res.redirect('/admin/login');
@@ -3040,7 +3042,9 @@ app.listen(PORT, '0.0.0.0', () => {
   // Auto-sync absensi outlet setiap 1 menit (kecuali mode test)
   if (process.env.NODE_ENV !== 'test') {
     setTimeout(() => { syncAllAttendanceDevices().catch(() => {}); }, 15000);
+    setTimeout(() => { syncAllSavedStreamsToGo2rtc().catch(() => {}); }, 5000);
     setInterval(() => { syncAllAttendanceDevices().catch(() => {}); }, 2 * 60 * 1000);
+    setInterval(() => { syncAllSavedStreamsToGo2rtc().catch(() => {}); }, 5 * 60 * 1000);
     startAutoSyncLoop(60 * 1000);
     console.log('[ATTENDANCE AUTO-SYNC] Scheduler aktif: menarik data absensi outlet setiap 1 menit.');
   }

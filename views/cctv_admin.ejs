@@ -219,13 +219,17 @@
               &bull; Sinkron terakhir: <strong id="lblSyncedAt"><%= snapshot && snapshot.syncedAt ? new Date(snapshot.syncedAt).toLocaleString('id-ID') : '-' %></strong>
             </p>
           </div>
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
             <button type="button" class="btn-kov-outline" id="btnToggleViewMode" onclick="toggleViewMode()">
               <i class="fas fa-table-cells" aria-hidden="true"></i>
               <span id="lblViewMode">Live View Grid</span>
             </button>
-            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-              <i class="fas fa-cloud me-1" aria-hidden="true"></i> Hik-Connect Cloud
+            <button type="button" class="btn-kov-outline" onclick="openWireguardModal()" title="Status WireGuard VPN Outlet &amp; Konfigurasi Ruijie">
+              <i class="fas fa-shield-halved" style="color: #166534;" aria-hidden="true"></i>
+              <span>VPN NVR (<%= (wgStatus && typeof wgStatus.connectedCount === 'number') ? wgStatus.connectedCount : 0 %>/<%= (wgStatus && typeof wgStatus.totalCount === 'number') ? wgStatus.totalCount : 5 %>)</span>
+            </button>
+            <span class="badge <%= go2rtcAvailable ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' %> px-2 py-1" title="Status go2rtc Streaming Gateway di VPS">
+              <i class="fas fa-tower-broadcast me-1" aria-hidden="true"></i> go2rtc: <%= go2rtcAvailable ? 'Online' : 'Offline' %>
             </span>
           </div>
         </div>
@@ -287,11 +291,19 @@
           <div class="alert alert-info py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="font-size: 12.5px;">
             <span>
               <i class="fas fa-circle-info me-1" aria-hidden="true"></i>
-              Menampilkan kamera yang sudah memiliki konfigurasi Live Stream (HLS/go2rtc/MJPEG atau RTSP).
-              <% if (!ffmpegAvailable) { %>
-                <strong>Catatan:</strong> FFmpeg belum terpasang di server ini, gunakan URL Web Stream (HLS/go2rtc/MediaMTX) atau buka Hik-Connect Web.
+              Menampilkan channel NVR/kamera yang sudah dikonfigurasi (<span id="liveGridCountLabel">0</span> aktif).
+              <% if (!go2rtcAvailable && !ffmpegAvailable) { %>
+                <strong>Catatan:</strong> go2rtc/FFmpeg belum aktif di server ini, gunakan URL Web Stream.
               <% } %>
             </span>
+            <div class="d-flex align-items-center gap-2">
+              <label for="liveGridTransport" class="fw-semibold mb-0" style="font-size: 12px;">Mode Player:</label>
+              <select id="liveGridTransport" class="form-select form-select-sm" style="width: auto;" onchange="renderLiveGrid()" aria-label="Pilih mode pemutar live grid">
+                <option value="auto">Otomatis (WebRTC / MSE go2rtc)</option>
+                <option value="hls">HLS (.m3u8 · iOS / Safari)</option>
+                <option value="mjpeg">MJPEG Relay (FFmpeg)</option>
+              </select>
+            </div>
           </div>
           <div class="row g-3" id="cctvLiveGrid"></div>
         </div>
@@ -536,6 +548,11 @@
                       <% } %>
                     </td>
                     <td class="px-2 text-end text-nowrap">
+                      <% if (isNvr) { %>
+                        <button type="button" class="btn btn-sm btn-kov-primary py-0 px-2 me-1" onclick='openNvrSetupModal(<%- JSON.stringify(item) %>)' title="Atur &amp; Putar Live Channel NVR" aria-label="Atur live channel <%= item.device %>">
+                          <i class="fas fa-video" aria-hidden="true"></i> Live CH
+                        </button>
+                      <% } %>
                       <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick='openNetworkDeviceModal(<%- JSON.stringify(item) %>)' title="Edit Perangkat" aria-label="Edit perangkat <%= item.device %>">
                         <i class="fas fa-pen" aria-hidden="true"></i>
                       </button>
@@ -620,6 +637,118 @@
                   <button type="submit" class="btn-kov-primary" id="btnSaveNetDev">Simpan Perangkat</button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal: Setup Multi-Channel Live Stream NVR (WireGuard + go2rtc) -->
+        <div class="modal fade" id="modalNvrSetup" tabindex="-1" aria-labelledby="modalNvrSetupTitle" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+              <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+                <div>
+                  <h5 class="modal-title fw-bold mb-0" id="modalNvrSetupTitle">Setup Live Channel NVR</h5>
+                  <small class="text-muted" id="modalNvrSetupSub">-</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+              </div>
+              <form id="formNvrSetup" onsubmit="submitNvrBulkSetup(event)">
+                <div class="modal-body">
+                  <div id="nvrSetupAlert" class="alert d-none py-2 mb-3" style="font-size: 12.5px;"></div>
+                  <input type="hidden" id="nvrSetupSerial">
+                  <input type="hidden" id="nvrSetupLabel">
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-5">
+                      <label for="nvrSetupHost" class="form-label fw-semibold" style="font-size: 12px;">IP Lokal NVR (via WireGuard) *</label>
+                      <input type="text" class="form-control form-control-sm font-monospace" id="nvrSetupHost" required placeholder="192.168.20.7">
+                    </div>
+                    <div class="col-md-2">
+                      <label for="nvrSetupPort" class="form-label fw-semibold" style="font-size: 12px;">Port RTSP</label>
+                      <input type="number" class="form-control form-control-sm font-monospace" id="nvrSetupPort" value="554" min="1" max="65535">
+                    </div>
+                    <div class="col-md-2">
+                      <label for="nvrSetupUser" class="form-label fw-semibold" style="font-size: 12px;">Username</label>
+                      <input type="text" class="form-control form-control-sm" id="nvrSetupUser" value="admin">
+                    </div>
+                    <div class="col-md-3">
+                      <label for="nvrSetupPass" class="form-label fw-semibold" style="font-size: 12px;">Password / Verif. Code</label>
+                      <input type="password" class="form-control form-control-sm" id="nvrSetupPass" placeholder="Kosongkan jika sudah tersimpan">
+                    </div>
+                    <div class="col-md-6">
+                      <label for="nvrSetupChannels" class="form-label fw-semibold" style="font-size: 12px;">Channel Kamera yang Diaktifkan *</label>
+                      <input type="text" class="form-control form-control-sm font-monospace" id="nvrSetupChannels" value="1-4" required placeholder="Contoh: 1-4 atau 1,2,5,6">
+                      <div class="form-text" style="font-size: 11px;">Gunakan rentang (mis. <code>1-8</code>) atau daftar angka (maks 32 channel per simpan).</div>
+                    </div>
+                    <div class="col-md-6">
+                      <label for="nvrSetupStreamType" class="form-label fw-semibold" style="font-size: 12px;">Kualitas RTSP NVR</label>
+                      <select class="form-select form-select-sm" id="nvrSetupStreamType">
+                        <option value="02">Sub Stream (02 · Disarankan untuk Web &amp; Grid)</option>
+                        <option value="01">Main Stream (01 · HD Penuh)</option>
+                      </select>
+                      <div class="form-text" style="font-size: 11px;">Pastikan codec Video Sub Stream di NVR diset ke <strong>H.264</strong> agar WebRTC/HLS mulus di semua browser.</div>
+                    </div>
+                  </div>
+                  <div class="border-top pt-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                      <h6 class="fw-bold mb-0" style="font-size: 13px;">Channel Tersimpan untuk NVR Ini</h6>
+                      <small class="text-muted">Klik <strong>Tonton</strong> untuk langsung membuka live stream</small>
+                    </div>
+                    <div id="nvrExistingChannelsBox" style="max-height: 240px; overflow-y: auto;"></div>
+                  </div>
+                </div>
+                <div class="modal-footer" style="border-top: 1px solid #e2e8f0;">
+                  <button type="button" class="btn-kov-outline" data-bs-dismiss="modal">Tutup</button>
+                  <button type="submit" class="btn-kov-primary" id="btnSaveNvrSetup">
+                    <i class="fas fa-bolt me-1" aria-hidden="true"></i> Simpan &amp; Sinkron ke go2rtc
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal: WireGuard VPN Status & Konfigurasi Router Ruijie -->
+        <div class="modal fade" id="modalWireguardSetup" tabindex="-1" aria-labelledby="modalWgTitle" aria-hidden="true">
+          <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+              <div class="modal-header" style="border-bottom: 1px solid #e2e8f0;">
+                <div>
+                  <h5 class="modal-title fw-bold mb-0" id="modalWgTitle">Tunnel WireGuard Outlet &amp; Panduan Ruijie Cloud</h5>
+                  <small class="text-muted">Endpoint Server VPS: <code>191.222.33.169:51820</code> · Subnet Tunnel: <code>10.99.0.0/24</code></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+              </div>
+              <div class="modal-body">
+                <div class="alert alert-light border py-2 px-3 mb-3" style="font-size: 12.5px; border-color: #e2e8f0 !important;">
+                  <div class="fw-bold mb-1" style="color: #166534;">Checklist Pemasangan di Ruijie Gateway (EG210G / EG1510XS / EG310GH / EG710XS):</div>
+                  <ol class="mb-0 ps-3">
+                    <li>Buka eWeb Gateway outlet → <strong>VPN → WireGuard VPN → Klien</strong> (atau impor file <code>.conf</code>).</li>
+                    <li>Pastikan <strong>Endpoint</strong> <code>191.222.33.169:51820</code>, <strong>AllowedIPs</strong> <code>10.99.0.0/24</code>, dan <strong>PersistentKeepalive</strong> <code>25</code>.</li>
+                    <li>Izinkan traffic antar interface WireGuard &amp; VLAN 20 (IP NVR), lalu pastikan codec <strong>Sub Stream (02)</strong> di NVR adalah <strong>H.264</strong>.</li>
+                  </ol>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0" style="font-size: 12.5px;">
+                    <thead style="background: #f8fafc; color: #475569; font-size: 11px; text-transform: uppercase;">
+                      <tr>
+                        <th class="py-2 px-2">Outlet / Router</th>
+                        <th class="py-2 px-2">IP Tunnel &amp; Target NVR</th>
+                        <th class="py-2 px-2">Status Handshake</th>
+                        <th class="py-2 px-2 text-end">Konfigurasi Klien</th>
+                      </tr>
+                    </thead>
+                    <tbody id="wgPeersTbody">
+                      <tr><td colspan="4" class="text-center text-muted py-3">Memuat status WireGuard...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="modal-footer justify-content-between" style="border-top: 1px solid #e2e8f0;">
+                <button type="button" class="btn-kov-outline" onclick="refreshWireguardStatus(this)">
+                  <i class="fas fa-rotate me-1" aria-hidden="true"></i> Refresh Status Tunnel
+                </button>
+                <button type="button" class="btn-kov-outline" data-bs-dismiss="modal">Tutup</button>
+              </div>
             </div>
           </div>
         </div>
@@ -775,6 +904,9 @@
   <script>
     const CSRF_TOKEN = <%- JSON.stringify(typeof csrfToken !== 'undefined' ? csrfToken : '') %>;
     const FFMPEG_AVAILABLE = <%- JSON.stringify(Boolean(ffmpegAvailable)) %>;
+    const GO2RTC_AVAILABLE = <%- JSON.stringify(Boolean(typeof go2rtcAvailable !== 'undefined' && go2rtcAvailable)) %>;
+    const CAN_DOWNLOAD_WG = <%- JSON.stringify(Boolean(typeof user !== 'undefined' && user && ['superadmin', 'it'].includes(String(user.role || '').toLowerCase()))) %>;
+    let initialWgStatus = <%- JSON.stringify(typeof wgStatus !== 'undefined' ? wgStatus : null) %>;
     let currentSnapshot = <%- JSON.stringify(snapshot || null) %>;
     let streamConfigs = <%- JSON.stringify(streamConfigs || {}) %>;
     let activeStatusFilter = 'all';
@@ -929,32 +1061,42 @@
     function renderLiveGrid() {
       const grid = document.getElementById('cctvLiveGrid');
       const entries = Object.values(streamConfigs || {});
+      const countLbl = document.getElementById('liveGridCountLabel');
+      if (countLbl) countLbl.textContent = entries.length;
+      destroyActiveHls();
       if (!entries.length) {
         grid.innerHTML = `
           <div class="col-12">
             <div class="cctv-card text-center py-5">
               <div class="text-muted mb-2"><i class="fas fa-tv fa-2x"></i></div>
               <div class="fw-bold">Belum ada kamera yang dikonfigurasi untuk Live View Grid</div>
-              <div class="text-muted" style="font-size: 13px;">Klik tombol <strong>Live</strong> pada salah satu perangkat untuk memasukkan URL Stream atau RTSP kamera.</div>
+              <div class="text-muted" style="font-size: 13px;">Klik tombol <strong>Live CH</strong> pada tabel NVR di bawah atau tombol <strong>Live</strong> pada kartu Hik-Connect untuk mengaktifkan channel.</div>
             </div>
           </div>`;
         return;
       }
 
+      const transportPref = document.getElementById('liveGridTransport')?.value || 'auto';
       const devices = currentSnapshot?.devices || [];
       grid.innerHTML = entries.map(cfg => {
         const dev = devices.find(d => d.deviceSerial === cfg.serial);
         const chObj = dev?.channels?.find(c => c.channelNo === cfg.channelNo);
-        const title = chObj ? `${dev.name} — ${chObj.name}` : `${dev ? dev.name : cfg.serial} (CH ${cfg.channelNo})`;
-        const mediaHtml = buildPlayerMediaHtml(cfg);
+        const baseName = cfg.label || (dev ? dev.name : cfg.serial);
+        const title = chObj ? `${baseName} — ${chObj.name}` : `${baseName} (CH ${cfg.channelNo})`;
+        const mediaHtml = buildPlayerMediaHtml(cfg, transportPref);
         return `
-          <div class="col-12 col-md-6">
+          <div class="col-12 col-md-6 col-xl-4">
             <div class="cctv-multiview-tile">
               <div class="cctv-multiview-head">
                 <span class="text-truncate"><span class="cctv-status-dot online me-1"></span> ${esc(title)}</span>
-                <button type="button" class="btn-kov-outline py-0 px-2" style="font-size: 11px;" onclick="openLivePlayer('${esc(cfg.serial)}', ${cfg.channelNo}, '${esc(title)}')">
-                  <i class="fas fa-expand"></i>
-                </button>
+                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                  <button type="button" class="btn-kov-outline py-0 px-2" style="font-size: 11px;" onclick="openLivePlayer('${esc(cfg.serial)}', ${cfg.channelNo}, '${esc(title)}')" aria-label="Perbesar ${esc(title)}">
+                    <i class="fas fa-expand" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 11px;" onclick="deleteLiveStreamConfig('${esc(cfg.serial)}', ${cfg.channelNo})" aria-label="Hapus ${esc(title)} dari Live Grid">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                  </button>
+                </div>
               </div>
               <div class="cctv-player-stage">
                 <span class="cctv-live-badge">LIVE</span>
@@ -966,9 +1108,9 @@
       initHlsPlayers(grid);
     }
 
-    function buildPlayerMediaHtml(cfg) {
+    function buildPlayerMediaHtml(cfg, transportPref = 'auto') {
       if (!cfg) return '';
-      if (cfg.mode === 'custom_url' && cfg.customUrl) {
+      if (cfg.mode === 'custom_url' && cfg.customUrl && !cfg.customUrl.startsWith('rtsp://')) {
         const u = cfg.customUrl.toLowerCase();
         if (u.includes('stream.html') || u.includes('webrtc.html')) {
           return `<iframe src="${esc(cfg.customUrl)}" style="width:100%;height:100%;border:0;background:#000;" allow="autoplay; fullscreen"></iframe>`;
@@ -979,11 +1121,19 @@
         if (u.endsWith('.mp4') || u.endsWith('.webm')) {
           return `<video src="${esc(cfg.customUrl)}" autoplay muted playsinline controls></video>`;
         }
-        if (u.startsWith('http://') || u.startsWith('https://')) {
+        if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/')) {
           return `<img src="${esc(cfg.customUrl)}" alt="Live Stream">`;
         }
       }
-      // Fallback to backend MJPEG relay for RTSP
+      if (GO2RTC_AVAILABLE && cfg.playerUrls && transportPref !== 'mjpeg') {
+        if (transportPref === 'hls' && cfg.playerUrls.hlsUrl) {
+          return `<video data-hls-url="${esc(cfg.playerUrls.hlsUrl)}" autoplay muted playsinline controls></video>`;
+        }
+        if (cfg.playerUrls.webrtcUrl) {
+          return `<iframe src="${esc(cfg.playerUrls.webrtcUrl)}" style="width:100%;height:100%;border:0;background:#000;" allow="autoplay; fullscreen"></iframe>`;
+        }
+      }
+      // Fallback to backend FFmpeg MJPEG relay for RTSP
       return `<img src="/admin/cctv/api/stream/${encodeURIComponent(cfg.serial)}/${encodeURIComponent(cfg.channelNo)}?t=${Date.now()}" alt="Live Stream">`;
     }
 
@@ -1104,17 +1254,18 @@
         return;
       }
 
-      if (cfg.mode === 'auto_rtsp' && !FFMPEG_AVAILABLE) {
+      if (cfg.mode === 'auto_rtsp' && !FFMPEG_AVAILABLE && !(GO2RTC_AVAILABLE && cfg.playerUrls)) {
         stage.innerHTML = `
           <div class="text-center p-4">
             <i class="fas fa-triangle-exclamation fa-2x mb-2 text-warning"></i>
-            <div class="fw-semibold">FFmpeg belum terpasang di server VPS</div>
-            <div style="font-size: 12.5px; opacity: 0.8;">Untuk memutar RTSP langsung di browser, gunakan URL HLS/go2rtc/MediaMTX di mode <strong>Web Stream URL</strong> atau pasang <code>ffmpeg</code> di server.</div>
+            <div class="fw-semibold">Gateway stream belum aktif</div>
+            <div style="font-size: 12.5px; opacity: 0.8;">Untuk memutar RTSP langsung di browser, aktifkan <code>go2rtc</code> / <code>ffmpeg</code> di VPS atau gunakan URL HLS di mode <strong>Web Stream URL</strong>.</div>
           </div>`;
         return;
       }
 
-      stage.innerHTML = `<span class="cctv-live-badge">LIVE</span>${buildPlayerMediaHtml(cfg)}`;
+      const transportPref = document.getElementById('liveGridTransport')?.value || 'auto';
+      stage.innerHTML = `<span class="cctv-live-badge">LIVE</span>${buildPlayerMediaHtml(cfg, transportPref)}`;
       initHlsPlayers(stage);
     }
 
@@ -1399,6 +1550,188 @@
       } finally {
         if (btn) btn.disabled = false;
         if (icon) icon.classList.remove('fa-spin');
+      }
+    }
+
+    function renderNvrExistingChannels(serial) {
+      const box = document.getElementById('nvrExistingChannelsBox');
+      if (!box) return;
+      const matches = Object.values(streamConfigs || {}).filter(c => c.serial === serial).sort((a, b) => a.channelNo - b.channelNo);
+      if (!matches.length) {
+        box.innerHTML = '<div class="text-muted py-2" style="font-size: 12.5px;">Belum ada channel yang disimpan untuk NVR ini. Isi formulir di atas lalu klik <strong>Simpan &amp; Sinkron ke go2rtc</strong>.</div>';
+        return;
+      }
+      box.innerHTML = matches.map(c => `
+        <div class="cctv-channel-row">
+          <div class="min-w-0">
+            <div class="fw-bold" style="font-size: 13px;">Channel ${c.channelNo} (${c.streamType === '01' ? 'Main Stream HD' : 'Sub Stream'})</div>
+            <div class="text-muted font-monospace text-truncate" style="font-size: 11px;">${esc(c.rtspHost)}:${c.rtspPort} · go2rtc: ${esc(c.go2rtcName || '-')}</div>
+          </div>
+          <div class="d-flex gap-1 flex-shrink-0">
+            <button type="button" class="btn-kov-primary py-1 px-2" style="font-size: 11.5px;" onclick="bootstrap.Modal.getInstance(document.getElementById('modalNvrSetup'))?.hide(); openLivePlayer('${esc(c.serial)}', ${c.channelNo}, '${esc((c.label || serial) + ' CH ' + c.channelNo)}')">
+              <i class="fas fa-play" aria-hidden="true"></i> Tonton
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 11.5px;" onclick="deleteLiveStreamConfig('${esc(c.serial)}', ${c.channelNo}, true)" aria-label="Hapus channel ${c.channelNo}">
+              <i class="fas fa-trash" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>`).join('');
+    }
+
+    function openNvrSetupModal(item) {
+      const serial = (item.hikConnectSerial || item.id || '').trim();
+      const label = `${item.project || 'Outlet'} — ${item.device || 'NVR'}`;
+      document.getElementById('nvrSetupAlert').classList.add('d-none');
+      document.getElementById('modalNvrSetupTitle').textContent = `Live Channel NVR: ${item.device || serial}`;
+      document.getElementById('modalNvrSetupSub').textContent = `${item.project || '-'} · IP Lokal: ${item.localIp || '-'}`;
+      document.getElementById('nvrSetupSerial').value = serial;
+      document.getElementById('nvrSetupLabel').value = label;
+
+      const existing = Object.values(streamConfigs || {}).filter(c => c.serial === serial).sort((a, b) => a.channelNo - b.channelNo);
+      document.getElementById('nvrSetupHost').value = existing[0]?.rtspHost || item.localIp || '';
+      document.getElementById('nvrSetupPort').value = existing[0]?.rtspPort || 554;
+      document.getElementById('nvrSetupUser').value = existing[0]?.rtspUsername || 'admin';
+      document.getElementById('nvrSetupPass').value = '';
+      document.getElementById('nvrSetupStreamType').value = existing[0]?.streamType || '02';
+      document.getElementById('nvrSetupChannels').value = existing.length ? existing.map(c => c.channelNo).join(',') : '1-4';
+      renderNvrExistingChannels(serial);
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNvrSetup')).show();
+    }
+
+    async function submitNvrBulkSetup(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveNvrSetup');
+      const alertEl = document.getElementById('nvrSetupAlert');
+      const serial = document.getElementById('nvrSetupSerial').value;
+      btn.disabled = true;
+      alertEl.classList.add('d-none');
+      try {
+        const res = await fetch('/admin/cctv/api/nvr-setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF_TOKEN },
+          body: JSON.stringify({
+            serial,
+            label: document.getElementById('nvrSetupLabel').value,
+            host: document.getElementById('nvrSetupHost').value,
+            port: document.getElementById('nvrSetupPort').value,
+            username: document.getElementById('nvrSetupUser').value,
+            password: document.getElementById('nvrSetupPass').value,
+            channels: document.getElementById('nvrSetupChannels').value,
+            streamType: document.getElementById('nvrSetupStreamType').value
+          })
+        });
+        const json = await res.json();
+        if (!json.success) {
+          alertEl.className = 'alert alert-danger py-2 mb-3';
+          alertEl.textContent = json.error || 'Gagal menyimpan setup channel NVR.';
+          alertEl.classList.remove('d-none');
+          return;
+        }
+        streamConfigs = json.configs || streamConfigs;
+        renderNvrExistingChannels(serial);
+        if (viewMode === 'live') renderLiveGrid();
+        alertEl.className = 'alert alert-success py-2 mb-3';
+        alertEl.textContent = json.message || 'Channel NVR berhasil disimpan!';
+        alertEl.classList.remove('d-none');
+      } catch (err) {
+        alertEl.className = 'alert alert-danger py-2 mb-3';
+        alertEl.textContent = err.message;
+        alertEl.classList.remove('d-none');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteLiveStreamConfig(serial, channelNo, insideNvrModal) {
+      try {
+        const res = await fetch(`/admin/cctv/api/stream-config/${encodeURIComponent(serial)}/${encodeURIComponent(channelNo)}`, {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': CSRF_TOKEN }
+        });
+        const json = await res.json();
+        if (json.success) {
+          delete streamConfigs[`${serial}_${channelNo}`];
+          if (insideNvrModal) renderNvrExistingChannels(serial);
+          if (viewMode === 'live') renderLiveGrid();
+          if (window.kovToast) kovToast(`Channel ${channelNo} dihapus dari Live Grid.`, 'success');
+        }
+      } catch (err) {
+        if (window.kovToast) kovToast(err.message, 'danger');
+      }
+    }
+
+    function renderWireguardPeersTable(wg) {
+      const tbody = document.getElementById('wgPeersTbody');
+      if (!tbody) return;
+      const peers = (wg && Array.isArray(wg.peers)) ? wg.peers : [];
+      if (!peers.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada data peer WireGuard.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = peers.map(p => {
+        const badge = p.connected
+          ? `<span class="badge bg-success-subtle text-success border border-success-subtle">Terhubung (${p.ageSec ?? 0}d lalu)</span>`
+          : (p.handshakeIso
+              ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Terakhir ${new Date(p.handshakeIso).toLocaleString('id-ID')}</span>`
+              : `<span class="badge bg-light text-secondary border">Menunggu Router Klien</span>`);
+        const actions = CAN_DOWNLOAD_WG
+          ? `<button type="button" class="btn-kov-outline py-1 px-2 me-1" style="font-size: 11.5px;" onclick="copyWgClientConfig('${esc(p.id)}', this)"><i class="fas fa-copy" aria-hidden="true"></i> Salin .conf</button>
+             <a href="/admin/cctv/api/wireguard/client-config/${encodeURIComponent(p.id)}?download=1" class="btn-kov-primary py-1 px-2" style="font-size: 11.5px;"><i class="fas fa-download" aria-hidden="true"></i> Unduh</a>`
+          : `<span class="text-muted" style="font-size: 11.5px;">Khusus Superadmin/IT</span>`;
+        return `
+          <tr>
+            <td class="px-2">
+              <div class="fw-bold text-dark">${esc(p.label)}</div>
+              <div class="text-muted" style="font-size: 11px;">${esc(p.project)} · ${(p.nvrModels || []).join(', ')}</div>
+            </td>
+            <td class="px-2 font-monospace" style="font-size: 11.5px;">
+              <div>Tunnel: <strong>${esc(p.tunnelIp)}</strong></div>
+              <div class="text-muted">NVR: ${(p.nvrIps || []).map(esc).join(', ')}</div>
+            </td>
+            <td class="px-2">
+              ${badge}
+              ${p.endpoint ? `<div class="text-muted font-monospace mt-1" style="font-size: 11px;">${esc(p.endpoint)}</div>` : ''}
+            </td>
+            <td class="px-2 text-end text-nowrap">${actions}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function openWireguardModal() {
+      renderWireguardPeersTable(initialWgStatus);
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalWireguardSetup')).show();
+      refreshWireguardStatus();
+    }
+
+    async function refreshWireguardStatus(btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/admin/cctv/api/wireguard/status');
+        const json = await res.json();
+        if (json.success && json.wgStatus) {
+          initialWgStatus = json.wgStatus;
+          renderWireguardPeersTable(json.wgStatus);
+        }
+      } catch {}
+      finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function copyWgClientConfig(peerId, btn) {
+      try {
+        const res = await fetch(`/admin/cctv/api/wireguard/client-config/${encodeURIComponent(peerId)}`);
+        const json = await res.json();
+        if (!json.success || !json.config) {
+          if (window.kovToast) kovToast(json.error || 'Gagal mengambil config WireGuard.', 'danger');
+          return;
+        }
+        await navigator.clipboard.writeText(json.config);
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check text-success"></i> Disalin';
+        setTimeout(() => { btn.innerHTML = orig; }, 1600);
+      } catch (err) {
+        if (window.kovToast) kovToast(err.message, 'danger');
       }
     }
 

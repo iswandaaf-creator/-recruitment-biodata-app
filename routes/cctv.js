@@ -1,8 +1,8 @@
 /**
- * CCTV Monitoring Routes (Hik-Connect Cloud Integration)
+ * CCTV Monitoring Routes (Hik-Connect Cloud Integration, WireGuard VPN & go2rtc Live Gateway)
  */
 const express = require('express');
-const { requireRoles } = require('../middleware/auth');
+const { requireRoles, getSessionRole } = require('../middleware/auth');
 const {
   getHikConnectConfig,
   saveHikConnectConfig,
@@ -13,10 +13,14 @@ const {
 } = require('../services/hikConnectService');
 const {
   isFfmpegAvailable,
+  isGo2rtcAvailable,
   saveStreamConfig,
+  saveNvrBulkChannels,
+  deleteStreamConfig,
   getSanitizedStreamConfigs,
   getStreamConfig,
   buildRtspUrl,
+  syncAllSavedStreamsToGo2rtc,
   streamRtspAsMjpeg
 } = require('../services/cctvStreamService');
 const {
@@ -25,11 +29,30 @@ const {
   deleteNetworkInventoryItem,
   probeAllNatEndpoints
 } = require('../services/networkInventoryService');
+const {
+  getWireGuardStatus,
+  getClientConfig
+} = require('../services/wireguardService');
 
 const router = express.Router();
 
+const CCTV_ALLOWED_ROLES = ['superadmin', 'admin', 'it', 'operasional', 'admin_operasional'];
 // Accessible by Superadmin, Admin, IT, and Operasional
-const requireCctvAuth = requireRoles(['superadmin', 'admin', 'it', 'operasional', 'admin_operasional']);
+const requireCctvAuth = requireRoles(CCTV_ALLOWED_ROLES);
+// Strict RBAC: WireGuard private keys may only be retrieved by Superadmin or IT
+const requireWgConfigAdmin = requireRoles(['superadmin', 'it']);
+
+// GET /admin/cctv/api/auth-check — Nginx auth_request endpoint for /admin/cctv/rtc/ (returns 200/401/403, never 302)
+router.get('/admin/cctv/api/auth-check', (req, res) => {
+  if (!req.session || !req.session.user) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  }
+  const role = getSessionRole(req);
+  if (!CCTV_ALLOWED_ROLES.includes(role)) {
+    return res.status(403).json({ ok: false, error: 'Forbidden' });
+  }
+  return res.status(200).json({ ok: true, role });
+});
 
 // GET /admin/cctv — Render CCTV Monitoring Dashboard immediately from snapshot/cache
 router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
@@ -46,8 +69,12 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       }
     }
 
-    const streamConfigs = await getSanitizedStreamConfigs();
-    const networkInventory = await getNetworkInventory();
+    const [streamConfigs, networkInventory, go2rtcAvailable, wgStatus] = await Promise.all([
+      getSanitizedStreamConfigs(),
+      getNetworkInventory(),
+      isGo2rtcAvailable(),
+      getWireGuardStatus()
+    ]);
 
     res.render('cctv_admin', {
       active: 'cctv',
@@ -59,6 +86,8 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       streamConfigs,
       networkInventory,
       ffmpegAvailable: isFfmpegAvailable(),
+      go2rtcAvailable,
+      wgStatus,
       success: req.query.success || null,
       error: req.query.error || null
     });
@@ -73,6 +102,8 @@ router.get('/admin/cctv', requireCctvAuth, async (req, res) => {
       streamConfigs: {},
       networkInventory: await getNetworkInventory().catch(() => []),
       ffmpegAvailable: false,
+      go2rtcAvailable: false,
+      wgStatus: { available: false, connectedCount: 0, totalCount: 5, peers: [] },
       success: null,
       error: 'Gagal memuat dashboard monitoring CCTV: ' + err.message
     });
@@ -135,7 +166,6 @@ router.post('/admin/cctv/api/config', requireCctvAuth, async (req, res) => {
     const targetAccount = (account || cfg.account || '').trim();
     const targetPassword = (password && password.trim() !== '') ? password.trim() : cfg.password;
 
-    // Verify login before persisting
     await loginHikConnect(targetAccount, targetPassword);
     await saveHikConnectConfig(targetAccount, targetPassword);
     const data = await fetchHikConnectDevices({ forceRefresh: true });
@@ -153,8 +183,11 @@ router.post('/admin/cctv/api/config', requireCctvAuth, async (req, res) => {
 // GET /admin/cctv/api/stream-configs — List sanitized stream configs
 router.get('/admin/cctv/api/stream-configs', requireCctvAuth, async (req, res) => {
   try {
-    const configs = await getSanitizedStreamConfigs();
-    return res.json({ success: true, configs, ffmpegAvailable: isFfmpegAvailable() });
+    const [configs, go2rtcAvailable] = await Promise.all([
+      getSanitizedStreamConfigs(),
+      isGo2rtcAvailable()
+    ]);
+    return res.json({ success: true, configs, ffmpegAvailable: isFfmpegAvailable(), go2rtcAvailable });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
@@ -167,6 +200,67 @@ router.post('/admin/cctv/api/stream-config', requireCctvAuth, async (req, res) =
     return res.json({ success: true, config: saved });
   } catch (err) {
     return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// POST /admin/cctv/api/nvr-setup — Save multiple RTSP channels for an NVR and sync to go2rtc
+router.post('/admin/cctv/api/nvr-setup', requireCctvAuth, async (req, res) => {
+  try {
+    const result = await saveNvrBulkChannels(req.body || {});
+    const configs = await getSanitizedStreamConfigs();
+    return res.json({
+      success: true,
+      message: `${result.channels.length} channel live stream tersimpan (${result.go2rtcSynced} tersinkron ke go2rtc).`,
+      result,
+      configs
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// DELETE /admin/cctv/api/stream-config/:serial/:channel — Remove a saved stream config
+router.delete('/admin/cctv/api/stream-config/:serial/:channel', requireCctvAuth, async (req, res) => {
+  try {
+    const out = await deleteStreamConfig(req.params.serial, req.params.channel);
+    return res.json({ success: true, ...out });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// POST /admin/cctv/api/go2rtc/sync — Re-sync all saved streams into local go2rtc gateway
+router.post('/admin/cctv/api/go2rtc/sync', requireCctvAuth, async (req, res) => {
+  try {
+    const result = await syncAllSavedStreamsToGo2rtc();
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// GET /admin/cctv/api/wireguard/status — Return WireGuard peer handshake & tunnel status
+router.get('/admin/cctv/api/wireguard/status', requireCctvAuth, async (req, res) => {
+  try {
+    const wgStatus = await getWireGuardStatus();
+    return res.json({ success: true, wgStatus });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// GET /admin/cctv/api/wireguard/client-config/:peerId — Superadmin/IT only: download/view Ruijie WG config
+router.get('/admin/cctv/api/wireguard/client-config/:peerId', requireWgConfigAdmin, (req, res) => {
+  try {
+    const { peer, config } = getClientConfig(req.params.peerId);
+    if (req.query.download === '1') {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="kov_wg_${peer.id}.conf"`);
+      return res.send(config);
+    }
+    return res.json({ success: true, peer, config });
+  } catch (err) {
+    return res.status(404).json({ success: false, error: err.message });
   }
 });
 

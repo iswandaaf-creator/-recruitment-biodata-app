@@ -54,7 +54,7 @@ function requireRoles(allowed, extraCheck) {
 
 function isApiRequest(req) {
   const p = (req && req.path) || '';
-  return p.startsWith('/api/') || Boolean(req && req.xhr) || Boolean(req && req.headers && req.headers.accept && req.headers.accept.includes('application/json'));
+  return p.startsWith('/api/') || p.startsWith('/admin/cctv/api/') || Boolean(req && req.xhr) || Boolean(req && req.headers && req.headers.accept && req.headers.accept.includes('application/json'));
 }
 
 function requireAuth(req, res, next) {
